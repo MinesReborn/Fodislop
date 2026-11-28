@@ -103,8 +103,8 @@ public sealed class SurfaceSceneMaterialFieldPlayModeTests
             Color reflectance = fieldValues[index];
             Color emission = glowRead.GetData<Color>()[index];
             Assert.That(reflectance.r, Is.EqualTo(raster ? 0.9921875f : 0.64f).Within(0.006f));
-            Assert.That(reflectance.g, Is.EqualTo(raster ? 0.09796875f : 0.0608f).Within(0.006f));
-            Assert.That(reflectance.b, Is.EqualTo(0.024f).Within(0.006f));
+            Assert.That(reflectance.g, Is.EqualTo(raster ? 0.2578125f : 0.16f).Within(0.006f));
+            Assert.That(reflectance.b, Is.EqualTo(0.08f).Within(0.006f));
             Assert.That(reflectance.a, Is.EqualTo(1f).Within(0.001f));
             Assert.That(emission.r, Is.EqualTo(raster ? 0f : 1.28f).Within(0.001f));
             Assert.That(emission.g, Is.EqualTo(raster ? 0f : 0.32f).Within(0.001f));

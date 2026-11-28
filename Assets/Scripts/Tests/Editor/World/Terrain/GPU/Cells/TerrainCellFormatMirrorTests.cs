@@ -58,6 +58,29 @@ public sealed class TerrainCellFormatMirrorTests
         Assert.That(shader["KERN_TERRAIN_TEXTURE_ANCHOR_CELL"], Is.EqualTo((double)CellTextureAnchor.Cell));
     }
 
+    // Клиентские коды — не значения CellAnimationType: у каждого своё имя
+    // KERN_TERRAIN_TYPE_ANIMATION_CLIENT_<имя>; None общая с серверным None.
+    [Test]
+    public void ClientAnimationCodesLandOnShaderCodes()
+    {
+        Dictionary<string, double> shader = ReadShaderConstants();
+        foreach (CellClientAnimationType value in Enum.GetValues(typeof(CellClientAnimationType)))
+        {
+            if (value == CellClientAnimationType.None)
+            {
+                continue;
+            }
+
+            string name = $"KERN_TERRAIN_TYPE_ANIMATION_CLIENT_{value.ToString().ToUpperInvariant()}";
+            Assert.That(shader.ContainsKey(name), $"в шейдере нет {name}");
+            Assert.That(shader[name], Is.EqualTo(Convert.ToDouble(value, CultureInfo.InvariantCulture)), name);
+        }
+
+        Assert.That(
+            TerrainCellFormat.TypeAnimationClientCrustLife,
+            Is.EqualTo((double)CellClientAnimationType.CrustLife));
+    }
+
     // Каждое значение перечисления — константа KERN_TERRAIN_<group>_<ИМЯ>
     // с тем же номером.
     private static void AssertCodes<T>(Dictionary<string, double> shader, string group)

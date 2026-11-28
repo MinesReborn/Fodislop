@@ -27,7 +27,7 @@ internal sealed class MapViewportRenderer : IDisposable
         for (int i = 0; i < 256; i++)
         {
             CellType type = (CellType)i;
-            Color32 c = MapBlockColors.GetColor32(type);
+            Color32 c = MapPalette.Resolve(type, MapBlockColors.GetColor32(type));
             _cellColorTable[i] = c;
             Color cLinear = ((Color)c).linear;
             _buffers.Palette[i] = new Vector4(cLinear.r, cLinear.g, cLinear.b, cLinear.a);

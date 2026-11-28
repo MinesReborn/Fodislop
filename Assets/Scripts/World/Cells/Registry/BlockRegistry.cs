@@ -111,7 +111,9 @@ public sealed class BlockRegistry : IBlockRegistry
                 AnimationPalette: cell.AnimationPalette,
                 FrameAnimationSpeed: cell.FrameAnimationSpeed,
                 Emission: (cell.Properties & CellConfigProperties.Glowing) != 0,
-                MapColor: UnpackColor(cell.MapColor));
+                MapColor: UnpackColor(cell.MapColor),
+                // Клиентская анимация — не протокол: остаётся от cells.json.
+                ClientAnimationType: previous.ClientAnimationType);
             array[index] = definition;
             blocks[type] = definition;
         }
@@ -182,7 +184,10 @@ public sealed class BlockRegistry : IBlockRegistry
                 AnimationPalette: Required(raw.AnimationPalette, cellName, "animationPalette"),
                 FrameAnimationSpeed: Required(raw.FrameAnimationSpeed, cellName, "frameAnimationSpeed"),
                 Emission: Required(raw.Emission, cellName, "emission"),
-                MapColor: ParseColor(raw.MapColor, cellName, "mapColor"));
+                MapColor: ParseColor(raw.MapColor, cellName, "mapColor"),
+                ClientAnimationType: raw.ClientAnimationType is null
+                    ? CellClientAnimationType.None
+                    : ParseEnum<CellClientAnimationType>(raw.ClientAnimationType, cellName, "clientAnimationType"));
 
             result[cellType] = def;
             s_blockArray[(byte)cellType] = def;
@@ -342,5 +347,8 @@ public sealed class BlockRegistry : IBlockRegistry
         public bool? Emission { get; set; }
 
         public string? MapColor { get; set; }
+
+        // Необязательный ключ: без него клиентской анимации нет.
+        public string? ClientAnimationType { get; set; }
     }
 }

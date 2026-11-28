@@ -136,6 +136,22 @@ public sealed class TerrainCellDataTests
         Assert.That(row.SpeedGlowTile, Is.EqualTo(0x5240u));
     }
 
+    // Клиентская анимация занимает поле только при серверной None; заданная
+    // сервером остаётся на месте.
+    [Test]
+    public void ClientAnimationTakesTheFieldOnlyWithoutAServerOne()
+    {
+        Assert.That(
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellClientAnimationType.CrustLife)),
+            Is.EqualTo(TerrainCellFormat.TypeAnimationClientCrustLife));
+        Assert.That(
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.Molten, CellClientAnimationType.CrustLife)),
+            Is.EqualTo((uint)CellAnimationType.Molten));
+        Assert.That(
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellClientAnimationType.None)),
+            Is.Zero);
+    }
+
     [Test]
     public void TileDescriptorsArePackedFourPerWord()
     {
@@ -156,4 +172,23 @@ public sealed class TerrainCellDataTests
         Assert.That(TerrainDecalCatalog.Place(2, 3, 0), Is.EqualTo(639));
         Assert.That(TerrainDecalCatalog.Place(0, 3, 0), Is.Zero);
     }
+
+    private static BlockDefinition WithAnimations(
+        CellAnimationType animation,
+        CellClientAnimationType clientAnimation) => new(
+        Passable: false,
+        MovementCooldownMs: 100,
+        DrawLayer: CellDrawLayer.Foreground,
+        Outline: CellOutline.Wavy,
+        TextureName: "",
+        TextureAnchor: CellTextureAnchor.World,
+        TileGroup: null,
+        DecalTextureName: null,
+        ReliefGroup: 5,
+        AnimationType: animation,
+        AnimationPalette: 0,
+        FrameAnimationSpeed: 6f,
+        Emission: false,
+        MapColor: default,
+        ClientAnimationType: clientAnimation);
 }

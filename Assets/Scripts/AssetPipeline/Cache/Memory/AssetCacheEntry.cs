@@ -134,11 +134,16 @@ internal sealed class AssetCacheEntry
         where T : class
     {
         ReleaseRawBytes();
+        TaskCompletionSource<T?>? pending;
         lock (_lock)
         {
-            promise?.TrySetException(ex);
+            pending = promise;
             promise = null;
         }
+
+        // Промис открепляется до завершения: продолжение ожидающего может сработать тут же и, зайдя в эту запись
+        // снова, должно увидеть свободную запись, а не уже проваленный промис
+        pending?.TrySetException(ex);
     }
 
     public UniTask<byte[]?> GetBytesAsync(Func<UniTask<byte[]?>> loader) =>

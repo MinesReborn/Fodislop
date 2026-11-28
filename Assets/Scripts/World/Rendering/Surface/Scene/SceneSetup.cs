@@ -81,6 +81,11 @@ namespace Kern.World
                     cancellationToken) ??
                     throw new InvalidOperationException(
                         "Required local surface texture 'World/Surface/Materials/perspective.png' could not be decoded.");
+                Texture2D skyTexture = await textureStorage.GetTextureAsync(
+                    "Visual/World/Surface/Backdrop/sky.png",
+                    cancellationToken) ??
+                    throw new InvalidOperationException(
+                        "Required local surface texture 'World/Surface/Backdrop/sky.png' could not be decoded.");
                 cancellationToken.ThrowIfCancellationRequested();
 
                 RuntimeTextureFactory.ApplySampling(
@@ -91,6 +96,10 @@ namespace Kern.World
                     perspectiveTexture,
                     FilterMode.Bilinear,
                     TextureWrapMode.Repeat);
+                RuntimeTextureFactory.ApplySampling(
+                    skyTexture,
+                    FilterMode.Bilinear,
+                    TextureWrapMode.Clamp);
                 transitTexture.wrapModeV = TextureWrapMode.Clamp;
                 perspectiveTexture.wrapModeV = TextureWrapMode.Repeat;
                 transitTexture.wrapModeU = TextureWrapMode.Repeat;
@@ -102,7 +111,8 @@ namespace Kern.World
                         "SceneSetup requires the injected SurfaceRenderer.");
                 surfaceRenderer.SetLocalAssets(
                     transitTexture,
-                    perspectiveTexture);
+                    perspectiveTexture,
+                    skyTexture);
                 _surfaceSetupFailureLogged = false;
                 _surfaceRendererSetupSucceeded = true;
             }
