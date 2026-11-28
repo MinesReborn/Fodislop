@@ -338,7 +338,7 @@
     $('profileTitle').textContent = own ? 'Профиль' : 'Профиль игрока';
     $('profileHeadTag').textContent = '#' + p.id;
     const head = `<div class="profile-card">
-        <div class="profile-robot"><img src="img/bee.png" alt=""></div>
+        <div class="profile-robot"><img src="img/standard.png" alt=""></div>
         <div class="profile-who">
           <p class="profile-nick"><img src="img/clan.png" alt="" width="16" height="16">${profileNick}</p>
           <p class="profile-meta"><button type="button" class="pid" id="profileCopy" title="Скопировать ID"><span>#${p.id}</span></button><i class="idcode" aria-hidden="true">${window.kernBars(String(p.id))}</i><span>Клан <b>${p.clan}</b></span>${closed ? '' : `<span>В игре с ${p.since}</span>`}</p>

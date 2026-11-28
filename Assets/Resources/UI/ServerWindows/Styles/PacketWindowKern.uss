@@ -155,28 +155,109 @@
     -unity-font-definition: var(--face-mono);
 }
 
-/* ── Полоса прокрутки макета: дорожка 6 px, бегунок без стрелок ── */
+/* ── Полоса прокрутки макета: дорожка 8 px, бегунок без стрелок.
+   Рецепт — из Kern.uss (скроллбар всего интерфейса): у слайдера внутри
+   Scroller свои дефолтные поля, внутри него drag-container с паддингом,
+   у dragger — рамка-обводка; без их сброса полоса остаётся толстым
+   дефолтным слайдером. Классы слайдера — unity-base-slider__*
+   (unity-slider__* не существует: селекторы не матчились, и скроллбар
+   оставался дефолтным белым юнити-слайдером). ── */
 .packet-window--kern .packet-scrollbar {
+    margin: 0;
+    padding: 0;
+    border-width: 0;
     background-color: rgba(0, 0, 0, 0);
+    overflow: hidden;
 }
 
-.packet-window--kern .packet-scrollbar .unity-slider__tracker {
-    background-color: var(--scroll-track);
-    border-width: 0;
-    border-radius: 0;
+.packet-window--kern .packet-scrollbar--horizontal {
+    height: 8px;
+    min-height: 8px;
 }
 
-.packet-window--kern .packet-scrollbar .unity-slider__dragger {
-    background-color: var(--scroll-thumb);
-    border-width: 0;
-    border-radius: 0;
-}
-
-.packet-window--kern .packet-scrollbar .unity-slider__dragger:hover {
-    background-color: var(--ash);
+.packet-window--kern .packet-scrollbar--vertical {
+    width: 8px;
+    min-width: 8px;
 }
 
 .packet-window--kern .packet-scrollbar .unity-repeat-button {
+    display: none;
+}
+
+/* У слайдера в дефолтной теме своя высота/ширина (~16px) — без явного
+   размера он вылезает из 8px-скроллера и его трек торчит снизу. */
+.packet-window--kern .packet-scrollbar--horizontal > .unity-slider {
+    margin: 0;
+    padding: 0;
+    flex-grow: 1;
+    height: 8px;
+    min-height: 0;
+    border-width: 0;
+}
+
+.packet-window--kern .packet-scrollbar--vertical > .unity-slider {
+    margin: 0;
+    padding: 0;
+    flex-grow: 1;
+    width: 8px;
+    min-width: 0;
+    border-width: 0;
+}
+
+.packet-window--kern .packet-scrollbar .unity-base-slider__drag-container {
+    margin: 0;
+    padding: 0;
+}
+
+.packet-window--kern .packet-scrollbar--horizontal .unity-base-slider__tracker {
+    top: 0;
+    bottom: 0;
+    height: auto;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--scroll-track);
+}
+
+.packet-window--kern .packet-scrollbar--horizontal .unity-base-slider__dragger {
+    top: 0;
+    bottom: 0;
+    height: 8px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--scroll-thumb);
+}
+
+.packet-window--kern .packet-scrollbar--horizontal .unity-base-slider__dragger:hover {
+    background-color: var(--ash);
+}
+
+.packet-window--kern .packet-scrollbar--vertical .unity-base-slider__tracker {
+    left: 0;
+    right: 0;
+    width: auto;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--scroll-track);
+}
+
+.packet-window--kern .packet-scrollbar--vertical .unity-base-slider__dragger {
+    left: 0;
+    right: 0;
+    width: 8px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--scroll-thumb);
+}
+
+.packet-window--kern .packet-scrollbar--vertical .unity-base-slider__dragger:hover {
+    background-color: var(--ash);
+}
+
+.packet-window--kern .packet-scrollbar .unity-base-slider__dragger-border {
     display: none;
 }
 
@@ -236,4 +317,68 @@
 .packet-window--kern .packet-slider:disabled .unity-base-slider__dragger,
 .packet-window--kern .packet-slider:disabled .packet-slider__track {
     opacity: 0.4;
+}
+
+/* ── Выпадающие списки (StringDropdown): поле и раскрытое меню ──
+   Без правил поле рисуется дефолтным серым, а его текст — дымом окна:
+   подпись выбранного варианта сливается с фоном и не читается. */
+.packet-window--kern .unity-base-dropdown-field {
+    margin: 0;
+}
+
+.packet-window--kern .unity-base-dropdown-field__input {
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    border-width: 1px;
+    border-radius: 0;
+    border-color: var(--seam-strong);
+    background-color: var(--well);
+    color: var(--bone);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+    -unity-text-align: middle-left;
+}
+
+.packet-window--kern .unity-base-dropdown-field__input:hover,
+.packet-window--kern .unity-base-dropdown-field__input:focus {
+    border-color: var(--bone);
+}
+
+.packet-window--kern .unity-base-dropdown-field__input .unity-base-dropdown__text {
+    color: var(--bone);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+}
+
+/* Раскрытое меню прикрепляется к корню панели, а не к окну, — красим без
+   скоупа окна. */
+.unity-base-dropdown__menu,
+.unity-base-dropdown__list {
+    background-color: var(--well-solid);
+    border-color: var(--seam-strong);
+    border-radius: 0;
+}
+
+.unity-base-dropdown__item {
+    background-color: var(--well-solid);
+    padding: 4px 8px;
+}
+
+.unity-base-dropdown__item .unity-base-dropdown__text {
+    color: var(--bone);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+}
+
+.unity-base-dropdown__item--hover {
+    background-color: var(--signal);
+}
+
+.unity-base-dropdown__item--hover .unity-base-dropdown__text {
+    color: var(--on-signal);
+}
+
+.unity-base-dropdown__item--checked .unity-base-dropdown__text {
+    color: var(--signal);
 }

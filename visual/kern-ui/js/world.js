@@ -80,7 +80,7 @@
   }));
   const robot = new Image();
   load.push(new Promise(res => { robot.onload = res; robot.onerror = res; }));
-  robot.src = 'img/bee.png';
+  robot.src = 'img/standard.png';
 
   // Другие роботы рядом (позиции — пример; ник и клан — из данных игрока)
   const world = { map, PX, PY, TYPES, CELL, CHUNK, seen, marks: [],

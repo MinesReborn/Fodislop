@@ -69,7 +69,10 @@ namespace Kern.UI.Map
             _cellInvalidation = new MinimapCellInvalidation(_cellSampler);
             _textureRenderer = new MinimapTextureRenderer(UiSize);
 
-            _minimapTexture = new RenderTexture(UiSize, UiSize, 0, RenderTextureFormat.ARGB32)
+            // Палитра пишется compute-шейдером уже в linear; ReadWrite.Default
+            // в Linear-проекте дал бы RT sRGB-флаг — decode при выборке темнил
+            // бы карту, и по-разному на Metal и D3D11.
+            _minimapTexture = new RenderTexture(UiSize, UiSize, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
             {
                 name = "MinimapRenderTexture",
                 enableRandomWrite = true,

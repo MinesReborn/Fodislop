@@ -146,6 +146,10 @@ static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY6TEST = 11u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY7TEST = 12u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY8TEST = 13u;
 
+// Клиентский код презентации: в CellAnimationType его нет, с сервера он не
+// приходит. Упаковка строки типа ставит его вместо None (TerrainCellData.AnimationCode).
+static const uint KERN_TERRAIN_TYPE_ANIMATION_CLIENT_CRUST_LIFE = 15u;
+
 // textureAnchor (CellTextureAnchor).
 static const uint KERN_TERRAIN_TEXTURE_ANCHOR_CELL = 0u;
 static const uint KERN_TERRAIN_TEXTURE_ANCHOR_WORLD = 1u;

@@ -8,6 +8,7 @@ namespace Kern.Networking.Dummy;
 /// <summary>
 /// Пути спрайтов робота, которые dummy-сервер присылает в RobotInfoPacket,
 /// и наборы доступных скинов и хвостов. Выбор — командами «/skin» и «/tail».
+/// Скины — те же, что реальный сервер показывает во вкладке скинов окна респауна.
 /// </summary>
 internal static class DummyRobotAssets
 {
@@ -21,10 +22,6 @@ internal static class DummyRobotAssets
     public const string SkinMedic = "Visual/Skin/Medic.png";
     public const string SkinMosquito = "Visual/Skin/Mosquito.png";
     public const string SkinWidow = "Visual/Skin/Widow.png";
-    public const string SkinGreen = "Visual/Skin/GreenSkin.png";
-    public const string SkinOrange = "Visual/Skin/OrangeSkin.png";
-    public const string SkinPurple = "Visual/Skin/PurpleSkin.png";
-    public const string SkinRed = "Visual/Skin/RedSkin.png";
 
     public const string TailDefault = "Visual/Tail/Default.png";
     public const string TailRed = "Visual/Tail/Red.png";
@@ -40,10 +37,6 @@ internal static class DummyRobotAssets
         ("medic", SkinMedic),
         ("mosquito", SkinMosquito),
         ("widow", SkinWidow),
-        ("green", SkinGreen),
-        ("orange", SkinOrange),
-        ("purple", SkinPurple),
-        ("red", SkinRed),
     };
 
     private static readonly (string Name, string Path)[] s_tails =

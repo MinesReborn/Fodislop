@@ -1163,6 +1163,7 @@
         "decalTextureName": "Visual/World/Terrain/Decals/terrain-decals-rock.png",
         "reliefGroup": 5,
         "animationType": "None",
+        "clientAnimationType": "CrustLife",
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,

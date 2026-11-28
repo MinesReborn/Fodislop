@@ -9,7 +9,7 @@ public static class PostProcessLook
 {
     public static class Effects
     {
-        public const bool Bloom = false;
+        public const bool Bloom = true;
         public const bool Vignette = false;
         public const bool Eigengrau = false;
     }

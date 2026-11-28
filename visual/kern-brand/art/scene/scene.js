@@ -91,7 +91,7 @@
     }
     const files = [...new Set(map.flat())].map(t => TYPES[t]);
     const imgs = Object.fromEntries(await Promise.all(files.map(async f => [f, await load(new URL(`cells/${f}.png`, IMG).href)])));
-    const robot = await load(new URL('bee.png', IMG).href);
+    const robot = await load(new URL('standard.png', IMG).href);
 
     const r = o.ratio ?? (devicePixelRatio || 1);
     canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
