@@ -47,11 +47,12 @@ namespace Kern.UI.Chat
         private readonly ChatMuteTracker _muteTracker = new();
         private GlobalChatMutePresenter _mutePresenter = null!;
         // Активный чат: тег маршрутизации (SendChatMessagePacket/история) и
-        // серверное имя для заголовка. Дефолт — глобальный канал (FED).
+        // серверное имя для заголовка. Дефолтный канал серверный — первая запись
+        // ChatListPacket (пушится на входе), выбор делает презентер (ApplyChatList).
         // Список чатов: сервер объявляет каналы на входе (pSenders.SendChatList)
-        // и присылает сводный список по кнопке «Чаты». Если список не пришёл ни
-        // разу — доверяем контракту (FED). Попап перерисовывается только по
-        // явному запросу (_chatListRequested), входное объявление его не открывает.
+        // и присылает сводный список по кнопке «Чаты». Попап перерисовывается
+        // только по явному запросу (_chatListRequested), входное объявление его
+        // не открывает.
         private GlobalChatChannelPresenter _channels = null!;
 
         protected void Start()
@@ -200,9 +201,10 @@ namespace Kern.UI.Chat
         {
             try
             {
-                _networkService.Send(new QueryChatHistoryPacket(_channels.ActiveTag, 0));
-
-                // Имя канала в шапке — из списка каналов сервера; список ещё не приходил — запросить
+                // Историю канала запрашивает презентер при выборе дефолтного
+                // канала — первой записи ChatListPacket (SelectDefaultChannel).
+                // Здесь только страховочный запрос списка, если объявление
+                // с сервера ещё не доехало к моменту инициализации чата.
                 if (_chatEvents.LastChatList == null)
                 {
                     _networkService.Send(new OpenChatListPacket());
@@ -210,7 +212,7 @@ namespace Kern.UI.Chat
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[GlobalChatUI] Не удалось запросить историю чата: {ex}");
+                Debug.LogWarning($"[GlobalChatUI] Не удалось запросить список каналов: {ex}");
             }
         }
 
@@ -389,7 +391,7 @@ namespace Kern.UI.Chat
                 return;
             }
 
-            if (!_channels.CanSendToActiveChannel)
+            if (!_channels.CanSendToActiveChannel || _channels.ActiveTag is not { } activeTag)
             {
                 return;
             }
@@ -408,9 +410,7 @@ namespace Kern.UI.Chat
 
             try
             {
-                _networkService.Send(new SendChatMessagePacket(
-                    _channels.ActiveTag,
-                    text));
+                _networkService.Send(new SendChatMessagePacket(activeTag, text));
             }
             catch (Exception ex)
             {
@@ -448,7 +448,8 @@ namespace Kern.UI.Chat
 
         private void AddHistory(ChatMessageListPacket packet)
         {
-            if (!string.Equals(packet.Tag, _channels.ActiveTag, StringComparison.OrdinalIgnoreCase))
+            string? activeTag = _channels.ActiveTag;
+            if (!string.Equals(packet.Tag, activeTag, StringComparison.OrdinalIgnoreCase))
             {
                 Debug.Log($"[GlobalChatUI] Ignoring history for inactive chat '{packet.Tag}'.");
                 return;
