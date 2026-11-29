@@ -92,7 +92,7 @@ internal sealed class DummyChatSimulator
             nickColor, name,
             System.Drawing.Color.White, message);
         _onReceived.Invoke(new ServerPacket(new ChatMessageListPacket(
-            ChatProtocolLimits.GlobalChannelTag,
+            DummyChatResponder.ChannelTag,
             new[] { chatMsg })));
     }
 }
