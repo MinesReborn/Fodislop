@@ -3,6 +3,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Kern.Core.Interfaces;
+using Kern.Core.Models;
 using Kern.Game.Inventory;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Inventory;
@@ -26,13 +27,15 @@ public class InventoryProcessorTests
     };
 
     private InventoryModel _model = null!;
+    private ItemPlacementState _placements = null!;
     private InventoryProcessor _processor = null!;
 
     [SetUp]
     public void SetUp()
     {
         _model = new InventoryModel();
-        _processor = new InventoryProcessor(_model, new StubItemCatalog(s_knownTypes));
+        _placements = new ItemPlacementState();
+        _processor = new InventoryProcessor(_model, _placements, new StubItemCatalog(s_knownTypes));
     }
 
     [Test]
@@ -207,6 +210,33 @@ public class InventoryProcessorTests
         Assert.AreEqual(1, _model.GetQuantity(ItemType.Rem));
         Assert.AreEqual(5, _model.GetQuantity(ItemType.Battery));
         Assert.AreEqual("Custom Rem", _model.GetItem(ItemType.Rem)?.Name);
+    }
+
+    [Test]
+    public void Process_SelectItemPacket_StoresPlacementGeometryClampedToGrid()
+    {
+        // Битмаска 0b1010 (32 бита после выравнивания при кодировании) при
+        // сетке 2x2: храниться должны ровно DX*DY = 4 первых бита.
+        _processor.Process(new SelectItemPacket(
+            ItemType.Rem,
+            "Resp",
+            "desc",
+            2,
+            2,
+            1,
+            false,
+            new BitArray(new[] { 0b1010 })));
+
+        Assert.That(_placements.TryGet(ItemType.Rem, out ItemPlacement placement), Is.True);
+        Assert.AreEqual(2, placement.GridWidth);
+        Assert.AreEqual(2, placement.GridHeight);
+        Assert.AreEqual(1, placement.AnchorDistance);
+        Assert.IsFalse(placement.Rotating);
+        Assert.AreEqual(4, placement.Highlight.Length);
+        Assert.IsFalse(placement.Highlight[0]);
+        Assert.IsTrue(placement.Highlight[1]);
+        Assert.IsFalse(placement.Highlight[2]);
+        Assert.IsTrue(placement.Highlight[3]);
     }
 
     private sealed class StubItemCatalog : IItemCatalog

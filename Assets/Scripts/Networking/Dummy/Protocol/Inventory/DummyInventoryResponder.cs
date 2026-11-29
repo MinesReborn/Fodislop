@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Kern.Core.Models;
+using Kern.Game.Inventory;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets;
 using MinesServer.Networking.Server.Packets.Information;
@@ -53,16 +54,47 @@ internal sealed class DummyInventoryResponder
     {
         _selectedItemType = item;
         var (name, description) = ItemInfoCatalog.GetItemInfo(item);
+        if (!ServerPlacementCatalog.TryGet(item, out ServerPlacementCatalog.Entry placement))
+        {
+            // Неустанавливаемый предмет: нулевая геометрия — конвенция
+            // реального сервера (ProtocolInventory.TranslateSelect).
+            _sendPacket(new ServerPacket(
+                new SelectItemPacket(item, name, description, 0, 0, 0, false, new BitArray(0))));
+            return;
+        }
+
         _sendPacket(new ServerPacket(
             new SelectItemPacket(
                 item,
                 name,
                 description,
-                1,
-                1,
-                3,
+                (byte)placement.Rows[0].Length,
+                (byte)placement.Rows.Length,
+                (byte)placement.AnchorDistance,
                 false,
-                new BitArray(0))));
+                BuildHighlight(placement.Rows))));
+    }
+
+    /// <summary>
+    /// Бит маски = <c>row * width + column</c> для каждой клетки пака —
+    /// конвенция ItemsSerializer реального сервера.
+    /// </summary>
+    private static BitArray BuildHighlight(string[] rows)
+    {
+        int width = rows[0].Length;
+        BitArray highlight = new(width * rows.Length);
+        for (int row = 0; row < rows.Length; row++)
+        {
+            for (int column = 0; column < width; column++)
+            {
+                if (rows[row][column] != '.')
+                {
+                    highlight[(row * width) + column] = true;
+                }
+            }
+        }
+
+        return highlight;
     }
 
     public void Deselect()

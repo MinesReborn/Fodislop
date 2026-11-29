@@ -35,6 +35,7 @@ using Kern.Core.Rendering;
 using Kern.Diagnostics.Scenes;
 using Kern.Game.Configuration;
 using Kern.Game.Entities.Buildings;
+using Kern.Game.Entities.Buildings.Placement;
 using Kern.Game.Entities.Robots;
 using Kern.Game.Events.Playback;
 using Kern.Game.Player.Actions;
@@ -200,6 +201,10 @@ namespace Kern.Bootstrap.Scenes
             builder.RegisterEntryPoint<GameManager>().AsSelf();
             RegisterManager<VisualEffectPool>(builder, "Rendering").AsImplementedInterfaces().AsSelf();
             builder.Register<BuildingManager>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
+            builder.Register<ItemPlacementState>(Lifetime.Singleton)
+                .As<IItemPlacementState>()
+                .AsSelf();
+            builder.RegisterEntryPoint<PlacementHologramController>().AsSelf();
             builder.Register<RobotManager>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
             RegisterManager<WorldEntityBatchRenderer>(builder, "Rendering");
 

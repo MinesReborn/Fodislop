@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using Kern.Game.Inventory;
 using MinesServer.Data;
 
 namespace Kern.Networking.Dummy;
@@ -23,12 +24,26 @@ public static class BuildingTemplates
     public static bool TryGet(BuildingType type, out PackBuilding? building) =>
         s_templates.TryGetValue(type, out building);
 
+    // Дистанция якоря берётся из зеркала items.json (ServerPlacementCatalog),
+    // чтобы реальный ответ Select и установка dummy не расходились между
+    // собой и с сервером (Resp 2, Up 3 и т.д. по items.json).
     public static ushort GetAnchorDistance(BuildingType type) => type switch
     {
-        BuildingType.Resp => 1,
-        BuildingType.Up => 4,
-        BuildingType.Clans => 3,
-        BuildingType.Science => 6,
+        BuildingType.Teleport => PlacementDistance(ItemType.Teleport),
+        BuildingType.Resp => PlacementDistance(ItemType.Resp),
+        BuildingType.Up => PlacementDistance(ItemType.Up),
+        BuildingType.Market => PlacementDistance(ItemType.Market),
+        BuildingType.Clans => PlacementDistance(ItemType.Clans),
+        BuildingType.Craft => PlacementDistance(ItemType.Craft),
+        BuildingType.BombShop => PlacementDistance(ItemType.BombShop),
+        BuildingType.Gun => PlacementDistance(ItemType.Gun),
+        BuildingType.Storage => PlacementDistance(ItemType.Storage),
+        BuildingType.Science => PlacementDistance(ItemType.ScienceCentre),
         _ => 2,
     };
+
+    private static ushort PlacementDistance(ItemType item) =>
+        ServerPlacementCatalog.TryGet(item, out ServerPlacementCatalog.Entry entry)
+            ? (ushort)entry.AnchorDistance
+            : (ushort)2;
 }
