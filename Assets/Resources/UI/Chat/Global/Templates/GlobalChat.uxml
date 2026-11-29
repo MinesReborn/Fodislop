@@ -4,7 +4,9 @@
          2 — скрыт. В шапке окна — название текущего канала; каналы — списком по кнопке (ChatListPacket),
          непрочитанное считает клиент (ChatEventGateway). -->
     <ui:Button name="ChatPeek" class="chat-peek" tooltip="chat.peek_tooltip" picking-mode="Position">
-        <ui:Label name="ChatPeekTag" class="chat-peek-tag caps" text="FED" picking-mode="Ignore" />
+        <!-- Тег канала заполняется рантаймом (UpdateChannelHeader) из выбранного
+             канала — первой записи ChatListPacket; никакого дефолтного тега. -->
+        <ui:Label name="ChatPeekTag" class="chat-peek-tag caps" picking-mode="Ignore" />
         <ui:VisualElement name="ChatPeekLines" class="chat-peek-lines" picking-mode="Ignore" />
     </ui:Button>
 
