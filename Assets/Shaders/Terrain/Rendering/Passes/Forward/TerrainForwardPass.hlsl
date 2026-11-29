@@ -405,7 +405,7 @@
                     _ShimmerColor.rgb,
                     _ShimmerSpeedScale,
                     _BlinkingSpeedScale);
-                if (cellAnimationType == (int)KERN_TERRAIN_TYPE_ANIMATION_CLIENT_CRUST_LIFE)
+                if (cellAnimationType == (int)KERN_TERRAIN_ANIMATION_TYPE_CRUSTLIFE)
                 {
                     animatedRGB = TerrainCrustLife(animatedRGB, texColor.rgb, animationPosition);
                 }

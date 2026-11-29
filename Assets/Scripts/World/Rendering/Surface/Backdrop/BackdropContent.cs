@@ -7,7 +7,9 @@ namespace Kern.World;
 /// <summary>
 /// Procedural content of the backdrop: heaps of rubble along the cut in front, a plain and
 /// a rock field behind. Every query is a pure function of the world cell, so the scene is
-/// identical for every client and every visit.
+/// identical for every client and every visit. The ruins stand on the lattice of the world
+/// itself, like the cubes of the crust of the reference: a block is one world cell, and
+/// heights and hangs count blocks.
 /// </summary>
 internal static class BackdropContent
 {
@@ -70,20 +72,31 @@ internal static class BackdropContent
     private const float TowerHalfWidth = 1.6f;
     private const float TowerOffset = 0.4f;
 
-    // The first LooseRows from the cut lie loose: this share of their cells stands a block
-    // higher than its heap and this share a block lower, so that no course of blocks runs on
-    // along the heaps. This share of the standing columns lost their top block.
+    // The first LooseRows from the cut lie loose: the crust closes there, and this share of
+    // their standing columns lost their top block.
     private const int LooseRows = 10;
-    private const float CellJitter = 0.10f;
-    private const float CollapseShare = 0.14f;
+    private const float CollapseShare = 0.18f;
+
+    // The heaps are a jumble of cubes, as the crust of the reference: every column stands up
+    // to Jumble blocks off its neighbours, and lumps about LumpScale cells across lift or
+    // lower whole patches by a block, so no course of tops runs on along a heap.
+    private const float LumpScale = 2.5f;
+    private const float Lump = 1f;
+    private const float Jumble = 2f;
+
+    // The crust closes along the cut: every column of the loose rows stands at least this
+    // many blocks, so the heaps pass into the 2D world over rubble and never over open
+    // ground, as the crust of the reference does.
+    private const int CrustFloor = 2;
 
     // Behind the heaps lies a plain of low rubble that sinks into the mist, with mounds of
     // its own on it.
     private const float PlainMoundCut = 0.56f;
     private const float GroundRubbleShare = 0.35f;
 
-    // A lamp stands on this share of the standing blocks of the heaps behind the front row.
-    private const float LampShare = 0.02f;
+    // A lamp stands on this share of the standing blocks of the heaps behind the front row:
+    // about one every five cells of the world, as in the reference.
+    private const float LampShare = 0.025f;
 
     private readonly struct Heap
     {
@@ -153,25 +166,50 @@ internal static class BackdropContent
             y >= -Hang && y < Height && !(y == TopIndex && CollapsedTop);
     }
 
+    /// <summary>
+    /// The column of blocks on the cell <paramref name="x"/> of the world in row
+    /// <paramref name="z"/> of the depth. A row lies beyond the ruins and holds nothing from
+    /// <see cref="BackdropSceneLayout.RuinsDepthCells"/> out. The front row stands in front
+    /// of the cut face of the ground, so its blocks hang below the surface line as
+    /// foundation blocks, where the eye sees them against the 2D world.
+    /// </summary>
     public static RuinsColumn ReadColumn(int x, int z)
     {
+        if (z < 0 || z >= BackdropSceneLayout.RuinsDepthCells)
+        {
+            return default;
+        }
+
         int height = ColumnHeight(x, z);
         bool collapsedTop = height > 1 && Hash01(x, height - 1, z, 41) < CollapseShare;
-        return new RuinsColumn(height, collapsedTop, z == 0 && height > 0 ? ReadHang(x) : 0);
+        int hang = z < BackdropSceneLayout.CrustSetback && height > 0 ? Hang(x) : 0;
+        return new RuinsColumn(height, collapsedTop, hang);
     }
 
-    // Blocks on a cell of the ruins: the tallest heap over it or the rubble of the plain,
-    // and over the loose rows a block more or less.
+    // Blocks on a cell of the ruins: the tallest heap over it or a mound of the plain, or a
+    // loose block of its rubble, each standing at a height of its own around it; the crust
+    // never opens over the loose rows.
     private static int ColumnHeight(int x, int z)
     {
         int height = Mathf.Max(PlainHeight(x, z), HeapHeight(x, z));
-        if (z < LooseRows)
+        if (height == 0 && Hash01(x, z, 33, 0) < GroundRubbleShare)
         {
-            height += Hash01(x, z, 38, 0) < CellJitter ? 1 : 0;
-            height -= Hash01(x, z, 39, 0) < CellJitter && height > 0 ? 1 : 0;
+            height = 1;
         }
 
-        return Mathf.Min(height, TallestColumn);
+        if (height > 0)
+        {
+            float lump = Fbm2(x / LumpScale, z / (LumpScale * 0.5f), 131) - 0.5f;
+            float jumble = Hash01(x, z, 135, 0) - 0.5f;
+            height += Mathf.RoundToInt(lump * 2f * Lump) + Mathf.RoundToInt(jumble * 2f * Jumble);
+        }
+
+        if (z < LooseRows)
+        {
+            height = Mathf.Max(height, CrustFloor);
+        }
+
+        return Mathf.Clamp(height, 0, TallestColumn);
     }
 
     // Blocks of the tallest heap over a cell: the dome of a heap, or of the mound or the
@@ -232,25 +270,25 @@ internal static class BackdropContent
         return Mathf.Max(0f, 1f - across * across);
     }
 
-    // A plain of low rubble with mounds on it lies behind the heaps and sinks into the mist.
-    // The mounds stay under the heaps: two blocks near the cut, four far back.
+    // Mounds of low rubble lie behind the heaps and sink into the mist. They stay under the
+    // heaps: two blocks near the cut, three far back.
     private static int PlainHeight(int x, int z)
     {
         int cap = 1 + (int)(2f * Mathf.SmoothStep(0f, 1f, (z - LooseRows) / 22f));
         float cut = PlainMoundCut - 0.06f * Mathf.SmoothStep(0f, 1f, (z - 14f) / 16f);
-        float field = Fbm2(x / (14f + z * 0.2f), z / 9f, 71) + (Hash01(x, z, 34, 0) - 0.5f) * 0.10f;
+        float field = Fbm2(x / (14f + z * 0.2f), z / 9f, 71);
         return field > cut
             ? 1 + Mathf.Min(cap, (int)((field - cut) / (0.72f - cut) * cap + 0.5f))
-            : Hash01(x, z, 33, 0) < GroundRubbleShare ? 1 : 0;
+            : 0;
     }
 
     /// <summary>
-    /// Foundation blocks that the crust of the wasteland hangs below the surface line at
-    /// <paramref name="x"/>: a ragged lip of single blocks with a gap here and a tooth
-    /// there, clusters two to <see cref="DeepestHang"/> cells deep where the crust broke
+    /// Foundation blocks that the crust of the wasteland hangs below the surface line at the
+    /// cell <paramref name="x"/>: a ragged lip of single blocks with a gap here and a tooth
+    /// there, clusters two to <see cref="DeepestHang"/> blocks deep where the crust broke
     /// off low, and open ground where nothing hangs.
     /// </summary>
-    private static int ReadHang(int x)
+    public static int Hang(int x)
     {
         float edge = 0f;
         foreach ((float scale, int seed, float weight) in s_edgeFields)
@@ -259,7 +297,7 @@ internal static class BackdropContent
         }
 
         int hang = 0;
-        while (hang < s_edgeThresholds.Length && edge > s_edgeThresholds[hang])
+        while (hang < DeepestHang && edge > s_edgeThresholds[hang])
         {
             hang++;
         }
@@ -273,14 +311,15 @@ internal static class BackdropContent
     }
 
     /// <summary>
-    /// Material of a block: 0 stone, 1 pale. The surface holds no glowing blocks: those
-    /// belong to the dungeons below and must not show above ground.
+    /// Material of a block: 0 stone, 1 pale. About one top in sixteen is a pale block, as
+    /// the pale blocks lie scattered over the heaps of the reference. The surface holds no
+    /// glowing blocks: those belong to the dungeons below and must not show above ground.
     /// </summary>
     public static int BlockMaterial(int x, int y, int z, bool isTop) =>
-        isTop && Hash01(x, y, z, 53) > 0.975f ? 1 : 0;
+        isTop && Hash01(x, y, z, 53) > 0.94f ? 1 : 0;
 
     public static bool HasLamp(int x, int z, in RuinsColumn column) =>
-        z > 0 && z < LooseRows - 2 && column.Height > 1 && !column.CollapsedTop
+        z >= BackdropSceneLayout.CrustSetback && z < LooseRows && column.Height > 1 && !column.CollapsedTop
         && Hash01(x, z, 63, 0) < LampShare;
 
     /// <summary>Deterministic float hash in [0, 1).</summary>

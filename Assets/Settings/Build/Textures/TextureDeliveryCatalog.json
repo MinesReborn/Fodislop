@@ -76,6 +76,16 @@
       "Delivery": "DummyWorld"
     },
     {
+      "Source": "Server/Skin/Bee/Bee.png",
+      "Published": "Visual/Skin/Bee.png",
+      "Delivery": "DummyWorld"
+    },
+    {
+      "Source": "Server/Skin/Spot/Spot.png",
+      "Published": "Visual/Skin/Spot.png",
+      "Delivery": "DummyWorld"
+    },
+    {
       "Source": "Server/Cells/Boulders/MetalBoulder/MetalBoulder1.png",
       "Published": "Visual/Cells/MetalBoulder1.png",
       "Delivery": "DummyWorld"

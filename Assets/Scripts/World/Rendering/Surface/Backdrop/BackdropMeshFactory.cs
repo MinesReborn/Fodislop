@@ -9,8 +9,9 @@ namespace Kern.World;
 
 /// <summary>
 /// Builds the block meshes of the backdrop in scene space: x along the world, y above
-/// the ground, z depth from the cut. A block is one world cell of a lattice whose corners
-/// each give way a little, so no two blocks come out alike.
+/// the ground, z depth from the cut. A block is one world cell, like the cubes of the
+/// crust of the reference, whose corners each give way a little, so no two blocks come
+/// out alike.
 /// </summary>
 internal static class BackdropMeshFactory
 {
@@ -24,40 +25,44 @@ internal static class BackdropMeshFactory
     private const float LampSize = 0.22f;
     // Small enough to stay beyond the far plane of the gameplay camera, which must never draw it.
     private const float SkyDomeRadius = 10f;
-    private const float AmbientFalloff = 0.15f;
+    private const float AmbientFalloff = 0.18f;
 
     // A block deep in a stack sits a little in the shade of the blocks above it: each of
     // them, up to this many, takes this share of its light.
-    private const float StackedFalloff = 0.04f;
-    private const int StackedReach = 3;
+    private const float StackedFalloff = 0.03f;
+    private const int StackedReach = 6;
 
-    // How far a corner of the lattice leaves its cell, each way at the most. The blocks come
-    // out dented and leaning, with a slant of their top or their side showing, like the
-    // rubble of a heap and not like masonry.
-    public const float Crumple = 0.14f;
+    // How far a corner of a cell leaves its place, each way at the most. The blocks come
+    // out a little dented and leaning, like the rubble of a heap and not like masonry, and
+    // keep the crisp corners of the cubes of the reference.
+    public const float Crumple = 0.05f;
 
     // Albedos in display-linear light. The stone of the ruins breaks from soot to bone:
-    // dark rubble with a few pale blocks scattered through it, like the ruins of the
-    // reference. It is a grey khaki stone rather than a yellow one: its darkest tones keep
-    // enough blue to stay stone in the shade of the broken edge, and under the light of the
-    // scene the tones keep apart, so a heap reads block by block.
+    // dark brown rubble with a few pale blocks scattered through it, like the ruins of the
+    // reference. Its darkest tones keep enough blue to stay stone in the shade of the
+    // broken edge, and under the light of the scene the tones keep apart, so a heap reads
+    // block by block: a front of the middle tones lies as deep as the dark fronts of the
+    // reference and the lit top of the same block as high as its tan tops.
     public static readonly Color[] StoneAlbedos =
     {
-        new(0.0150f, 0.0142f, 0.0088f),
-        new(0.0230f, 0.0216f, 0.0134f),
-        new(0.0360f, 0.0336f, 0.0210f),
-        new(0.0585f, 0.0585f, 0.0420f),
-        new(0.1040f, 0.0874f, 0.0306f),
-        new(0.1660f, 0.1400f, 0.0850f),
-        new(0.2260f, 0.2160f, 0.1440f),
+        new(0.0125f, 0.0100f, 0.0080f),
+        new(0.0240f, 0.0195f, 0.0132f),
+        new(0.0480f, 0.0395f, 0.0250f),
+        new(0.0800f, 0.0750f, 0.0460f),
+        new(0.1500f, 0.1140f, 0.0500f),
+        new(0.2350f, 0.1880f, 0.0800f),
+        new(0.3600f, 0.3080f, 0.2030f),
     };
 
     // Share of the blocks that break in each tone of the stone, in the same order: most
-    // stone lies in the three tones around the middle.
-    public static readonly float[] StoneShares = { 0.06f, 0.20f, 0.27f, 0.25f, 0.13f, 0.06f, 0.03f };
+    // stone lies in the three dark tones around the middle, the pale ones are scattered.
+    public static readonly float[] StoneShares = { 0.07f, 0.21f, 0.26f, 0.23f, 0.14f, 0.06f, 0.03f };
 
-    // The pale blocks stay a warm grey, like the pale blocks of the reference.
-    private static readonly Color s_paleAlbedo = new(0.17f, 0.165f, 0.125f);
+    // How far the tone of a block wanders around the tone it broke in, each way.
+    private const float ToneJitter = 0.08f;
+
+    // The pale blocks stay a warm bone, like the pale blocks of the reference.
+    private static readonly Color s_paleAlbedo = new(0.34f, 0.29f, 0.19f);
 
     // The crust under the ruins is the same stone, packed, with the brown of the ground of
     // the 2D world under it.
@@ -67,10 +72,10 @@ internal static class BackdropMeshFactory
     /// Place of a corner of the lattice: its cell, and the corner's own small give to every
     /// side. Every block around the corner gets the same place, so the heap stays closed.
     /// </summary>
-    public static Vector3 Corner(Vector3Int lattice) => new(
-        lattice.x + (BackdropContent.Hash01(lattice.x, lattice.y, lattice.z, 211) - 0.5f) * Crumple,
-        lattice.y + (BackdropContent.Hash01(lattice.x, lattice.y, lattice.z, 223) - 0.5f) * Crumple,
-        lattice.z + (BackdropContent.Hash01(lattice.x, lattice.y, lattice.z, 227) - 0.5f) * Crumple);
+    public static Vector3 Corner(Vector3Int cell) => new(
+        cell.x + (BackdropContent.Hash01(cell.x, cell.y, cell.z, 211) - 0.5f) * Crumple,
+        cell.y + (BackdropContent.Hash01(cell.x, cell.y, cell.z, 223) - 0.5f) * Crumple,
+        cell.z + (BackdropContent.Hash01(cell.x, cell.y, cell.z, 227) - 0.5f) * Crumple);
 
     // One face of a unit cube: the corner and two unit edges whose cross product is the
     // outward normal, so the quad a, a + U, a + U + V, a + V faces outwards. A place on the
@@ -117,8 +122,8 @@ internal static class BackdropMeshFactory
     // occlusion can be read across the chunk border.
     private readonly struct RuinsSolidity
     {
-        private readonly BackdropContent.RuinsColumn[] _columns;
         private readonly int _firstCell;
+        private readonly BackdropContent.RuinsColumn[] _columns;
 
         public RuinsSolidity(int firstCell, int cellCount)
         {
@@ -128,10 +133,13 @@ internal static class BackdropMeshFactory
             {
                 for (int z = 0; z < BackdropSceneLayout.RuinsDepthCells; z++)
                 {
-                    _columns[(x - firstCell + 1) * BackdropSceneLayout.RuinsDepthCells + z] = BackdropContent.ReadColumn(x, z);
+                    _columns[(x - _firstCell + 1) * BackdropSceneLayout.RuinsDepthCells + z] = BackdropContent.ReadColumn(x, z);
                 }
             }
         }
+
+        public BackdropContent.RuinsColumn Column(int x, int z) =>
+            _columns[(x - _firstCell + 1) * BackdropSceneLayout.RuinsDepthCells + z];
 
         public bool IsSolid(int x, int y, int z)
         {
@@ -140,7 +148,8 @@ internal static class BackdropMeshFactory
                 return false;
             }
 
-            return _columns[(x - _firstCell + 1) * BackdropSceneLayout.RuinsDepthCells + z].IsSolid(y);
+            int index = (x - _firstCell + 1) * BackdropSceneLayout.RuinsDepthCells + z;
+            return index >= 0 && index < _columns.Length && _columns[index].IsSolid(y);
         }
     }
 
@@ -148,13 +157,20 @@ internal static class BackdropMeshFactory
     public static Mesh BuildRuins(int firstCell, int cellCount)
     {
         var writer = new BackdropMeshWriter();
+        WriteRuins(writer, firstCell, cellCount);
+        return writer.ToMesh($"SurfaceBackdrop Ruins {firstCell}");
+    }
+
+    /// <summary>Writes the ruins of one stretch of the world into <paramref name="writer"/>.</summary>
+    internal static void WriteRuins(BackdropMeshWriter writer, int firstCell, int cellCount)
+    {
         var solidity = new RuinsSolidity(firstCell, cellCount);
-        int lastCell = firstCell + cellCount;
-        for (int x = firstCell; x < lastCell; x++)
+        int depth = BackdropSceneLayout.RuinsDepthCells;
+        for (int x = firstCell; x < firstCell + cellCount; x++)
         {
-            for (int z = 0; z < BackdropSceneLayout.RuinsDepthCells; z++)
+            for (int z = 0; z < depth; z++)
             {
-                BackdropContent.RuinsColumn column = BackdropContent.ReadColumn(x, z);
+                BackdropContent.RuinsColumn column = solidity.Column(x, z);
                 for (int y = -column.Hang; y < column.Height; y++)
                 {
                     if (!column.IsSolid(y))
@@ -164,11 +180,22 @@ internal static class BackdropMeshFactory
 
                     bool isTop = column.Height > 0 && y == column.TopIndex;
                     int material = BackdropContent.BlockMaterial(x, y, z, isTop);
-                    Color albedo = material == MaterialPale ? s_paleAlbedo : StoneAlbedo(x, y, z);
+                    Color albedo = material == MaterialPale ? s_paleAlbedo : StoneTone(x, y, z);
                     // Blocks deep in a stack sit in the shade of the ones above them.
                     float shade = 1f - StackedFalloff * Mathf.Min(column.Above(y), StackedReach);
                     foreach (CubeFace face in s_cubeFaces)
                     {
+                        // The eye of the backdrop always looks into the depth from in front
+                        // of the cut, so it never sees the back of a block. Under the surface
+                        // line only the blocks at the cut answer a ray, the 2D world lies
+                        // behind everything farther back, so no other block shows its
+                        // underside.
+                        if (face.Normal.z > 0.5f
+                            || (face.Normal.y < -0.5f && z >= BackdropSceneLayout.CrustSetback))
+                        {
+                            continue;
+                        }
+
                         Vector3Int outward = Vector3Int.RoundToInt(face.Normal);
                         if (solidity.IsSolid(x + outward.x, y + outward.y, z + outward.z))
                         {
@@ -189,13 +216,12 @@ internal static class BackdropMeshFactory
         }
 
         AddCrust(writer, firstCell, cellCount);
-        return writer.ToMesh($"SurfaceBackdrop Ruins {firstCell}");
     }
 
     /// <summary>
     /// The cut face of the ground under the ruins, as a draw group of its own: it hangs
     /// below the surface line behind the foundation blocks and fades into the 2D world.
-    /// One quad per column; its corners carry the depth of the broken edge around them in
+    /// One quad per cell; its corners carry the depth of the broken edge around them in
     /// place of the detail seed, so the shadow of the overhang follows the heaps.
     /// </summary>
     private static void AddCrust(BackdropMeshWriter writer, int firstCell, int cellCount)
@@ -204,8 +230,8 @@ internal static class BackdropMeshFactory
         float bottom = -BackdropSceneLayout.CrustDepth;
         for (int x = firstCell; x < firstCell + cellCount; x++)
         {
-            float near = EdgeDepth(x - 1, x);
-            float far = EdgeDepth(x, x + 1);
+            float near = EdgeDepth(x);
+            float far = EdgeDepth(x + 1);
             writer.AddFace(
                 new Vector3(x, bottom, z),
                 new Vector3(x, 0f, z),
@@ -222,8 +248,9 @@ internal static class BackdropMeshFactory
         }
     }
 
-    private static float EdgeDepth(int left, int right) =>
-        (BackdropContent.ReadColumn(left, 0).Hang + BackdropContent.ReadColumn(right, 0).Hang) * 0.5f;
+    // Depth in cells of the broken edge at the boundary before the cell <paramref name="x"/>:
+    // the mean hang of the blocks of the cut on either side of it.
+    private static float EdgeDepth(int x) => (BackdropContent.Hang(x - 1) + BackdropContent.Hang(x)) * 0.5f;
 
     /// <summary>
     /// Tone of the stone of the block on a cell, drawn once for the cell: the same block
@@ -244,6 +271,11 @@ internal static class BackdropMeshFactory
 
         return StoneAlbedos[^1];
     }
+
+    // The tone of a block, a little darker or lighter than the tone it broke in, so that two
+    // blocks of one tone still read as two blocks.
+    private static Color StoneTone(int x, int y, int z) =>
+        StoneAlbedo(x, y, z) * (1f + (BackdropContent.Hash01(x, y, z, 113) - 0.5f) * 2f * ToneJitter);
 
     /// <summary>
     /// The stretch of the texture of the stone that the block on a cell shows, and whether
@@ -356,6 +388,7 @@ internal static class BackdropMeshFactory
             default, BackdropMeshWriter.Surfaces);
     }
 
+    // A small cube of light on the top of the block on a cell behind the cut.
     private static void AddLamp(BackdropMeshWriter writer, int x, int top, int z)
     {
         float low = 0.5f - LampSize * 0.5f;
@@ -366,7 +399,7 @@ internal static class BackdropMeshFactory
         Vector3 centre = new Vector3(x + low, height, z + low);
         foreach (CubeFace face in s_cubeFaces)
         {
-            if (face.Normal.y < -0.5f)
+            if (face.Normal.y < -0.5f || face.Normal.z > 0.5f)
             {
                 continue;
             }

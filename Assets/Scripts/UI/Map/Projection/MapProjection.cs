@@ -17,7 +17,7 @@ internal static class MapProjection
         for (int i = 0; i < colors.Length; i++)
         {
             CellType type = (CellType)i;
-            Color32 color = MapPalette.Resolve(type, manager.GetCellMinimapColor32(type));
+            Color32 color = manager.GetCellMinimapColor32(type);
             color.a = 255;
             colors[i] = color;
         }

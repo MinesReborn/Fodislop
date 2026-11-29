@@ -14,9 +14,13 @@ public sealed class BackdropContentTests
 {
     private const int FirstCell = -32;
     private const int CellCount = 64;
+    private const int HalfCells = 200;
+
+    // Rows of the depth over which the heaps stand, where the jumble of the cubes is measured.
+    private const int HeapRows = 10;
 
     [Test]
-    public void Ruins_CornersSitOnTheCrumpledLattice_AndOnlyTheFrontRowHangsBelowTheGround()
+    public void Ruins_CornersSitOnTheCrumpledCells_AndOnlyTheBlocksAtTheCutHangBelowTheGround()
     {
         Mesh mesh = BackdropMeshFactory.BuildRuins(FirstCell, CellCount);
         try
@@ -35,7 +39,7 @@ public sealed class BackdropContentTests
             int crumpled = 0;
             int blocks = 0;
             int crust = 0;
-            var corners = new Dictionary<Vector3, Vector3>();
+            var corners = new Dictionary<Vector3Int, Vector3>();
             for (int index = 0; index < vertices.Length; index++)
             {
                 Vector3 vertex = vertices[index];
@@ -46,7 +50,10 @@ public sealed class BackdropContentTests
                     Assert.That(vertex.y, Is.EqualTo(0f).Within(1e-5f).Or.EqualTo(-BackdropSceneLayout.CrustDepth).Within(1e-5f));
                     Assert.That(vertex.x, Is.EqualTo(Mathf.Round(vertex.x)).Within(1e-4f));
                     Assert.That(vertex.x, Is.InRange(FirstCell, FirstCell + CellCount));
-                    Assert.That(data[index].y, Is.InRange(0f, BackdropContent.DeepestHang), "A crust corner carries the depth of the edge around its column.");
+                    Assert.That(
+                        data[index].y,
+                        Is.InRange(0f, BackdropContent.DeepestHang),
+                        "A crust corner carries the depth of the edge around its cell.");
                     continue;
                 }
 
@@ -60,27 +67,30 @@ public sealed class BackdropContentTests
                     Is.EqualTo(BackdropMeshFactory.MaterialStone).Or.EqualTo(BackdropMeshFactory.MaterialPale),
                     "Glowing blocks belong to the dungeons and never lie on the surface.");
 
-                // Every corner of a block lies within the crumple of a corner of the lattice.
-                var lattice = new Vector3(Mathf.Round(vertex.x), Mathf.Round(vertex.y), Mathf.Round(vertex.z));
+                // Every corner of a block lies within the crumple of a corner of the lattice
+                // of the world: a block is one world cell.
+                Vector3Int cell = Vector3Int.RoundToInt(vertex);
                 Assert.That(
-                    (vertex - lattice).magnitude,
+                    (vertex - cell).magnitude,
                     Is.LessThanOrEqualTo(BackdropMeshFactory.Crumple * 0.5f * 1.74f + 1e-4f),
-                    "A corner leaves its cell no further than the crumple.");
-                Assert.That(lattice.x, Is.InRange(FirstCell, FirstCell + CellCount));
-                Assert.That(lattice.z, Is.InRange(0f, BackdropSceneLayout.RuinsDepthCells));
-                if (lattice.y < 0f)
+                    "A corner leaves its place on the lattice no further than the crumple.");
+                Assert.That(cell.x, Is.InRange(FirstCell - 1, FirstCell + CellCount));
+                Assert.That(cell.z, Is.InRange(0, BackdropSceneLayout.RuinsDepthCells), "The ruins lie behind the cut and within their depth.");
+                if (cell.y < 0)
                 {
                     hanging++;
-                    Assert.That(lattice.z, Is.EqualTo(0f), "Only the front row may hang below the surface line.");
-                    Assert.That(lattice.y, Is.GreaterThanOrEqualTo(-BackdropContent.DeepestHang));
+                    // The corner belongs to blocks of the front row, the only row that
+                    // stands in front of the cut face and may hang below the surface line.
+                    Assert.That(cell.z, Is.EqualTo(0).Or.EqualTo(1), "Only a block of the front row may hang below the surface line.");
+                    Assert.That(cell.y, Is.GreaterThanOrEqualTo(-BackdropContent.DeepestHang));
                 }
 
                 // The heap stays closed: a corner is the same place on every block around it.
                 blocks++;
-                crumpled += (vertex - lattice).magnitude > 0.02f ? 1 : 0;
-                if (!corners.TryGetValue(lattice, out Vector3 place))
+                crumpled += (vertex - cell).magnitude > 0.02f ? 1 : 0;
+                if (!corners.TryGetValue(cell, out Vector3 place))
                 {
-                    corners[lattice] = vertex;
+                    corners[cell] = vertex;
                 }
                 else
                 {
@@ -96,9 +106,9 @@ public sealed class BackdropContentTests
             }
 
             Assert.That(hanging, Is.GreaterThan(0), "Foundation blocks hang below the surface line.");
-            Assert.That(crumpled, Is.GreaterThan(blocks / 20), "The blocks are crumpled: their corners leave the cells.");
+            Assert.That(crumpled, Is.GreaterThan(blocks / 20), "The blocks are crumpled: their corners leave the lattice.");
 
-            // The crust is one quad per column, drawn by the submesh after the blocks.
+            // The crust is one quad per cell, drawn by the submesh after the blocks.
             Assert.That(crust, Is.EqualTo(CellCount * 4));
             Assert.That(mesh.subMeshCount, Is.EqualTo(2));
             int[] crustTriangles = mesh.GetTriangles(BackdropMeshWriter.Crust);
@@ -128,7 +138,8 @@ public sealed class BackdropContentTests
         try
         {
             Assert.That(narrow.vertices, Is.EqualTo(repeat.vertices));
-            // Faces away from the chunk borders see the same neighbours in both meshes.
+            // A block belongs to the chunk its cell lies in, and only the blocks next to a
+            // border can change its faces: two cells in from them, both meshes agree.
             Assert.That(InteriorVertices(wide), Is.EqualTo(InteriorVertices(narrow)));
         }
         finally
@@ -190,8 +201,9 @@ public sealed class BackdropContentTests
     }
 
     [Test]
-    public void Columns_StandInHeapsOfDomedRubble_AndBreakIntoARaggedEdge()
+    public void Columns_StandInHeapsOfJumbledCubes_AndCloseIntoARaggedEdge()
     {
+        int depth = BackdropSceneLayout.RuinsDepthCells;
         int collapsed = 0;
         int tallest = 0;
         int deepest = 0;
@@ -200,26 +212,28 @@ public sealed class BackdropContentTests
         int openGround = 0;
         int frontHeight = 0;
         int frontTallest = 0;
-        int depth = BackdropSceneLayout.RuinsDepthCells;
-        var skyline = new int[400];
+        int jumbled = 0;
+        int neighbours = 0;
+        var skyline = new int[HalfCells * 2];
         var rows = new int[depth];
-        for (int x = -200; x < 200; x++)
+        var heights = new int[HalfCells * 2, depth];
+        for (int cell = -HalfCells; cell < HalfCells; cell++)
         {
+            Assert.That(BackdropContent.ReadColumn(cell, -1), Is.EqualTo(default(BackdropContent.RuinsColumn)), "No block stands in front of the cut.");
+            Assert.That(BackdropContent.ReadColumn(cell, depth), Is.EqualTo(default(BackdropContent.RuinsColumn)), "No block stands beyond the depth of the ruins.");
             for (int z = 0; z < depth; z++)
             {
-                BackdropContent.RuinsColumn column = BackdropContent.ReadColumn(x, z);
+                BackdropContent.RuinsColumn column = BackdropContent.ReadColumn(cell, z);
+                heights[cell + HalfCells, z] = column.Height;
                 tallest = Mathf.Max(tallest, column.Height);
-                skyline[x + 200] = Mathf.Max(skyline[x + 200], column.Height);
+                skyline[cell + HalfCells] = Mathf.Max(skyline[cell + HalfCells], column.Height);
                 rows[z] += column.Height;
                 collapsed += column.CollapsedTop ? 1 : 0;
+                Assert.That(column.Hang, Is.InRange(0, BackdropContent.DeepestHang));
                 Assert.That(
-                    column.Hang,
-                    Is.InRange(0, z == 0 ? BackdropContent.DeepestHang : 0),
-                    "Only the front row hangs below the surface line.");
-                Assert.That(
-                    column.Hang == 0 || column.Height > 0,
+                    column.Hang == 0 || (column.Height > 0 && z < BackdropSceneLayout.CrustSetback),
                     Is.True,
-                    "Foundation blocks hang only under a column that stands.");
+                    "Foundation blocks hang only under a column that stands at the cut.");
                 Assert.That(column.Height, Is.InRange(0, BackdropContent.TallestColumn));
                 Assert.That(column.IsSolid(-column.Hang - 1), Is.False);
                 Assert.That(column.IsSolid(column.Height), Is.False);
@@ -227,7 +241,7 @@ public sealed class BackdropContentTests
                 for (int y = 0; y < column.Height; y++)
                 {
                     Assert.That(
-                        BackdropContent.BlockMaterial(x, y, z, y == column.TopIndex),
+                        BackdropContent.BlockMaterial(cell, y, z, y == column.TopIndex),
                         Is.EqualTo(BackdropMeshFactory.MaterialStone).Or.EqualTo(BackdropMeshFactory.MaterialPale));
                 }
 
@@ -246,33 +260,58 @@ public sealed class BackdropContentTests
                 {
                     Assert.That(column.IsSolid(y), Is.True, "Every foundation block of a column is solid.");
                     Assert.That(
-                        BackdropContent.BlockMaterial(x, y, z, isTop: false),
+                        BackdropContent.BlockMaterial(cell, y, z, isTop: false),
                         Is.EqualTo(BackdropMeshFactory.MaterialStone), "Foundation blocks are stone.");
                 }
             }
         }
 
+        Assert.That(front, Is.GreaterThan(HalfCells), "The cut is sampled over the whole stretch of the world.");
         Assert.That(tallest, Is.InRange(BackdropContent.HighestHeap + 2, BackdropContent.TallestColumn));
         Assert.That(collapsed, Is.GreaterThan(0));
         Assert.That(deepest, Is.EqualTo(BackdropContent.DeepestHang), "Some clusters hang as deep as the crust allows.");
 
-        // The edge lies open here and there, and the ground that stands hangs over most of
-        // the crust under it.
-        Assert.That((float)openGround / front, Is.InRange(0.08f, 0.3f));
-        Assert.That((float)hanging / front, Is.InRange(0.5f, 0.8f));
-
-        // The heaps keep a jagged skyline: low between them, five to nine blocks over most
-        // of the width, and towers above. They climb from the cut, hold over five rows and
-        // fall away behind, and the rubble at the cut itself stays low.
-        Assert.That((float)frontHeight / front, Is.InRange(1.4f, 2.4f));
+        // The crust closes along the cut and hangs over most of it: the heaps pass into the
+        // 2D world over rubble, never over open ground. The rubble at the cut itself stays
+        // low: two to four blocks over most of the width.
+        Assert.That(openGround, Is.EqualTo(0));
+        Assert.That((float)hanging / front, Is.InRange(0.6, 0.85));
+        Assert.That((float)frontHeight / front, Is.InRange(2f, 4f));
         Assert.That(frontTallest, Is.LessThanOrEqualTo(BackdropContent.HighestHeap));
-        Assert.That(skyline.Min(), Is.InRange(1, 3));
-        Assert.That(skyline.Average(), Is.InRange(5f, 6.5f));
-        Assert.That(skyline.Count(height => height <= 4), Is.InRange(90, 180));
-        Assert.That(skyline.Count(height => height >= 9), Is.InRange(20, 80));
+
+        // The heaps keep a jagged skyline of jumbled cubes: low between them, five to nine
+        // blocks over most of the width, and towers above. They climb from the cut, hold
+        // over five rows of depth and fall away behind.
+        Assert.That(skyline.Min(), Is.InRange(2, 4));
+        Assert.That(skyline.Average(), Is.InRange(5f, 8f));
+        Assert.That(skyline.Count(height => height <= 5), Is.InRange(60, 200));
+        Assert.That(skyline.Count(height => height >= 9), Is.InRange(30, 120));
         Assert.That(rows[5], Is.GreaterThan(rows[1] + 400), "The heaps stand above the rubble next to the cut, on average.");
         Assert.That(rows[1], Is.GreaterThan(rows[0]), "The heaps climb from the cut.");
         Assert.That(rows[5], Is.GreaterThan(rows[9]), "The heaps fall away behind their crests.");
+
+        // The cubes stand each at a height of its own: neighbours differ by a block or two
+        // over most of the heaps, so no course of tops runs on along them.
+        for (int cell = -HalfCells; cell < HalfCells - 1; cell++)
+        {
+            for (int z = 0; z < HeapRows; z++)
+            {
+                int left = heights[cell + HalfCells, z];
+                int right = heights[cell + HalfCells + 1, z];
+                int ahead = heights[cell + HalfCells, Mathf.Min(z + 1, depth - 1)];
+                if (left <= 0 || right <= 0 || ahead <= 0)
+                {
+                    continue;
+                }
+
+                neighbours++;
+                jumbled += Mathf.Abs(left - right) >= 1 ? 1 : 0;
+                jumbled += Mathf.Abs(left - ahead) >= 1 ? 1 : 0;
+                neighbours++;
+            }
+        }
+
+        Assert.That((float)jumbled / neighbours, Is.InRange(0.6, 0.95), "Most neighbouring cubes stand at different heights.");
     }
 
     [Test]
@@ -321,7 +360,7 @@ public sealed class BackdropContentTests
     }
 
     [Test]
-    public void FillLight_ComesFromAboveAndTheSideOfTheViewer_SoTopsAndCrownsCatchItAndFrontsStayInShade()
+    public void FillLight_ComesFromAboveAndTheSideOfTheViewer_SoTopsCatchItAndFrontsStayInShade()
     {
         Vector4 fill = BackdropSceneLayout.FillLight;
         var towards = new Vector3(fill.x, fill.y, fill.z);
@@ -330,7 +369,7 @@ public sealed class BackdropContentTests
         Assert.That(fill.z, Is.LessThan(-0.15f), "The fill comes from the side of the viewer, not from behind the ruins.");
         Assert.That(fill.x, Is.LessThan(0f), "It leans to the left.");
         Assert.That(Vector3.Dot(Vector3.back, towards), Is.GreaterThan(0.15f), "Front faces catch a little of the fill.");
-        Assert.That(Vector3.Dot(Vector3.up, towards), Is.GreaterThan(0.9f), "It comes mostly from above, so the tops and the crowns catch it.");
+        Assert.That(Vector3.Dot(Vector3.up, towards), Is.GreaterThan(0.9f), "It comes mostly from above, so the tops catch it.");
         Assert.That(Vector3.Dot(Vector3.right, towards), Is.LessThanOrEqualTo(0f), "The right-hand sides stay in shade.");
     }
 
@@ -339,7 +378,7 @@ public sealed class BackdropContentTests
     private static Vector3[] InteriorVertices(Mesh mesh)
     {
         return mesh.vertices
-            .Where(vertex => vertex.x > FirstCell && vertex.x < FirstCell + CellCount)
+            .Where(vertex => vertex.x > FirstCell + 2 && vertex.x < FirstCell + CellCount - 2)
             .Select(vertex => new Vector3(
                 Mathf.Round(vertex.x * 10000f) / 10000f,
                 Mathf.Round(vertex.y * 10000f) / 10000f,

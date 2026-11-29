@@ -48,12 +48,15 @@ static const float3 BackdropSunSceneColor = float3(3.0, 1.7, 0.35);
 static const float BackdropMistStart = 26.0;
 static const float BackdropMistHeight = 8.0;
 static const float BackdropMistDensity = 0.010;
-static const float BackdropThinHazeDensity = 0.0004;
+// The thin haze lies over the whole depth of the wasteland: a spire of the nearest band
+// loses a ninth of itself to it, one of the farthest band two fifths, so the bands lie one
+// behind the other in the air instead of side by side on one plane.
+static const float BackdropThinHazeDensity = 0.0016;
 // Optical depth that the haze of a surface with a haze range of its own reaches at the end
 // of that range. The haze sets in over this many cells behind the cut: the heaps keep
 // their colour there, and the rows behind them sink away.
 static const float BackdropSurfaceHazeDepth = 1.2;
-static const float BackdropSurfaceHazeStart = 10.0;
+static const float BackdropSurfaceHazeStart = 8.0;
 static const float3 BackdropMistColor = float3(0.050, 0.041, 0.008);
 static const float3 BackdropMistSunColor = float3(0.082, 0.062, 0.008);
 static const float BackdropMistSunSpreadDegrees = 30.0;
