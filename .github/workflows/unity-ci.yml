@@ -64,6 +64,9 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          # Резолв game-ci CLI идёт через GitHub API: без токена раннер ловит
+          # 403 rate-limit на общем IP и джоба падает до тестов.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           unityVersion: auto
           customImage: ${{ vars.UNITY_CI_IMAGE }}
@@ -115,6 +118,9 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          # Резолв game-ci CLI идёт через GitHub API: без токена раннер ловит
+          # 403 rate-limit на общем IP и джоба падает до сборки.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # На агенте нет FMOD Studio: используем банки, закоммиченные в KernAudio/Build/Desktop.
           KERN_FMOD_SKIP_COMPILE: "1"
         with:
