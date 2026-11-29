@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Net;
+using System.Net.Sockets;
 using Kern.Networking.Connection;
 using NUnit.Framework;
 
@@ -49,7 +50,11 @@ public class ConnectionTransportConfigTests
             out _);
 
         Assert.IsTrue(ok);
-        Assert.AreEqual(IPAddress.Parse(ConnectionTransportConfig.DefaultServerHost), address);
+        // DefaultServerHost is a public hostname now, not an IP literal:
+        // the resolved address must be one of its DNS records.
+        CollectionAssert.Contains(
+            Dns.GetHostAddresses(ConnectionTransportConfig.DefaultServerHost),
+            address);
     }
 
     [Test]
@@ -62,7 +67,11 @@ public class ConnectionTransportConfigTests
             out _);
 
         Assert.IsTrue(ok);
-        Assert.AreEqual(IPAddress.Parse(ConnectionTransportConfig.DefaultServerHost), address);
+        // DefaultServerHost is a public hostname now, not an IP literal:
+        // the resolved address must be one of its DNS records.
+        CollectionAssert.Contains(
+            Dns.GetHostAddresses(ConnectionTransportConfig.DefaultServerHost),
+            address);
     }
 
     [Test]
@@ -75,7 +84,11 @@ public class ConnectionTransportConfigTests
             out _);
 
         Assert.IsTrue(ok);
-        Assert.AreEqual(IPAddress.Parse(ConnectionTransportConfig.DefaultServerHost), address);
+        // DefaultServerHost is a public hostname now, not an IP literal:
+        // the resolved address must be one of its DNS records.
+        CollectionAssert.Contains(
+            Dns.GetHostAddresses(ConnectionTransportConfig.DefaultServerHost),
+            address);
     }
 
     [Test]

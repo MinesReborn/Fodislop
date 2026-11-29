@@ -282,6 +282,19 @@ public sealed class ServerWindowPresenter : IDisposable
         _scrollMemory = null;
         _document.rootVisualElement.Add(element);
         _uiInputManager.PushModal(element);
+        // Рендер добавляет оверлей последним ребёнком корня и перекрывает
+        // открытые диалоги; они обязаны остаться над окном при любом порядке
+        // пакетов — OpenURLPacket может прийти до перерисовки.
+        if (_linkDialog.IsShowing)
+        {
+            _linkDialog.RaiseToTop();
+        }
+
+        if (_modalWindowHandler.IsShowing)
+        {
+            _modalWindowHandler.RaiseToTop();
+        }
+
         _openWindows.Add(state);
         _commands.SetServerWindowVisibility(true);
         Debug.Log($"[PacketUI] Открыто окно '{packet.WindowTag}' ({packet.Width}x{packet.Height}): " +
