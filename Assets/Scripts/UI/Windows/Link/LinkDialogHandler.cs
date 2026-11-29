@@ -53,6 +53,9 @@ public sealed class LinkDialogHandler : IDisposable
 
         VisualElement overlay = _overlay!;
         UIState.Show(overlay);
+        // Оверлей поднимается над уже открытым серверным окном: порядок
+        // отрисовки в UI Toolkit — порядок детей корня, z-index нет.
+        overlay.BringToFront();
         overlay.SetEnabled(true);
         overlay.pickingMode = PickingMode.Position;
         if (_doc.rootVisualElement.panel != null)
@@ -71,6 +74,17 @@ public sealed class LinkDialogHandler : IDisposable
             UIState.Hide(_overlay);
             _overlay.SetEnabled(false);
             _overlay.pickingMode = PickingMode.Ignore;
+        }
+    }
+
+    // Диалоги живут поверх серверных окон, но рендер окна добавляет оверлей
+    // последним ребёнком корня: перерисовка (легаси-GUI redraw на каждое
+    // действие) зарывает открытый запрос ссылки. Вызывается рендером окна.
+    public void RaiseToTop()
+    {
+        if (_overlay != null && IsShowing)
+        {
+            _overlay.BringToFront();
         }
     }
 
