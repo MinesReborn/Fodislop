@@ -65,17 +65,17 @@ public sealed class BlockRegistryTests
         Assert.That(block.AnimationType, Is.EqualTo(animation));
     }
 
-    // Клиентская анимация красноскала — не протокол: серверу остаётся None,
-    // а в строку типа идёт клиентский код.
+    // Дыхание красноскала назначает клиент: серверу остаётся None, а в строку
+    // типа идёт код CellAnimationType.CrustLife.
     [Test]
     public void RedRockBreathesOnTheClient()
     {
         BlockDefinition redRock = BlockRegistry.Get(CellType.RedRock);
         Assert.That(redRock.AnimationType, Is.EqualTo(CellAnimationType.None));
-        Assert.That(redRock.ClientAnimationType, Is.EqualTo(CellClientAnimationType.CrustLife));
+        Assert.That(redRock.ClientAnimationType, Is.EqualTo(CellAnimationType.CrustLife));
         Assert.That(
             Kern.World.Terrain.TerrainCellData.AnimationCode(redRock),
-            Is.EqualTo(Kern.World.Terrain.TerrainCellFormat.TypeAnimationClientCrustLife));
+            Is.EqualTo((uint)CellAnimationType.CrustLife));
     }
 
 }

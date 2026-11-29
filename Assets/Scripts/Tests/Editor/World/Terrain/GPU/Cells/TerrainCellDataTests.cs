@@ -137,18 +137,21 @@ public sealed class TerrainCellDataTests
     }
 
     // Клиентская анимация занимает поле только при серверной None; заданная
-    // сервером остаётся на месте.
+    // сервером остаётся на месте. Присланная сервером CrustLife идёт тем же кодом.
     [Test]
     public void ClientAnimationTakesTheFieldOnlyWithoutAServerOne()
     {
         Assert.That(
-            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellClientAnimationType.CrustLife)),
-            Is.EqualTo(TerrainCellFormat.TypeAnimationClientCrustLife));
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellAnimationType.CrustLife)),
+            Is.EqualTo((uint)CellAnimationType.CrustLife));
         Assert.That(
-            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.Molten, CellClientAnimationType.CrustLife)),
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.Molten, CellAnimationType.CrustLife)),
             Is.EqualTo((uint)CellAnimationType.Molten));
         Assert.That(
-            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellClientAnimationType.None)),
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.CrustLife, CellAnimationType.None)),
+            Is.EqualTo((uint)CellAnimationType.CrustLife));
+        Assert.That(
+            TerrainCellData.AnimationCode(WithAnimations(CellAnimationType.None, CellAnimationType.None)),
             Is.Zero);
     }
 
@@ -175,7 +178,7 @@ public sealed class TerrainCellDataTests
 
     private static BlockDefinition WithAnimations(
         CellAnimationType animation,
-        CellClientAnimationType clientAnimation) => new(
+        CellAnimationType clientAnimation) => new(
         Passable: false,
         MovementCooldownMs: 100,
         DrawLayer: CellDrawLayer.Foreground,

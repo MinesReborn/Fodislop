@@ -26,7 +26,6 @@ public static class TerrainCellFormat
     public const int TypeOutlineShift = 7;
     public const uint TypeAnimationTypeMask = 0xFu;
     public const int TypeAnimationTypeShift = 19;
-    public const uint TypeAnimationClientCrustLife = 15u;
     public const int TypeAnimationPaletteShift = 14;
     public const uint TypeAnimationPaletteMask = 7u;
     public const int TypeDecalTextureIndexShift = 23;

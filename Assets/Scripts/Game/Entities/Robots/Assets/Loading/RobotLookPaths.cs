@@ -10,20 +10,13 @@ namespace Kern.Game.Entities.Robots;
 // файла у него может и не быть (на Skin/fatty.png приходит пустой ответ), а превью в окнах и сам клиент
 // используют Visual/Skin/Fatty.png и Visual/Tail/Default.png. Поэтому путь сервера показывается локальным
 // файлом из той же папки с тем же именем без учёта регистра: то, что есть у клиента, с сервера не грузится.
+// Скины «пчелы» (Skin/bee.png) и «бот-спота» (Skin/spot.png) своих спрайтов не имеют — Bee.png и Spot.png
+// в Visual/Skin выложены копиями Standard.png.
 internal sealed class RobotLookPaths
 {
     private const string LocalRoot = "Visual/";
     private const string SkinFolder = "Skin/";
     private const string TailFolder = "Tail/";
-
-    // «Пчела» — базовый скин робота, «бот-спот» — бота. Собственного спрайта у них нет,
-    // окно респауна показывает обоих стандартным роботом.
-    private static readonly IReadOnlyDictionary<string, string> s_localByServerPathWithoutSprite =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Skin/bee.png"] = "Visual/Skin/Standard.png",
-            ["Skin/spot.png"] = "Visual/Skin/Standard.png",
-        };
 
     private readonly string[] _skins;
     private readonly string[] _tails;
@@ -60,11 +53,6 @@ internal sealed class RobotLookPaths
 
     private static string Resolve(string serverPath, string folder, string[] localFiles)
     {
-        if (s_localByServerPathWithoutSprite.TryGetValue(serverPath, out string? local))
-        {
-            return local;
-        }
-
         string relativePath = serverPath.StartsWith(LocalRoot, StringComparison.OrdinalIgnoreCase)
             ? serverPath[LocalRoot.Length..]
             : serverPath;

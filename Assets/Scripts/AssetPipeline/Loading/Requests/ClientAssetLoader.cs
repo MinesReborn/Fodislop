@@ -195,9 +195,7 @@ namespace Kern.AssetPipeline.Loading
                 return null;
             }
 
-            return await LoadSharedAsync(
-                token => Cache.GetBytesAsync(filename, token),
-                linkedCancellation.Token);
+            return await Cache.GetBytesAsync(filename, linkedCancellation.Token);
         }
 
         public async UniTask<byte[]?> GetAssetBytesAsync(
@@ -253,9 +251,7 @@ namespace Kern.AssetPipeline.Loading
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     destroyCancellationToken);
-            Texture2D? texture = await LoadSharedAsync(
-                token => Cache.GetTextureAsync(filename, token),
-                linkedCancellation.Token);
+            Texture2D? texture = await Cache.GetTextureAsync(filename, linkedCancellation.Token);
             return texture ?? throw new FileNotFoundException(
                 $"Required texture '{filename}' could not be loaded.",
                 filename);
@@ -268,9 +264,7 @@ namespace Kern.AssetPipeline.Loading
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     destroyCancellationToken);
-            return await LoadSharedAsync(
-                token => Cache.GetAudioAsync(filename, token),
-                linkedCancellation.Token);
+            return await Cache.GetAudioAsync(filename, linkedCancellation.Token);
         }
 
         public async UniTask<Sprite[]?> GetSpritesAsync(string filename, CancellationToken cancellationToken = default)
@@ -280,9 +274,7 @@ namespace Kern.AssetPipeline.Loading
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     destroyCancellationToken);
-            return await LoadSharedAsync(
-                token => Cache.GetSpritesAsync(filename, token),
-                linkedCancellation.Token);
+            return await Cache.GetSpritesAsync(filename, linkedCancellation.Token);
         }
 
         public async UniTask<AnimatedSpriteData> GetAnimatedSpritesAsync(
@@ -294,9 +286,7 @@ namespace Kern.AssetPipeline.Loading
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     destroyCancellationToken);
-            return await LoadSharedAsync(
-                token => Cache.GetAnimatedSpritesAsync(filename, token),
-                linkedCancellation.Token);
+            return await Cache.GetAnimatedSpritesAsync(filename, linkedCancellation.Token);
         }
 
         private void ThrowIfDestroyed(CancellationToken cancellationToken)
@@ -330,26 +320,6 @@ namespace Kern.AssetPipeline.Loading
             _cache?.Clear();
             _dispatcher.ClearMissing();
             _dispatcher.ClearReportedFailures();
-        }
-
-        // Запись кэша одна на файл, и идущую загрузку отменяет токен того, кто её начал. Когда он отменяется,
-        // тот же файл могут ждать ещё живые запросы: для них чужая отмена — не сбой, они начинают загрузку заново
-        // уже со своим токеном. Своя отмена и настоящий отказ проходят дальше как есть.
-        private static async UniTask<T> LoadSharedAsync<T>(
-            Func<CancellationToken, UniTask<T>> request,
-            CancellationToken ct)
-        {
-            while (true)
-            {
-                try
-                {
-                    return await request(ct);
-                }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-                {
-                    // Отменил другой ожидающий: повторяем загрузку со своим токеном
-                }
-            }
         }
 
         private UniTask<byte[]?> LoadBytesFromServer(string filename, CancellationToken ct) =>
@@ -424,7 +394,7 @@ namespace Kern.AssetPipeline.Loading
                 catch (OperationCanceledException)
                 {
                     // Отмена — не «файла нет»: проглоченная здесь, она превращалась в кэше в пустой результат
-                    // и закрывала загрузку всем, кто ждал тот же файл. Кто отменил, тот и получает отмену
+                    // и закрывала загрузку всем, кто ждал тот же файл.
                     throw;
                 }
                 catch (Exception ex)

@@ -11,10 +11,10 @@ namespace Kern.World;
 /// </summary>
 internal static class BackdropRockFieldFactory
 {
-    private const int CoreSides = 10;
-    private const int CoreLevels = 9;
+    private const int CoreSides = 12;
+    private const int CoreLevels = 13;
     private const int ProngSides = 5;
-    private const int ProngLevels = 5;
+    private const int ProngLevels = 6;
     private const int FarSides = 4;
     private const int FarLevels = 3;
 
@@ -72,6 +72,13 @@ internal static class BackdropRockFieldFactory
     public static Mesh BuildRockField(int firstCell, int cellCount)
     {
         var writer = new BackdropMeshWriter();
+        WriteRockField(writer, firstCell, cellCount);
+        return writer.ToMesh($"SurfaceBackdrop Rock Field {firstCell}");
+    }
+
+    /// <summary>Writes the rock field of one stretch of the world into <paramref name="writer"/>.</summary>
+    internal static void WriteRockField(BackdropMeshWriter writer, int firstCell, int cellCount)
+    {
         float end = BackdropSceneLayout.GroundEndDepth;
         writer.AddFace(
             new Vector3(firstCell, 0f, 0f),
@@ -125,8 +132,6 @@ internal static class BackdropRockFieldFactory
                 }
             }
         }
-
-        return writer.ToMesh($"SurfaceBackdrop Rock Field {firstCell}");
     }
 
     // A spire: a pillar of rock that narrows as it rises, in ledges, and breaks at its crown
@@ -183,11 +188,11 @@ internal static class BackdropRockFieldFactory
     }
 
     // One column of rock: an irregular polygon swept upwards from `bottom` to `height`.
-    // Every side keeps its own depth and drifts only a little, so the column is fluted like
-    // rock rather than stacked bulges. A column in ledges stands a little wider or narrower
-    // at every level than the taper alone would make it. `taper` is the share of its width a
-    // column gives up from bottom to top and `tip` the share it gives up again near its
-    // crown, which turns a peak into a point and leaves a pillar broken off.
+    // Every side keeps its own depth and tone and drifts only a little, so the column is
+    // fluted like rock rather than stacked bulges. A column in ledges stands a little wider
+    // or narrower at every level than the taper alone would make it. `taper` is the share of
+    // its width a column gives up from bottom to top and `tip` the share it gives up again
+    // near its crown, which turns a peak into a point and leaves a pillar broken off.
     private static void AddColumn(
         BackdropMeshWriter writer,
         float centerX,
@@ -211,13 +216,13 @@ internal static class BackdropRockFieldFactory
         for (int level = 0; level <= levels; level++)
         {
             float rise = (float)level / levels;
-            float ledge = ledges ? 1f + 0.16f * (BackdropContent.Hash01(cluster, seed + 61 + level, 93, 0) - 0.5f) : 1f;
+            float ledge = ledges ? 1f + 0.08f * (BackdropContent.Hash01(cluster, seed + 61 + level, 93, 0) - 0.5f) : 1f;
             float reach = radius * (1f - taper * rise) * (1f - tip * Mathf.SmoothStep(0.75f, 1f, rise)) * ledge;
             var points = new Vector3[sides];
             for (int side = 0; side < sides; side++)
             {
                 float depth = 0.70f + 0.60f * BackdropContent.Hash01(cluster, seed + 11 + side, 90, 0);
-                float drift = 0.88f + 0.24f * BackdropContent.Hash01(cluster, seed + 51 + side * 7 + level, 96, 0);
+                float drift = 0.94f + 0.12f * BackdropContent.Hash01(cluster, seed + 51 + side * 7 + level, 96, 0);
                 float angle = step * side
                     + (BackdropContent.Hash01(cluster, seed + 31 + side, 92, 0) - 0.5f) * step * 0.5f;
                 float top = level == levels ? 1f - 0.06f * BackdropContent.Hash01(cluster, seed + 91 + side, 95, 0) : 1f;
@@ -233,12 +238,14 @@ internal static class BackdropRockFieldFactory
         for (int level = 0; level < levels; level++)
         {
             float ambient = 0.62f + 0.38f * ((float)level / levels);
-            Color albedo = s_rockAlbedo * (0.75f + 0.5f * BackdropContent.Hash01(cluster, seed + 81 + level, 94, 0));
             Vector3[] lower = ring[level];
             Vector3[] upper = ring[level + 1];
             float winding = Winding(lower);
             for (int side = 0; side < sides; side++)
             {
+                // Every flute keeps its own tone from its foot to its crown, so a pillar
+                // reads as fluted rock and not as a stack of bulges.
+                Color albedo = s_rockAlbedo * (0.78f + 0.44f * BackdropContent.Hash01(cluster, seed + 11 + side, 94, 0));
                 int next = (side + 1) % sides;
                 Vector3 a = lower[side];
                 Vector3 b = lower[next];

@@ -19,7 +19,7 @@ internal static class BackdropSceneLayout
     public const float MaxHalfFieldTangent = 0.57735f;
 
     public const int RuinsChunkCells = 16;
-    public const int RuinsDepthCells = 48;
+    public const int RuinsDepthCells = 32;
 
     // The cut face of the ground under the ruins hangs this far behind the front faces of
     // the nearest block row and spans this many cells below the surface line; it has faded
@@ -43,9 +43,9 @@ internal static class BackdropSceneLayout
     // The fill of the ruins. The sun stands behind them and leaves every face the player
     // looks at in shade, so the blocks take a soft light of its own: from this high and
     // from the side of the viewer, this many degrees to the left of its axis, this strong.
-    // It comes mostly from above: the tops and the crowns of the blocks catch about twice
-    // as much of it as the fronts, so every block reads as lit from above with its face in
-    // half-shade, like the blocks of the heaps in the reference.
+    // It comes mostly from above: the tops of the blocks catch about four times as much of
+    // it as the fronts, so every block reads as lit from above with its front in shade,
+    // like the blocks of the heaps in the reference.
     public const float FillLightElevationDegrees = 75f;
     public const float FillLightSideDegrees = 32f;
     public const float FillLightStrength = 1.3f;

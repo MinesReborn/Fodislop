@@ -41,4 +41,4 @@ public readonly record struct BlockDefinition(
     // Цвет клетки на карте.
     Color32 MapColor,
     // Клиентская анимация презентации; действует, только когда серверной анимации нет.
-    CellClientAnimationType ClientAnimationType = CellClientAnimationType.None);
+    CellAnimationType ClientAnimationType = CellAnimationType.None);

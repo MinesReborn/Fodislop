@@ -51,7 +51,11 @@ public static class LightingConfigHolder
     // Общую экспозицию применяет штатный URP Volume перед tonemapping.
     public const float AmbientIntensity = 0.20f;
     public const float GlowScale = 12.0f;
-    public const float DynamicLightIntensity = 0.5f;
+    // Радиация источника — интенсивность × GlowScale, а излучатель робота — клетка
+    // вокруг него: сам робот и земля под ним освещены изнутри, в 5–6 раз сильнее
+    // края круга света. 0.5 (радиация 6) выжигал клетку робота добела, и с блумом
+    // она давала гало; 0.12 (1.4) — круг света в 2–3 клетки, робот своего цвета.
+    public const float DynamicLightIntensity = 0.12f;
     public static readonly Color AmbientColor = new(1f, 0.95f, 0.70f, 1f);
     public static bool DynamicLightEnabled => (EnabledFeatures & LightingFeatureFlags.DynamicLights) != 0;
     public static readonly Color DynamicLightColor = Color.white;

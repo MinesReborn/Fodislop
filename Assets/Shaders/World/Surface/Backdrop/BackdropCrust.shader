@@ -45,9 +45,10 @@ Shader "Kern/Backdrop Crust"
             static const float BackdropCrustFoot = 0.35;
             static const float BackdropCrustTeeth = 1.1;
             // Under its foot the overhang throws a shadow on the 2D world: this strong where
-            // the face ends, thinning out over this many cells.
-            static const float BackdropCrustShadow = 0.6;
-            static const float BackdropCrustReach = 2.0;
+            // the face ends, thinning out over this many cells, so the ground of the world
+            // sinks into dusk towards the heaps as it does in the reference.
+            static const float BackdropCrustShadow = 0.55;
+            static const float BackdropCrustReach = 3.5;
             // Soil settles in layers: broad along the world, about a cell tall.
             static const float2 BackdropCrustLayerScale = float2(0.0008, 0.0156);
 
