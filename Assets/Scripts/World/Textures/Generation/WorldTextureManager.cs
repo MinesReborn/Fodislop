@@ -196,6 +196,7 @@ namespace Kern.World
                     sync.TrySetResult();
                     _auxiliaryAssets.LoadDecals(
                         worldAssetBytes,
+                        _assetLoader,
                         _operations,
                         () =>
                         {
@@ -349,7 +350,19 @@ namespace Kern.World
                 return false;
             }
 
-            return _mapManager.TryGetAssetDefinition(textureName, out definition);
+            if (_mapManager.TryGetAssetDefinition(textureName, out definition))
+            {
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(textureName))
+            {
+                return false;
+            }
+
+            // Файл не перечислен в манифесте: он загружен по требованию, ETag сервер не сообщал.
+            definition = new AssetsDefinitionPacket(textureName, string.Empty, 0);
+            return true;
         }
 
         // Одним синхронным куском: описания клеток уже новые, здесь подменяются байты, текстуры и атлас
@@ -430,6 +443,7 @@ namespace Kern.World
 
             _auxiliaryAssets.LoadDecals(
                 newBytes,
+                _assetLoader,
                 _operations,
                 () =>
                 {
@@ -751,7 +765,15 @@ namespace Kern.World
             (string Filename, string ETag)? decodedFrom = null;
             try
             {
-                if (_mapManager.TryGetAssetDefinition(filename, out AssetsDefinitionPacket definition))
+                bool isListedInManifest = _mapManager.TryGetAssetDefinition(filename, out AssetsDefinitionPacket definition);
+                if (!isListedInManifest && !string.IsNullOrEmpty(filename))
+                {
+                    // Пустой манифест означает «предзагрузки нет», а не «ассета нет»: файл берём по имени
+                    // при первом обращении, без ETag из манифеста.
+                    definition = new AssetsDefinitionPacket(filename, string.Empty, 0);
+                }
+
+                if (!string.IsNullOrEmpty(definition.Filename))
                 {
                     // Манифест ещё скачивается — ждём его, а не качаем тот же файл вторым запросом наперегонки с ним
                     if (_worldAssetBytes == null && _worldAssetsSync != null)
@@ -760,17 +782,25 @@ namespace Kern.World
                     }
 
                     IReadOnlyDictionary<string, byte[]>? worldAssetBytes = _worldAssetBytes;
-                    byte[]? bytes;
-                    if (worldAssetBytes != null)
+                    byte[]? bytes = null;
+                    bool isFromManifest = false;
+                    if (worldAssetBytes != null &&
+                        worldAssetBytes.TryGetValue(definition.Filename, out byte[]? preloadedBytes))
                     {
-                        if (!worldAssetBytes.TryGetValue(definition.Filename, out bytes))
+                        bytes = preloadedBytes;
+                        isFromManifest = true;
+                    }
+
+                    if (!isFromManifest)
+                    {
+                        // Файл из непустого манифеста обязан быть в загруженном наборе; не перечисленные
+                        // в манифесте ассеты докачиваются по имени.
+                        if (worldAssetBytes != null && isListedInManifest)
                         {
                             throw new InvalidDataException(
                                 $"Cell texture '{definition.Filename}' is absent from the loaded world asset manifest.");
                         }
-                    }
-                    else
-                    {
+
                         bytes = await _assetLoader.GetAssetBytesAsync(
                             definition.Filename,
                             definition.ETag,
@@ -781,7 +811,11 @@ namespace Kern.World
                     if (bytes != null && bytes.Length > 0)
                     {
                         // Байты из манифеста уже сверены с ETag при синхронизации — второй MD5 на каждую текстуру не нужен
-                        string? actualETag = worldAssetBytes != null ? definition.ETag : ETagCalculator.Calculate(bytes);
+                        string? actualETag = isFromManifest
+                            ? definition.ETag
+                            : string.IsNullOrEmpty(definition.ETag)
+                                ? null
+                                : ETagCalculator.Calculate(bytes);
                         if (!string.IsNullOrEmpty(definition.ETag) &&
                             !string.Equals(actualETag, definition.ETag, StringComparison.OrdinalIgnoreCase))
                         {
