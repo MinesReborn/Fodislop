@@ -101,6 +101,9 @@ public class ModalWindowHandler : IDisposable
         _okButton!.text = packet.ButtonText;
 
         UIState.Show(overlay);
+        // Оверлей поднимается над серверным окном: порядок отрисовки в
+        // UI Toolkit — порядок детей корня, z-index нет.
+        overlay.BringToFront();
         overlay.SetEnabled(true);
         overlay.pickingMode = PickingMode.Position;
         WatchKeys(overlay);
@@ -144,6 +147,16 @@ public class ModalWindowHandler : IDisposable
             UIState.Hide(_overlay);
             _overlay.SetEnabled(false);
             _overlay.pickingMode = PickingMode.Ignore;
+        }
+    }
+
+    // Модалка обязана оставаться над серверным окном: рендер добавляет оверлей
+    // последним ребёнком корня и зарывал бы открытый диалог перерисовкой.
+    public void RaiseToTop()
+    {
+        if (_overlay != null && IsShowing)
+        {
+            _overlay.BringToFront();
         }
     }
 
