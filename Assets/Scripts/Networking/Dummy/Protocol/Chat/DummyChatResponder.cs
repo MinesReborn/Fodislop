@@ -2,7 +2,6 @@
 
 using System;
 using System.Linq;
-using Kern.Core;
 using MinesServer.Networking.Client.Packets.Chat;
 using MinesServer.Networking.Server.Packets;
 using MinesServer.Networking.Server.Packets.Chat;
@@ -12,6 +11,12 @@ namespace Kern.Networking.Dummy;
 
 internal sealed class DummyChatResponder
 {
+    // Тег канала, который оффлайн-сервер сам сеет в ChatListPacket и штампует
+    // в исходящих сообщениях: dummy — подставка сервера и определяет свой
+    // канал сам, никаких ссылок на клиентские контракты. Клиент дефолтный
+    // канал берёт из списка (первая запись), а не из константы.
+    public const string ChannelTag = "FED";
+
     private readonly Action<ServerPacket> _sendPacket;
     private readonly IDummyClock _clock;
     internal DummyChatResponder(Action<ServerPacket> sendPacket, IDummyClock clock)
@@ -56,11 +61,10 @@ internal sealed class DummyChatResponder
             "You",
             _chatColor,
             packet.Message);
-        // Заглушка обязана отвечать тем же тегом, каким сервер помечает
-        // глобальный канал: клиент отбрасывает ChatMessageListPacket с
-        // незнакомым Tag, и под "global" окно осталось бы пустым.
+        // Ответ тем же тегом, каким канал засеян в список (ChannelTag):
+        // клиент отбрасывает ChatMessageListPacket с незнакомым Tag.
         _sendPacket(new ServerPacket(new ChatMessageListPacket(
-            ChatProtocolLimits.GlobalChannelTag,
+            ChannelTag,
             new[] { message })));
     }
 

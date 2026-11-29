@@ -458,7 +458,7 @@ internal sealed class DummyAdminCommands
             s_serverColor,
             text);
         _sendPacket(new ServerPacket(new ChatMessageListPacket(
-            ChatProtocolLimits.GlobalChannelTag,
+            DummyChatResponder.ChannelTag,
             new[] { message })));
     }
 }

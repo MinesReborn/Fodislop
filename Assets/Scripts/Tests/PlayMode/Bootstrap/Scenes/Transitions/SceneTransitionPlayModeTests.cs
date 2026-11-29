@@ -176,7 +176,7 @@ public sealed class SceneTransitionPlayModeTests
         Robot robot = player.GetComponent<Robot>();
         // Exercise movement away from the dummy training gun and teleporter.
         _bootstrap.Container.Resolve<DummyConnection>().SendAsync(new MinesServer.Networking.Client.Packets.ClientPacket(
-            0, new MinesServer.Networking.Client.Packets.Chat.SendChatMessagePacket("FED", "/tp 200 200")));
+            0, new MinesServer.Networking.Client.Packets.Chat.SendChatMessagePacket(DummyChatResponder.ChannelTag, "/tp 200 200")));
         yield return PlayModeHarness.WaitUntil(() => player.Position == new Vector2Int(200, 200), 3f,
             "The dummy movement fixture did not reach its test area.");
         player.IgnoreCollision = true;
