@@ -65,6 +65,8 @@ namespace Kern.Game.Entities.Robots
         private RobotAssetLoader? _assetLoaderHelper;
         private bool _watchingAssets;
         private RobotAssetLoader AssetLoader => _assetLoaderHelper ??= new RobotAssetLoader(_assetLoader, _operations, this.GetCancellationTokenOnDestroy());
+        private RobotLookPaths? _lookPaths;
+        private RobotLookPaths LookPaths => _lookPaths ??= new RobotLookPaths(_runtimeAssetPaths);
         [SerializeField]
         private float _moveSpeed = MovementDefaults.RobotMoveSpeed;
 
@@ -100,6 +102,8 @@ namespace Kern.Game.Entities.Robots
         private LightingEngine _lightingEngine = null!;
         [Inject]
         private IAssetLoader _assetLoader = null!;
+        [Inject]
+        private IRuntimeAssetPaths _runtimeAssetPaths = null!;
         [Inject]
         private MapManager _mapManager = null!;
         [Inject]
@@ -328,13 +332,15 @@ namespace Kern.Game.Entities.Robots
 
         public void SetMetadata(int playerId, byte clanId, string nickname, string skinPath, string tailPath)
         {
+            string skin = LookPaths.ResolveSkin(skinPath);
+            string tail = LookPaths.ResolveTail(tailPath);
             if (_isMetadataLoaded &&
                 (_metadataAssetsLoaded || _metadataLoadInFlight) &&
                 _playerId == playerId &&
                 _clanId == clanId &&
                 string.Equals(_nickname, nickname, global::System.StringComparison.Ordinal) &&
-                string.Equals(_skinPath, skinPath, global::System.StringComparison.Ordinal) &&
-                string.Equals(_tailPath, tailPath, global::System.StringComparison.Ordinal))
+                string.Equals(_skinPath, skin, global::System.StringComparison.Ordinal) &&
+                string.Equals(_tailPath, tail, global::System.StringComparison.Ordinal))
             {
                 return;
             }
@@ -342,11 +348,18 @@ namespace Kern.Game.Entities.Robots
             _playerId = playerId;
             _clanId = clanId;
             _nickname = nickname;
-            _skinPath = skinPath;
-            _tailPath = tailPath;
+            _skinPath = skin;
+            _tailPath = tail;
             _isMetadataLoaded = true;
             _metadataAssetsLoaded = false;
             _visualsLoadCompleted = string.IsNullOrEmpty(_skinPath);
+
+            if (IsLocalPlayer)
+            {
+                UnityEngine.Debug.Log(
+                    $"[Robot] Облик локального игрока: скин '{skin}' (сервер: '{skinPath}'), " +
+                    $"хвост '{tail}' (сервер: '{tailPath}').");
+            }
 
             RobotMetadataPresentation.ResetColor(_spriteRenderer, _visuals);
             InitializeVisualElements();

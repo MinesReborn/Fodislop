@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Kern.Core;
@@ -101,12 +102,18 @@ internal sealed class AssetCacheEntry
         }
     }
 
+    // Одна запись — одна загрузка на формат. Её начинает первый пришедший ожидающий, но принадлежит она записи:
+    // загрузка идёт до конца и заполняет запись, даже если тот уже не ждёт. Токенов ожидающих загрузка поэтому
+    // не видит — только токен supervisor'а, под которым идёт, — а каждый ожидающий ждёт промис под своим.
     private UniTask<T?> GetOrCreateAsync<T>(
         Func<T?> getCached,
         ref TaskCompletionSource<T?>? promise,
-        Func<UniTask<T?>> factory)
+        Func<CancellationToken, UniTask> load,
+        CancellationToken ct)
         where T : class
     {
+        TaskCompletionSource<T?> pending;
+        bool startLoad = false;
         lock (_lock)
         {
             // Read the cache while holding the same lock used by the decode
@@ -121,41 +128,60 @@ internal sealed class AssetCacheEntry
 
             if (promise != null)
             {
-                return promise.Task.AsUniTask();
+                pending = promise;
             }
-
-            promise = new TaskCompletionSource<T?>();
+            else
+            {
+                startLoad = true;
+                pending = promise = new TaskCompletionSource<T?>();
+            }
         }
 
-        return factory();
+        if (startLoad)
+        {
+            Exception? notStarted = _cache.TryStartLoad(_filename, load);
+            if (notStarted != null)
+            {
+                FailPromise(ref promise, notStarted);
+            }
+        }
+
+        // Отмена уводит только этого ожидающего: промис, загрузку и остальных ожидающих она не трогает.
+        return pending.Task.AsUniTask().AttachExternalCancellation(ct);
     }
 
     private void FailPromise<T>(ref TaskCompletionSource<T?>? promise, Exception ex)
         where T : class
     {
         ReleaseRawBytes();
+        TaskCompletionSource<T?>? pending;
         lock (_lock)
         {
-            promise?.TrySetException(ex);
+            pending = promise;
             promise = null;
         }
+
+        // Промис открепляется до завершения: продолжение ожидающего может сработать тут же и, зайдя в эту запись
+        // снова, должно увидеть свободную запись, а не уже проваленный промис
+        pending?.TrySetException(ex);
     }
 
-    public UniTask<byte[]?> GetBytesAsync(Func<UniTask<byte[]?>> loader) =>
-        GetOrCreateAsync(() => _bytes, ref _bytesPromise, () => LoadBytes(loader));
+    // ct — как долго этот ожидающий ждёт результат; на саму загрузку он не влияет.
+    public UniTask<byte[]?> GetBytesAsync(CancellationToken ct) =>
+        GetOrCreateAsync(() => _bytes, ref _bytesPromise, LoadBytes, ct);
 
-    public UniTask<Texture2D?> GetTextureAsync(Func<UniTask<byte[]?>> loader) =>
-        GetOrCreateAsync(() => _texture, ref _texturePromise, () => DecodeTexture(loader));
+    public UniTask<Texture2D?> GetTextureAsync(CancellationToken ct) =>
+        GetOrCreateAsync(() => _texture, ref _texturePromise, DecodeTexture, ct);
 
-    public UniTask<AudioClip?> GetAudioAsync(Func<UniTask<byte[]?>> loader) =>
-        GetOrCreateAsync(() => _audio, ref _audioPromise, () => DecodeAudio(loader));
+    public UniTask<AudioClip?> GetAudioAsync(CancellationToken ct) =>
+        GetOrCreateAsync(() => _audio, ref _audioPromise, DecodeAudio, ct);
 
-    public UniTask<Sprite[]?> GetSpritesAsync(Func<UniTask<byte[]?>> loader) =>
-        GetOrCreateAsync(() => _sprites, ref _spritePromise, () => DecodeSprites(loader));
+    public UniTask<Sprite[]?> GetSpritesAsync(CancellationToken ct) =>
+        GetOrCreateAsync(() => _sprites, ref _spritePromise, DecodeSprites, ct);
 
-    public async UniTask<AnimatedSpriteData> GetAnimatedSpritesAsync(Func<UniTask<byte[]?>> loader)
+    public async UniTask<AnimatedSpriteData> GetAnimatedSpritesAsync(CancellationToken ct)
     {
-        var frames = await GetSpritesAsync(loader);
+        var frames = await GetSpritesAsync(ct);
         if (frames == null)
         {
             throw new InvalidOperationException("Sprite frames were not decoded (null).");
@@ -167,11 +193,13 @@ internal sealed class AssetCacheEntry
         }
     }
 
-    private async UniTask<byte[]?> LoadBytes(Func<UniTask<byte[]?>> loader)
+    // Загрузка ничего не возвращает тому, кто её запустил: результат и отказ уходят ожидающим через промис.
+    // Поэтому она и не бросает — supervisor, под которым она идёт, принял бы это за сбой операции.
+    private async UniTask LoadBytes(CancellationToken ct)
     {
         try
         {
-            var bytes = await loader();
+            byte[]? bytes = await _cache.LoadBytesAsync(_filename, ct);
             TaskCompletionSource<byte[]?>? promise;
             lock (_lock)
             {
@@ -186,25 +214,22 @@ internal sealed class AssetCacheEntry
             }
 
             promise?.TrySetResult(bytes);
-            return bytes;
         }
         catch (Exception ex)
         {
             FailPromise(ref _bytesPromise, ex);
-            throw;
         }
     }
 
-    private async UniTask<Texture2D?> DecodeTexture(Func<UniTask<byte[]?>> loader)
+
+    private async UniTask DecodeTexture(CancellationToken ct)
     {
         try
         {
-            var bytes = await GetBytesAsync(loader);
+            var bytes = await GetBytesAsync(ct);
             if (bytes == null || bytes.Length == 0)
             {
-                var emptyEx = new InvalidOperationException($"Empty or null bytes for texture '{_filename}'.");
-                FailTexture(emptyEx);
-                throw emptyEx;
+                throw new InvalidOperationException($"Empty or null bytes for texture '{_filename}'.");
             }
 
             await UniTask.SwitchToMainThread();
@@ -226,27 +251,23 @@ internal sealed class AssetCacheEntry
             _cache.TrackDecoded(_filename, EstimateDecodedBytes());
             texPromise?.TrySetResult(decoded.Texture);
             ReleaseRawBytes();
-            return decoded.Texture;
         }
         catch (Exception ex)
         {
             FailTexture(ex);
-            throw;
         }
     }
 
     private void FailTexture(Exception ex) => FailPromise(ref _texturePromise, ex);
 
-    private async UniTask<AudioClip?> DecodeAudio(Func<UniTask<byte[]?>> loader)
+    private async UniTask DecodeAudio(CancellationToken ct)
     {
         try
         {
-            var bytes = await GetBytesAsync(loader);
+            var bytes = await GetBytesAsync(ct);
             if (bytes == null || bytes.Length == 0)
             {
-                var emptyEx = new InvalidOperationException($"Empty or null bytes for audio '{_filename}'.");
-                FailAudio(emptyEx);
-                throw emptyEx;
+                throw new InvalidOperationException($"Empty or null bytes for audio '{_filename}'.");
             }
 
             if (!_wavWarningLogged)
@@ -256,20 +277,17 @@ internal sealed class AssetCacheEntry
                 _wavWarningLogged = true;
             }
 
-            var unsupportedEx = new NotSupportedException($"WAV decoding is not supported for '{_filename}'.");
-            FailAudio(unsupportedEx);
-            throw unsupportedEx;
+            throw new NotSupportedException($"WAV decoding is not supported for '{_filename}'.");
         }
         catch (Exception ex)
         {
             FailAudio(ex);
-            throw;
         }
     }
 
     private void FailAudio(Exception ex) => FailPromise(ref _audioPromise, ex);
 
-    private async UniTask<Sprite[]?> DecodeSprites(Func<UniTask<byte[]?>> loader)
+    private async UniTask DecodeSprites(CancellationToken ct)
     {
         try
         {
@@ -306,15 +324,13 @@ internal sealed class AssetCacheEntry
 
                 _cache.TrackDecoded(_filename, EstimateDecodedBytes());
                 cachedSpritePromise?.TrySetResult(cachedSprites);
-                return cachedSprites;
+                return;
             }
 
-            var bytes = await GetBytesAsync(loader);
+            var bytes = await GetBytesAsync(ct);
             if (bytes == null || bytes.Length == 0)
             {
-                var emptyEx = new InvalidOperationException($"Empty or null bytes for sprites '{_filename}'.");
-                FailSprites(emptyEx);
-                throw emptyEx;
+                throw new InvalidOperationException($"Empty or null bytes for sprites '{_filename}'.");
             }
 
             await UniTask.SwitchToMainThread();
@@ -337,12 +353,10 @@ internal sealed class AssetCacheEntry
             _cache.TrackDecoded(_filename, EstimateDecodedBytes());
             spritePromise?.TrySetResult(anim.Sprites);
             ReleaseRawBytes();
-            return anim.Sprites;
         }
         catch (Exception ex)
         {
             FailSprites(ex);
-            throw;
         }
     }
 

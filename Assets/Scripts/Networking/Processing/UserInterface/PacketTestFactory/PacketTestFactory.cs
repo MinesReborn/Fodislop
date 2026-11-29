@@ -1,5 +1,6 @@
 #nullable enable
 
+using MinesServer.Networking.Server.Packets.GUI;
 using MinesServer.Networking.Server.Packets.GUI.Components;
 using MinesServer.Networking.Server.Packets.GUI.Components.Containers;
 using MinesServer.Networking.Server.Packets.GUI.Components.Input;
@@ -76,8 +77,15 @@ internal static class PacketTestFactory
         Knob = new ImagePacket { URI = string.Empty },
     };
 
-    internal static ScrollViewerPacket Scroll(params IGUIComponentPacket[] children) => new()
+    internal static ScrollViewerPacket Scroll(
+        ScrollbarVisibility horizontal = ScrollbarVisibility.Auto,
+        ScrollbarVisibility vertical = ScrollbarVisibility.Auto,
+        string name = "",
+        params IGUIComponentPacket[] children) => new()
     {
+        HorizontalScrollBar = horizontal,
+        VerticalScrollBar = vertical,
+        Name = name,
         Children = [.. children],
     };
 }

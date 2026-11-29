@@ -44,12 +44,13 @@ public sealed class AssetCache
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
     }
 
+    // ct — как долго этот вызывающий ждёт результат; на саму загрузку он не влияет.
     public UniTask<byte[]?> GetBytesAsync(
         string filename,
         CancellationToken ct = default)
     {
         var entry = _entries.GetOrAdd(filename, name => new AssetCacheEntry(name, this));
-        return entry.GetBytesAsync(() => _bytesLoader(filename, ct));
+        return entry.GetBytesAsync(ct);
     }
 
     public UniTask<Texture2D?> GetTextureAsync(
@@ -57,7 +58,7 @@ public sealed class AssetCache
         CancellationToken ct = default)
     {
         var entry = _entries.GetOrAdd(filename, name => new AssetCacheEntry(name, this));
-        return entry.GetTextureAsync(() => _bytesLoader(filename, ct));
+        return entry.GetTextureAsync(ct);
     }
 
     public UniTask<AudioClip?> GetAudioAsync(
@@ -65,7 +66,7 @@ public sealed class AssetCache
         CancellationToken ct = default)
     {
         var entry = _entries.GetOrAdd(filename, name => new AssetCacheEntry(name, this));
-        return entry.GetAudioAsync(() => _bytesLoader(filename, ct));
+        return entry.GetAudioAsync(ct);
     }
 
     public UniTask<Sprite[]?> GetSpritesAsync(
@@ -73,7 +74,7 @@ public sealed class AssetCache
         CancellationToken ct = default)
     {
         var entry = _entries.GetOrAdd(filename, name => new AssetCacheEntry(name, this));
-        return entry.GetSpritesAsync(() => _bytesLoader(filename, ct));
+        return entry.GetSpritesAsync(ct);
     }
 
     public UniTask<AnimatedSpriteData> GetAnimatedSpritesAsync(
@@ -81,7 +82,33 @@ public sealed class AssetCache
         CancellationToken ct = default)
     {
         var entry = _entries.GetOrAdd(filename, name => new AssetCacheEntry(name, this));
-        return entry.GetAnimatedSpritesAsync(() => _bytesLoader(filename, ct));
+        return entry.GetAnimatedSpritesAsync(ct);
+    }
+
+    internal UniTask<byte[]?> LoadBytesAsync(string filename, CancellationToken ct) =>
+        _bytesLoader(filename, ct);
+
+    // Загрузка файла живёт дольше того, кто её запросил, поэтому идёт под надзором supervisor'а: на teardown он
+    // её останавливает и ждёт завершения. Отмена запроса на неё не влияет — только на ожидающего.
+    // Возвращает null, когда загрузка запущена, иначе — причину, по которой запустить её не вышло.
+    internal Exception? TryStartLoad(string filename, Func<CancellationToken, UniTask> load)
+    {
+        try
+        {
+            IAsyncOperationSupervisor? operations = _operations();
+            if (operations == null)
+            {
+                return new InvalidOperationException(
+                    $"The asset cache requires IAsyncOperationSupervisor before loading '{filename}'.");
+            }
+
+            operations.Run($"asset_cache_load {filename}", load);
+            return null;
+        }
+        catch (ObjectDisposedException ex)
+        {
+            return ex;
+        }
     }
     /// <param name="collectUnusedAssets">
     /// Whether to schedule Unity's unused-assets collection after releasing

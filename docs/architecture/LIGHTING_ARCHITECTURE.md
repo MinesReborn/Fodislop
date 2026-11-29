@@ -274,7 +274,7 @@ no longer touches the receiver.
 The lighting material field samples atlas albedo using the same geometry/UV
 resolver and filtering as the visible terrain, but pins animated atlas selection
 to its authored first frame and does not apply color animation (crystal shimmer,
-faceted glints, pulse, or rainbow). Those are presentation effects, not static
+faceted glints, pulse, rainbow, or crust life). Those are presentation effects, not static
 transport inputs: rebuilding a region at another `_Time.y` must not produce a
 different albedo snapshot or shift static indirect lighting. Terrain decals and
 relief remain part of the material-field albedo as spatially stable inputs. The
@@ -360,14 +360,13 @@ AO draw, while world surfaces use a dedicated single-channel occupancy pass. Wor
 surface lighting meshes are rebuilt when the field rect or world dimensions
 change and reused by the material and AO draws; the
 `Kern.Surface.RebuildLightingMeshes` marker shows this rebuild. The field
-includes redrock and the transition strip. The camera-dependent perspective
-strip and horizon are visible-only, unlit meshes; camera motion changes their
-UV projection without invalidating the static material or AO fields. Their
-texture uses explicit horizontal UV repetition and a repeating U sampler; the
-perspective projection follows the active camera every frame. The horizon
-uses the source client's separate procedural ridge and sky shader; it samples
-the perspective texture only below the computed ridge and exponentially fades
-the sky with altitude. The field is sized from the lighting cell grid and AO
+includes redrock and the transition strip. The transition strip and the
+perspective strip are lighting-field sources only: their Universal2D fragments
+are discarded, so camera motion changes nothing visible and does not invalidate
+the static material or AO fields. The horizon is a visible-only, unlit quad that
+covers exactly the view of the gameplay camera and prints the colour target of
+the 3D backdrop scene (see "Surface backdrop" below); it follows the active
+camera every frame. The field is sized from the lighting cell grid and AO
 texture-dimension limit; there is no scratch target, compute kernel, dispatch,
 or mip generation. The target is
 cleared to transparent before a full rebuild. For committed journaled terrain
@@ -918,8 +917,9 @@ error; failing either prevents any performance acceptance.
 ### Original surface albedo (2026-10-08)
 
 The original Transit/Perspective meshes and authored BaseMap projection remain active.
-`KernOriginalSurfaceAlbedo` applies linear albedo tint `(1, 0.38, 0.30)` in both
-Universal2D and LightingMaterialField; occupancy, AO and HDR glow are unchanged.
+Until 2026-11-26 `KernOriginalSurfaceAlbedo` applied linear albedo tint
+`(1, 0.38, 0.30)` in both Universal2D and LightingMaterialField; the tint is
+removed (see "Surface backdrop" below). Occupancy, AO and HDR glow are unchanged.
 Synthetic horizon relief/clouds/depth writes are removed. World reload updates the
 existing horizon material altitude alongside the three ground materials.
 Production captures, independent numeric field oracle and limits:
@@ -928,8 +928,129 @@ Production captures, independent numeric field oracle and limits:
 The original surface color now samples a world-anchored 32×32 raster per cell.
 Horizontal source density is 32 texels/cell; each original two-cell band is
 resampled onto 64 presentation rows. Existing alpha UVs, occupancy/AO and glow
-remain independent. Visible and material-field albedo share the same raster;
-URP owns the linear-repeat sampler and texel size lives in UnityPerMaterial.
+remain independent. The material field reads this raster with URP's
+linear-repeat sampler; the texel size lives in UnityPerMaterial.
+
+### Surface backdrop (2026-11-28)
+
+The visible surface above the world is a 3D scene behind the 2D world.
+`SurfaceBackdropScene` owns a perspective camera that renders into an HDR colour
+target (`ARGBHalf`, 24-bit depth, transparent clear) once per frame before the
+gameplay camera. `SurfaceRenderer` prints that target through the horizon quad,
+which always covers exactly the gameplay camera's view, so target pixels land on
+screen pixels.
+
+`BackdropCameraPose` mirrors the gameplay camera: a one-cell block on the front
+plane of the scene projects to one gameplay cell and the ground of the scene
+lands on the surface line, at every zoom and camera height. The vertical field
+of view is capped at 60 degrees; beyond it the eye dollies back. The scene is
+anchored to the world (its x is the world cell) and cut in front of the nearest
+block row: a ray that crosses the cut below the surface line draws nothing of
+the scene, so the 2D world shows through. The rule holds for the sky and for
+everything behind the broken edge (`KernBackdropPassesUnderTheSurface`,
+`BackdropEdgeDepth`) and follows the surface line, not the horizon of the eye.
+From deep underground the horizon lies far below the line: a rule that followed
+it left a strip of sky showing through the rock, and with the sky gone the hazed
+undersides of the far spires hung under the crust in its place. Only the broken
+edge itself answers rays from below. The cut sits 1200 units in front of the
+gameplay camera, beyond its far plane, so the 2D camera never draws the scene
+meshes.
+
+The wasteland meets the 2D world along a broken crust, not along a line.
+Every column of the front row that stands (`BackdropContent.ReadColumn`)
+hangs foundation blocks below the surface line: a ragged lip of single blocks with a
+gap here and a tooth there, clusters two to four cells deep where the crust
+broke off low, and open ground between them. The edge lies in shadow
+(`KernBackdropEdgeLight`), as the foot of the heaps does in the reference: the
+heaps darken over their last four and a half cells above the surface line and
+the foundation blocks sink into dusk cell by cell. Behind them hangs the cut face
+of the ground (`BackdropCrust.shader`, the second submesh of a ruins chunk):
+the stone of the ruins packed dark in the shadow of the overhang, darker than
+the blocks in front of it, one quad per column. Its face ends a little under
+the foundation blocks of its column, each column at a depth of its own; under
+its foot the overhang throws a shadow on the 2D world that thins out over two
+cells. The crust is drawn after the opaque scene and writes straight colour
+with coverage, so the horizon quad blends the 2D world through it. The
+horizon quad draws above the blocks of the terrain
+(`WorldRenderLayers.SurfaceBackdropSortingOrder`), so the broken edge covers
+the rock that reaches the surface; whatever moves within two or three cells
+under the crust passes behind its shadow.
+
+Content is procedural and deterministic (`BackdropContent`): one-cell ruins in
+48 depth rows streamed in 16-cell chunks, a wasteland floor and four bands of
+rock spires streamed in 128-cell chunks, at most three chunks per frame. The
+ruins are heaps of rubble: about one heap every fourteen cells, a dome of four
+to nine blocks over twelve to twenty-four cells along the world that reaches
+six to twenty cells into the depth, so that it is a mound and not a ridge. A mound three blocks
+higher stands on a quarter of the heaps and a tower four blocks higher, three
+cells wide, on a few; the heaps overlap, and where none reaches, the rubble of
+the plain shows through. Over the first ten rows a tenth of the cells stand a
+block higher and a tenth a block lower, so that no course of blocks runs on
+along the heaps. Lamps stand on the heaps behind the front row. The spires
+(`BackdropRockFieldFactory`) are pillars that narrow as they rise, in ledges,
+and break at the crown into peaks that end at different heights; the spires of
+a cluster stand shoulder to shoulder and step down from the tallest. The
+surface holds no glowing blocks: they belong to the dungeons below. The sky is
+the painted sky of the reference (`Visual/World/Surface/Backdrop/sky.png`),
+read by azimuth and elevation; its lower rows dissolve into the glow of their
+own stretch of sky, so the spires painted in it sink into the mist. The sun
+disc and the lamps are HDR and feed the bloom.
+
+The stone of the ruins is a grey khaki that breaks from soot to bone
+(`BackdropMeshFactory.StoneAlbedos`, seven tones with fixed shares), and
+`BackdropStone.hlsl` shades every face as a stone of its own: a dark seam
+around the face, bevels whose normal leans towards the edge, its own stretch of
+mottling, lumps about a fifth of a cell across and grit half that, so the stone
+does not break into pixel noise where the player comes close, and a crack in
+every other block. The blocks are cells of a lattice whose corners each give
+way by up to 0.07 cell (`BackdropMeshFactory.Corner`), a corner being the same
+place for every block around it: no two blocks are exact cubes, and the heaps
+read as heaps rather than as masonry.
+`BackdropMeshWriter` writes the meshes; a face carries its own coordinates on
+itself and the stretch of the texture of its block. The key is the sun: it
+stands at the elevation of the sun disc, behind the ruins, so only the tops of
+the blocks and the ground catch it. The blocks take a fill of their own from
+above and from the side of the viewer (`BackdropSceneLayout.FillLight`), and
+the crown of every face leans up into it (`KernBackdropCrown`): the top 45
+percent of a front is one step brighter than the body below it, the step
+softening over a pixel and lying a little higher or lower on every block, so
+each block reads as a cube with a lit top and a front in shade, as the blocks
+of the heaps in the reference do, even where the eye stands too low to see the
+real tops. The spires take a weak light from the side of the viewer as well
+(`KernBackdropRockFill`), so their flutes show against the sky; the floor keeps
+to the sun and the sky, and the crust to the sky alone. No face of a block
+falls below the shade floor (`KernBackdropShadeFloor`): the sides it turns away
+from both the key and the fill, and the foot of its faces where the bevel leans
+away from the fill, stay dark stone and do not turn into black holes. The seam
+and the fine detail thin out where they get narrower than a pixel, so the
+blocks hold at every zoom. The ruins stand in clear air over the first ten
+cells behind the cut (`BackdropSurfaceHazeStart`) and lose themselves in the
+haze of the wasteland up to 44 cells behind it (`BackdropRuinsHazeRange`), so
+the heaps keep their colour and the rows behind them sink away from the
+viewer.
+`BackdropAtmosphere.hlsl` authors colours as the display-linear light the frame
+should reach the display with and inverts the URP Neutral curve under the +1
+stop exposure, so the post chain prints them unchanged. Ground mist is
+integrated along the view ray: it begins 26 cells behind the cut and thins with
+the height above the ground, so lowlands and the feet of the spires vanish into
+it while their crowns stay dark. Its colour is the haze line of the reference,
+brighter towards the sun, and the lowest degrees of the sky pass into it.
+
+Cost: one extra camera render per frame (a full-screen sky sample per covered
+pixel, static meshes of about 2.1k faces per ruins chunk and 3k per rock
+chunk, and the crust at one translucent quad per column of the front row), a
+half-float colour target of the camera's pixel size with its depth
+buffer (2064x964: about 24 MB), a 512x512 noise texture and a 2746x280 sky
+texture. No allocation per frame while the camera stays inside its chunk range.
+Performance on the production path is unverified.
+
+Transit and Perspective no longer render: both stay enabled as the lighting-field
+sources, and the transition texture still provides the alpha coverage of that
+field. `KernOriginalSurfaceAlbedo` is removed: the material field publishes the
+authored albedo unchanged through the same 32x32 raster, with unchanged
+occupancy, AO and glow. `SurfaceSceneMaterialFieldPlayModeTests` is the
+independent oracle — reflectance `(0.64, 0.16, 0.08)`, raster
+`(0.9921875, 0.2578125, 0.08)`, emission `(1.28, 0.32, 0.16, 2)`.
 
 ## Raised terrain geometry (2026-10-27)
 
@@ -978,7 +1099,10 @@ production-path verification remains outstanding.
 
 World bloom applies its threshold to each original HDR scene pixel before the
 world-anchored quarter-resolution 4×4 reduction. Emission eligibility is sampled
-with point filtering. Pyramid reduction uses a normalized 3×3 tent at fixed
+with point filtering; a pixel of scene-linear luminance `HdrSourceLuminance`
+(1.5, paper-white units, before exposure) is a source by itself, so the HDR sun
+disc and the lamps of the backdrop bloom without a glow texel. Pyramid reduction
+uses a normalized 3×3 tent at fixed
 source-texel radius 1; reconstruction uses the authored radius with the same
 center/axis/diagonal weights. Additive RGB composition, HDR formats and the
 existing energy normalization remain unchanged. This increases shader work

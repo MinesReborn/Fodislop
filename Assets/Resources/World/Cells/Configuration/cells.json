@@ -12,7 +12,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#431814"
+        "mapColor": "#331111"
     },
     "Unloaded": {
         "passable": false,
@@ -26,7 +26,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#5F61A3"
+        "mapColor": "#36324C"
     },
     "Pregener": {
         "passable": false,
@@ -40,7 +40,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#00000080"
+        "mapColor": "#36324C"
     },
     "BuildingRoad": {
         "passable": true,
@@ -54,7 +54,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#1C1B1D"
+        "mapColor": "#666666"
     },
     "Gate": {
         "passable": true,
@@ -68,7 +68,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#441111"
+        "mapColor": "#FFFF00"
     },
     "VolcanoBackground": {
         "passable": true,
@@ -82,7 +82,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#311E11"
+        "mapColor": "#221100"
     },
     "Empty": {
         "passable": true,
@@ -97,7 +97,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#311E11"
+        "mapColor": "#000000"
     },
     "BackgroundWithLightTraces": {
         "passable": true,
@@ -111,7 +111,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#292019"
+        "mapColor": "#0F0B03"
     },
     "BackgroundWithHeavyTraces": {
         "passable": true,
@@ -125,7 +125,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#212121"
+        "mapColor": "#1D1912"
     },
     "Road": {
         "passable": true,
@@ -139,7 +139,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#1C1B1D"
+        "mapColor": "#444444"
     },
     "GoldenRoad": {
         "passable": true,
@@ -153,7 +153,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#271D0B"
+        "mapColor": "#554422"
     },
     "BuildingDoor": {
         "passable": true,
@@ -168,7 +168,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#787F7A"
+        "mapColor": "#440000"
     },
     "BuildingCorner": {
         "passable": false,
@@ -183,7 +183,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#77798C"
+        "mapColor": "#334400"
     },
     "PolymerRoad": {
         "passable": true,
@@ -197,7 +197,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#14251E"
+        "mapColor": "#882222"
     },
     "BlackBoulder1": {
         "passable": false,
@@ -211,7 +211,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#301B18"
+        "mapColor": "#FF616B"
     },
     "BlackBoulder2": {
         "passable": false,
@@ -225,7 +225,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#31221A"
+        "mapColor": "#FF6B61"
     },
     "BlackBoulder3": {
         "passable": false,
@@ -239,7 +239,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#2F2719"
+        "mapColor": "#FF6B6B"
     },
     "MetalBoulder1": {
         "passable": false,
@@ -253,7 +253,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#30263A"
+        "mapColor": "#FFBBFB"
     },
     "MetalBoulder2": {
         "passable": false,
@@ -267,7 +267,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#26303A"
+        "mapColor": "#BFF1FB"
     },
     "MetalBoulder3": {
         "passable": false,
@@ -281,7 +281,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#342321"
+        "mapColor": "#CFCBF1"
     },
     "QuadBlock": {
         "passable": false,
@@ -295,7 +295,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#767676"
+        "mapColor": "#FFFFFF"
     },
     "Support": {
         "passable": false,
@@ -309,7 +309,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#706C65"
+        "mapColor": "#65967E"
     },
     "AliveCyan": {
         "passable": false,
@@ -323,7 +323,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#327698"
+        "mapColor": "#65FFFF"
     },
     "AliveRed": {
         "passable": false,
@@ -337,7 +337,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#993F37"
+        "mapColor": "#FF3333"
     },
     "AliveViol": {
         "passable": false,
@@ -351,7 +351,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#815998"
+        "mapColor": "#FF65FF"
     },
     "AliveBlack": {
         "passable": false,
@@ -365,7 +365,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#2E293A"
+        "mapColor": "#2265FF"
     },
     "AliveWhite": {
         "passable": false,
@@ -379,7 +379,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#6667AB"
+        "mapColor": "#EEFEFF"
     },
     "AliveRainbow": {
         "passable": false,
@@ -393,7 +393,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#EEFEFF"
+        "mapColor": "#FFDDCC"
     },
     "WhiteSand": {
         "passable": false,
@@ -407,7 +407,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#CEC1A5"
+        "mapColor": "#CCCCCC"
     },
     "DarkWhiteSand": {
         "passable": false,
@@ -421,7 +421,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#A79270"
+        "mapColor": "#DDDDDD"
     },
     "RustySand": {
         "passable": false,
@@ -435,7 +435,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#B67344"
+        "mapColor": "#FFCCCC"
     },
     "DarkRustySand": {
         "passable": false,
@@ -449,7 +449,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#82421D"
+        "mapColor": "#FFDDDD"
     },
     "BlackSand": {
         "passable": false,
@@ -463,7 +463,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#787169"
+        "mapColor": "#AAAAAA"
     },
     "DarkBlackSand": {
         "passable": false,
@@ -477,7 +477,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#413B35"
+        "mapColor": "#BBBBBB"
     },
     "GrayAcid": {
         "passable": false,
@@ -491,7 +491,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 10,
         "emission": true,
-        "mapColor": "#9F8E8E"
+        "mapColor": "#B89933"
     },
     "PurpleAcid": {
         "passable": false,
@@ -505,7 +505,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 10,
         "emission": true,
-        "mapColor": "#641E7A"
+        "mapColor": "#B888BB"
     },
     "Pearl": {
         "passable": false,
@@ -519,7 +519,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2,
         "emission": true,
-        "mapColor": "#285764"
+        "mapColor": "#774444"
     },
     "DeepLazuriteSand": {
         "passable": false,
@@ -533,7 +533,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2,
         "emission": true,
-        "mapColor": "#204554"
+        "mapColor": "#224499"
     },
     "DeepMagmaBoulder": {
         "passable": false,
@@ -547,7 +547,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#572F1F"
+        "mapColor": "#F3F198"
     },
     "XGreen": {
         "passable": false,
@@ -561,7 +561,7 @@
         "animationPalette": 1,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#2B563C"
+        "mapColor": "#47D764"
     },
     "XBlue": {
         "passable": false,
@@ -575,7 +575,7 @@
         "animationPalette": 2,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#1D4690"
+        "mapColor": "#6586F7"
     },
     "XRed": {
         "passable": false,
@@ -589,7 +589,7 @@
         "animationPalette": 3,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#8A352F"
+        "mapColor": "#F75243"
     },
     "XCyan": {
         "passable": false,
@@ -603,7 +603,7 @@
         "animationPalette": 5,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#2A698A"
+        "mapColor": "#84EEF7"
     },
     "XViolet": {
         "passable": false,
@@ -617,7 +617,7 @@
         "animationPalette": 4,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#805697"
+        "mapColor": "#FF87E7"
     },
     "DeepObsidianRock": {
         "passable": false,
@@ -631,7 +631,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#120F1A"
+        "mapColor": "#554466"
     },
     "DeepTurquoiseRock": {
         "passable": false,
@@ -645,7 +645,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#4F6C82"
+        "mapColor": "#44AABB"
     },
     "DeepRainbowRock": {
         "passable": false,
@@ -659,7 +659,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#5B7396"
+        "mapColor": "#7788BB"
     },
     "DeepStripedRock": {
         "passable": false,
@@ -673,7 +673,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#415865"
+        "mapColor": "#667788"
     },
     "MilitaryBlockFrame": {
         "passable": false,
@@ -687,7 +687,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#344A57"
+        "mapColor": "#227777"
     },
     "MilitaryBlock": {
         "passable": false,
@@ -701,7 +701,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#3A6064"
+        "mapColor": "#115555"
     },
     "MilitaryBlockSand": {
         "passable": false,
@@ -715,7 +715,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#448FC9"
+        "mapColor": "#116666"
     },
     "TeleportBlock": {
         "passable": true,
@@ -743,7 +743,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 10,
         "emission": true,
-        "mapColor": "#8F7226"
+        "mapColor": "#B8FF11"
     },
     "SuperRainbow": {
         "passable": false,
@@ -757,7 +757,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#FFB4FF"
+        "mapColor": "#CCAAFF"
     },
     "Skull": {
         "passable": false,
@@ -771,7 +771,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#AAA596"
+        "mapColor": "#D6CCAA"
     },
     "Box": {
         "passable": false,
@@ -785,7 +785,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#928262"
+        "mapColor": "#EEEEEE"
     },
     "Lava": {
         "passable": false,
@@ -799,7 +799,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 10,
         "emission": true,
-        "mapColor": "#B51E07"
+        "mapColor": "#FF5A00"
     },
     "Boulder1": {
         "passable": false,
@@ -813,7 +813,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#3A3939"
+        "mapColor": "#C1BBBB"
     },
     "Boulder2": {
         "passable": false,
@@ -827,7 +827,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#222221"
+        "mapColor": "#BBC1BB"
     },
     "Boulder3": {
         "passable": false,
@@ -841,7 +841,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#4C4C4B"
+        "mapColor": "#BBBBC1"
     },
     "LivingActiveAcid": {
         "passable": false,
@@ -883,7 +883,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#74A3CE"
+        "mapColor": "#70A0B7"
     },
     "DarkBlueSand": {
         "passable": false,
@@ -897,7 +897,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#517CA1"
+        "mapColor": "#70BBCF"
     },
     "YellowSand": {
         "passable": false,
@@ -911,7 +911,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#ECBD69"
+        "mapColor": "#DBD17D"
     },
     "DarkYellowSand": {
         "passable": false,
@@ -925,7 +925,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#A57B3E"
+        "mapColor": "#B5A839"
     },
     "GreenBlock": {
         "passable": false,
@@ -939,7 +939,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#354A19"
+        "mapColor": "#4CBF00"
     },
     "YellowBlock": {
         "passable": false,
@@ -953,7 +953,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#623F0A"
+        "mapColor": "#D0CE00"
     },
     "Rock": {
         "passable": false,
@@ -967,7 +967,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#1A1965"
+        "mapColor": "#8551A6"
     },
     "FedBlock": {
         "passable": false,
@@ -995,7 +995,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#4D180D"
+        "mapColor": "#C60000"
     },
     "BuildingWall": {
         "passable": false,
@@ -1010,7 +1010,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#6F8E7A"
+        "mapColor": "#888888"
     },
     "Green": {
         "passable": false,
@@ -1024,7 +1024,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#1E285C"
+        "mapColor": "#08D764"
     },
     "Red": {
         "passable": false,
@@ -1038,7 +1038,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#742521"
+        "mapColor": "#FF0000"
     },
     "Blue": {
         "passable": false,
@@ -1052,7 +1052,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#1D2B79"
+        "mapColor": "#0000FF"
     },
     "Violet": {
         "passable": false,
@@ -1066,7 +1066,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#603977"
+        "mapColor": "#FF00FF"
     },
     "White": {
         "passable": false,
@@ -1080,7 +1080,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#5E5EA5"
+        "mapColor": "#EEEEFF"
     },
     "Cyan": {
         "passable": false,
@@ -1094,7 +1094,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 0,
         "emission": true,
-        "mapColor": "#194F7C"
+        "mapColor": "#00FFFF"
     },
     "HeavyRock": {
         "passable": false,
@@ -1108,7 +1108,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#5D3D3B"
+        "mapColor": "#D39FA6"
     },
     "BlackRock": {
         "passable": false,
@@ -1123,7 +1123,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#1E2021"
+        "mapColor": "#777777"
     },
     "LivingBlackRock": {
         "passable": false,
@@ -1137,7 +1137,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#1E2021"
+        "mapColor": "#387641"
     },
     "AliveBlue": {
         "passable": false,
@@ -1151,7 +1151,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 2.5,
         "emission": true,
-        "mapColor": "#204993"
+        "mapColor": "#1111FF"
     },
     "RedRock": {
         "passable": false,
@@ -1163,10 +1163,11 @@
         "decalTextureName": "Visual/World/Terrain/Decals/terrain-decals-rock.png",
         "reliefGroup": 5,
         "animationType": "None",
+        "clientAnimationType": "CrustLife",
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#431814"
+        "mapColor": "#AA7777"
     },
     "AcidRock": {
         "passable": false,
@@ -1180,7 +1181,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": true,
-        "mapColor": "#4E3C0E"
+        "mapColor": "#646215"
     },
     "HypnoRock": {
         "passable": false,
@@ -1208,7 +1209,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#7D561D"
+        "mapColor": "#E3BF78"
     },
     "DeepRock": {
         "passable": false,
@@ -1222,7 +1223,7 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#4A5922"
+        "mapColor": "#A38848"
     },
     "GRock": {
         "passable": false,
@@ -1236,6 +1237,6 @@
         "animationPalette": 0,
         "frameAnimationSpeed": 6,
         "emission": false,
-        "mapColor": "#2C1E16"
+        "mapColor": "#339978"
     }
 }

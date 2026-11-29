@@ -91,7 +91,8 @@ public static class TerrainCellData
         if ((uint)fields.Slot > TerrainCellFormat.TypeSlotMask ||
             (uint)fields.TileGroupId > 254u ||
             (uint)fields.FrameCount > byte.MaxValue ||
-            block.AnimationPalette > TerrainCellFormat.TypeAnimationPaletteMask)
+            block.AnimationPalette > TerrainCellFormat.TypeAnimationPaletteMask ||
+            AnimationCode(block) > TerrainCellFormat.TypeAnimationTypeMask)
         {
             throw new ArgumentOutOfRangeException(nameof(fields));
         }
@@ -115,7 +116,7 @@ public static class TerrainCellData
             (fields.OpaqueAny ? TerrainCellFormat.TypeOpaqueAny : 0u) |
             ((uint)block.TextureAnchor << TerrainCellFormat.TypeTextureAnchorShift) |
             ((uint)block.Outline << TerrainCellFormat.TypeOutlineShift) |
-            ((uint)block.AnimationType << TerrainCellFormat.TypeAnimationTypeShift) |
+            (AnimationCode(block) << TerrainCellFormat.TypeAnimationTypeShift) |
             ((uint)block.AnimationPalette << TerrainCellFormat.TypeAnimationPaletteShift) |
             ((uint)fields.DecalTextureIndex << TerrainCellFormat.TypeDecalTextureIndexShift);
         uint tileGroup = (uint)(fields.HasTileGroup ? fields.TileGroupId + 1 : 0);
@@ -127,6 +128,14 @@ public static class TerrainCellData
                 ((block.Emission ? 255u : 0u) << TerrainCellFormat.TypeGlowShift) |
                 (tileGroup << TerrainCellFormat.TypeByteShift));
     }
+
+    // Код анимации строки типа: серверная анимация, а без неё — клиентская
+    // презентация из cells.json. Серверная всегда важнее: клиентская не подменяет
+    // заданную сервером.
+    internal static uint AnimationCode(in BlockDefinition block) =>
+        block.AnimationType == CellAnimationType.None
+            ? (uint)block.ClientAnimationType
+            : (uint)block.AnimationType;
 
     // half с отброшенным хвостом мантиссы — так же, как вершина пишет half
     // (TerrainVertex.H); шейдер разворачивает его f16tof32.

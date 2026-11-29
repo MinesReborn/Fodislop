@@ -9,7 +9,7 @@ namespace Kern.UI.Map;
 /// <summary>Shared server-cell projection and unknown-cell appearance for all map surfaces.</summary>
 internal static class MapProjection
 {
-    public static readonly Color32 UnknownCellSolidColor = new(38, 35, 53, 255);
+    public static readonly Color32 UnknownCellSolidColor = new(54, 50, 76, 255);
 
     public static Color32[] BuildCellColorTable(MapManager manager)
     {
@@ -81,7 +81,7 @@ internal static class MapProjection
     public static Color32 UnknownCellColor(int serverX, int serverY, float cellsPerPixel = 1f)
     {
         bool stripe = ((serverX + serverY) & 3) < 2;
-        Color32 stripeColor = stripe ? new Color32(48, 43, 66, 255) : new Color32(28, 27, 39, 255);
+        Color32 stripeColor = stripe ? new Color32(66, 60, 92, 255) : new Color32(40, 38, 58, 255);
         if (cellsPerPixel <= 1f)
         {
             return stripeColor;

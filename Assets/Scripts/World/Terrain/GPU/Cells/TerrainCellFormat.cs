@@ -24,6 +24,7 @@ public static class TerrainCellFormat
     public const uint TypeOpaqueAny = 1u << 5;
     public const int TypeTextureAnchorShift = 6;
     public const int TypeOutlineShift = 7;
+    public const uint TypeAnimationTypeMask = 0xFu;
     public const int TypeAnimationTypeShift = 19;
     public const int TypeAnimationPaletteShift = 14;
     public const uint TypeAnimationPaletteMask = 7u;

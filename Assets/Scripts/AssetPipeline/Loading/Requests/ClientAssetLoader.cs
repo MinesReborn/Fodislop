@@ -195,9 +195,7 @@ namespace Kern.AssetPipeline.Loading
                 return null;
             }
 
-            return await Cache.GetBytesAsync(
-                filename,
-                linkedCancellation.Token);
+            return await Cache.GetBytesAsync(filename, linkedCancellation.Token);
         }
 
         public async UniTask<byte[]?> GetAssetBytesAsync(
@@ -253,9 +251,7 @@ namespace Kern.AssetPipeline.Loading
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     destroyCancellationToken);
-            Texture2D? texture = await Cache.GetTextureAsync(
-                filename,
-                linkedCancellation.Token);
+            Texture2D? texture = await Cache.GetTextureAsync(filename, linkedCancellation.Token);
             return texture ?? throw new FileNotFoundException(
                 $"Required texture '{filename}' could not be loaded.",
                 filename);
@@ -397,7 +393,9 @@ namespace Kern.AssetPipeline.Loading
                 }
                 catch (OperationCanceledException)
                 {
-                    // cancellation is expected when requests are superseded
+                    // Отмена — не «файла нет»: проглоченная здесь, она превращалась в кэше в пустой результат
+                    // и закрывала загрузку всем, кто ждал тот же файл.
+                    throw;
                 }
                 catch (Exception ex)
                 {

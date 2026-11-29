@@ -12,6 +12,7 @@ using MinesServer.Networking.Client.Packets.GUI;
 using MinesServer.Networking.Server.Packets.GUI;
 using MinesServer.Networking.Server.Packets.GUI.Components;
 using MinesServer.Networking.Server.Packets.GUI.Components.Containers;
+using MinesServer.Networking.Server.Packets.GUI.Components.Input;
 using MinesServer.Networking.Server.Packets.GUI.Components.Visual;
 using MinesServer.Networking.Contracts.Packets;
 using UnityEngine;
@@ -42,6 +43,11 @@ public sealed class ServerWindowPresenter : IDisposable
     private readonly List<ServerWindowState> _openWindows = [];
     private readonly Queue<Action> _pendingWindowCommands = new();
     private bool _isFlushingWindowCommands;
+
+    // Прокрутка скроллеров окна, снятого последним. Её получает только рендер,
+    // который сменяет это окно (сервер перерисовывает окно на каждое действие
+    // парой CloseWindow + OpenWindow); следующее окно память не застаёт.
+    private WindowScrollMemory? _scrollMemory;
 
     public ServerWindowPresenter(
         ILocalizationService localization,
@@ -141,6 +147,7 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         _openWindows.Clear();
+        _scrollMemory = null;
         _commands.SetServerWindowVisibility(false);
     }
 
@@ -260,18 +267,75 @@ public sealed class ServerWindowPresenter : IDisposable
         // (репорт: маркет сильно лагает при заходе).
         foreach (ServerWindowState old in _openWindows)
         {
+            // Окно сменяется без CloseWindowPacket: его прокрутка уходит в
+            // память тем же правилом, что и закрытого.
+            _scrollMemory = WindowScrollMemory.Capture(old.Tag, old.Frame);
             old.Binding?.Dispose();
             _uiInputManager.PopModal(old.Overlay);
             old.Overlay.RemoveFromHierarchy();
         }
 
         _openWindows.Clear();
+        // До первой раскладки: новый рендер открывается уже прокрученным, без
+        // кадра с началом списка.
+        _scrollMemory?.Restore(packet.WindowTag, state.Frame);
+        _scrollMemory = null;
         _document.rootVisualElement.Add(element);
         _uiInputManager.PushModal(element);
         _openWindows.Add(state);
         _commands.SetServerWindowVisibility(true);
         Debug.Log($"[PacketUI] Открыто окно '{packet.WindowTag}' ({packet.Width}x{packet.Height}): " +
             $"элементов {elementCount}; сборка {buildMs} мс.");
+        LogImageUris(packet);
+    }
+
+    // Имена картинок, которые сервер дал окну, остаются в логе: по ним видно, что клиент берёт из своих
+    // файлов, а что должен получить от сервера (скины окна респауна, иконки строений).
+    private static void LogImageUris(OpenWindowPacket packet)
+    {
+        List<string> uris = new();
+        CollectImageUris(packet.Content, uris);
+        if (uris.Count == 0)
+        {
+            return;
+        }
+
+        Debug.Log($"[PacketUI] Картинки окна '{packet.WindowTag}': {string.Join(", ", uris)}.");
+    }
+
+    private static void CollectImageUris(IGUIComponentPacket packet, List<string> uris)
+    {
+        switch (packet)
+        {
+            case ImagePacket image:
+                AddImageUri(image, uris);
+                break;
+            case SelectablePacket selectable:
+                AddImageUri(selectable.Checked, uris);
+                AddImageUri(selectable.Unchecked, uris);
+                break;
+            case SliderPacket slider:
+                AddImageUri(slider.Knob, uris);
+                break;
+            default:
+                break;
+        }
+
+        if (packet is IContainerComponentPacket container)
+        {
+            foreach (IGUIComponentPacket child in container.Children)
+            {
+                CollectImageUris(child, uris);
+            }
+        }
+    }
+
+    private static void AddImageUri(ImagePacket image, List<string> uris)
+    {
+        if (!string.IsNullOrEmpty(image.URI) && !uris.Contains(image.URI))
+        {
+            uris.Add(image.URI);
+        }
     }
 
     /// <summary>
@@ -312,6 +376,9 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         ServerWindowState state = _openWindows[^1];
+        // Перерисовка приходит парой CloseWindow + OpenWindow: прокрутка
+        // снятого окна ждёт рендер, который его сменит.
+        _scrollMemory = WindowScrollMemory.Capture(state.Tag, state.Frame);
         state.Binding?.Dispose();
         _uiInputManager.PopModal(state.Overlay);
         state.Overlay.RemoveFromHierarchy();
@@ -509,6 +576,7 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         _openWindows.Clear();
+        _scrollMemory = null;
         _commands.SetServerWindowVisibility(false);
     }
 

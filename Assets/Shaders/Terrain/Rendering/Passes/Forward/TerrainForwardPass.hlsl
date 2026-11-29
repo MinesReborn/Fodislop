@@ -15,6 +15,7 @@
             #include "Assets/Shaders/Terrain/Cells/Assembly/TerrainCellData.hlsl"
             #include "Assets/Shaders/Terrain/Occlusion/TerrainAmbientOcclusion.hlsl"
             #include "Assets/Shaders/Terrain/Decals/TerrainDecals.hlsl"
+            #include "Assets/Shaders/Terrain/Animation/TerrainCrustLife.hlsl"
 
             #define EPS 0.0001
             // Explicit benchmark-only cumulative fragment checkpoints; zero is production.
@@ -391,11 +392,12 @@
                     textureCellSample,
                     input.lightContourDecal.x,
                     input.lightContourDecal.w);
+                float2 animationPosition = TerrainAnimationWorldPosition(input.worldPos, input.packedData);
                 float3 animatedRGB = AnimateTerrainColor(
                     decalRGB,
                     texColor.rgb,
                     terrainTileUv,
-                    TerrainAnimationWorldPosition(input.worldPos, input.packedData),
+                    animationPosition,
                     cellAnimationType,
                     input.animData.z,
                     input.animData.y,
@@ -403,6 +405,10 @@
                     _ShimmerColor.rgb,
                     _ShimmerSpeedScale,
                     _BlinkingSpeedScale);
+                if (cellAnimationType == (int)KERN_TERRAIN_ANIMATION_TYPE_CRUSTLIFE)
+                {
+                    animatedRGB = TerrainCrustLife(animatedRGB, texColor.rgb, animationPosition);
+                }
                 // The bevel is a surface-lighting term: apply after animated
                 // color and decals, before incoming world illumination.
                 float rimBevel = TerrainRimBevel(surface);
