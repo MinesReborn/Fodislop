@@ -44,14 +44,10 @@ public sealed class WorldInitProcessor : System.IDisposable
             throw new System.ObjectDisposedException(nameof(WorldInitProcessor));
         }
 
-        if (!_mapManager.IsStandaloneMode)
+        // Пустой или отсутствующий манифест — допустимый мир без предзагрузки: ассеты такого мира
+        // догружаются по требованию. Проверяем только те записи, которые сервер всё же перечислил.
+        if (!_mapManager.IsStandaloneMode && packet.AssetsManifest != null)
         {
-            if (packet.AssetsManifest == null)
-            {
-                throw new System.IO.InvalidDataException(
-                    "Online WorldInitPacket is missing its world asset manifest.");
-            }
-
             foreach (AssetsDefinitionPacket asset in packet.AssetsManifest)
             {
                 if (string.IsNullOrWhiteSpace(asset.ETag))

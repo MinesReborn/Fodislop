@@ -129,9 +129,13 @@ internal sealed class AssetManifestSynchronizer
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Всё качается по манифесту: пришёл новый — в кэше остаётся только он, остальное сносится сразу
-        int removedFiles = _persistentCache.RetainOnly(
-            definitions.Select(definition => definition.Filename).ToArray());
+        // Всё качается по манифесту: пришёл новый — в кэше остаётся только он, остальное сносится сразу.
+        // Пустой манифест означает «предзагружать нечего», а не «все файлы лишние»: кэш нужен для
+        // последующей загрузки ассетов по требованию, поэтому его не трогаем.
+        int removedFiles = definitions.Length == 0
+            ? 0
+            : _persistentCache.RetainOnly(
+                definitions.Select(definition => definition.Filename).ToArray());
         if (removedFiles > 0)
         {
             UnityEngine.Debug.Log($"[AssetManifestSynchronizer] Removed {removedFiles} cached files that are not in the world manifest.");
