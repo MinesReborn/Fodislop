@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Localization;
 using Kern.Networking.Gateways;
@@ -24,7 +23,9 @@ internal sealed class GlobalChatChannelPresenter
     private readonly Func<bool> _isMuted;
     private readonly HashSet<string> _knownChatTags = new(StringComparer.OrdinalIgnoreCase);
     private ChatViewElements? _view;
-    private string _activeTag = ChatProtocolLimits.GlobalChannelTag;
+    // Активный канал появляется только из данных сервера: до ChatListPacket
+    // канала нет — ввод закрыт (CanSendToActiveChannel), история не запрошена.
+    private string? _activeTag;
     private string? _activeChatName;
     private bool _chatListRequested;
     private string _activeTitle = string.Empty;
@@ -47,10 +48,12 @@ internal sealed class GlobalChatChannelPresenter
         _isMuted = isMuted;
     }
 
-    public string ActiveTag => _activeTag;
+    public string? ActiveTag => _activeTag;
 
-    public bool CanSendToActiveChannel => _knownChatTags.Count == 0 ||
-        _knownChatTags.Contains(_activeTag);
+    // Отправка закрыта, пока активный канал не выбран из списка сервера:
+    // иначе ушёл бы SendChatMessagePacket с пустым тегом.
+    public bool CanSendToActiveChannel => _activeTag != null &&
+        (_knownChatTags.Count == 0 || _knownChatTags.Contains(_activeTag));
 
     public void BindView(ChatViewElements view) => _view = view;
 
@@ -61,7 +64,7 @@ internal sealed class GlobalChatChannelPresenter
     public void UpdateChannelHeader()
     {
         _activeTitle = string.IsNullOrEmpty(_activeChatName)
-            ? _activeTag
+            ? _activeTag ?? string.Empty
             : ChatMessageFormatter.PlainText(_activeChatName!);
         if (_view?.ChatHeader != null)
         {
@@ -70,7 +73,7 @@ internal sealed class GlobalChatChannelPresenter
 
         if (_view?.PeekTag != null)
         {
-            _view.PeekTag.text = _activeTag.ToUpperInvariant();
+            _view.PeekTag.text = _activeTag?.ToUpperInvariant() ?? string.Empty;
         }
     }
 
@@ -143,6 +146,7 @@ internal sealed class GlobalChatChannelPresenter
 
     public void ApplyChatList(ChatListPacket packet)
     {
+        SelectDefaultChannel(packet);
         _knownChatTags.Clear();
         foreach (var (tag, name, _) in packet.Chats)
         {
@@ -166,16 +170,42 @@ internal sealed class GlobalChatChannelPresenter
         }
     }
 
+    // Дефолтный канал — первая запись списка: сервер кладёт её первой
+    // (GlobalChat.Ordered; пуш несёт только глобальные каналы, приватные —
+    // после них). Выбор одноразовый: дальнейшие списки (пуш при реконнекте,
+    // пулл при открытии попапа) и ручное переключение (ChooseChat) его
+    // не меняют. Запрос истории — здесь же, сразу после выбора.
+    private void SelectDefaultChannel(ChatListPacket packet)
+    {
+        if (_activeTag != null || packet.Chats.Count == 0)
+        {
+            return;
+        }
+
+        (string tag, string name, _) = packet.Chats[0];
+        _activeTag = tag;
+        _activeChatName = string.IsNullOrEmpty(name) ? tag : name;
+        try
+        {
+            _networkService.Send(new QueryChatHistoryPacket(tag, 0));
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"[GlobalChatUI] Не удалось запросить историю канала: {exception}");
+        }
+    }
+
     public void OnMessageClicked(long messageId)
     {
-        if (messageId <= 0)
+        string? activeTag = _activeTag;
+        if (messageId <= 0 || activeTag == null)
         {
             return;
         }
 
         try
         {
-            _networkService.Send(new ChatMessageClickPacket(_activeTag, messageId));
+            _networkService.Send(new ChatMessageClickPacket(activeTag, messageId));
         }
         catch (Exception exception)
         {

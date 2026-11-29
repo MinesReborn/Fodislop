@@ -27,11 +27,11 @@ public sealed class DummyChatResponderTests
     [Test]
     public void SendHistory_PreservesRequestedTagAndReturnsSeedHistory()
     {
-        _responder.SendHistory(new QueryChatHistoryPacket(ChatProtocolLimits.GlobalChannelTag));
+        _responder.SendHistory(new QueryChatHistoryPacket(DummyChatResponder.ChannelTag));
 
         Assert.That(_sent, Has.Count.EqualTo(1));
         var payload = (ChatMessageListPacket)_sent[0].Payload;
-        Assert.That(payload.Tag, Is.EqualTo(ChatProtocolLimits.GlobalChannelTag));
+        Assert.That(payload.Tag, Is.EqualTo(DummyChatResponder.ChannelTag));
         Assert.That(payload.Messages, Has.Length.EqualTo(10));
     }
 
@@ -42,7 +42,7 @@ public sealed class DummyChatResponderTests
         _responder.ChangeColor(new ChangeChatColorPacket(color));
 
         _responder.SendGlobal(new SendChatMessagePacket(
-            ChatProtocolLimits.GlobalChannelTag,
+            DummyChatResponder.ChannelTag,
             "hello"));
 
         var payload = (ChatMessageListPacket)_sent[0].Payload;
@@ -52,16 +52,16 @@ public sealed class DummyChatResponderTests
         Assert.That(message.MessageColor, Is.EqualTo(color));
     }
 
-    // Заглушка отвечает тегом из контракта, а не присланным в пакете: клиент
-    // отбрасывает ChatMessageListPacket с незнакомым Tag, и ответ под другим
-    // тегом оставил бы окно глобального чата пустым.
+    // Заглушка отвечает тегом собственного канала (ChannelTag), а не присланным
+    // в пакете: клиент отбрасывает ChatMessageListPacket с незнакомым Tag, и
+    // ответ под другим тегом оставил бы окно глобального чата пустым.
     [Test]
     public void SendGlobal_StampsContractChannelTagRegardlessOfPacketTag()
     {
         _responder.SendGlobal(new SendChatMessagePacket("some-other-channel", "hello"));
 
         var payload = (ChatMessageListPacket)_sent[0].Payload;
-        Assert.That(payload.Tag, Is.EqualTo(ChatProtocolLimits.GlobalChannelTag));
+        Assert.That(payload.Tag, Is.EqualTo(DummyChatResponder.ChannelTag));
     }
 
     [Test]

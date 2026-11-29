@@ -23,7 +23,7 @@ internal sealed class GlobalChatVisibilityController
     private readonly UIDocument _document;
     private readonly GlobalChatMessagePresenter _messages;
     private readonly Func<ChatViewElements?> _viewProvider;
-    private readonly Func<string> _activeTag;
+    private readonly Func<string?> _activeTag;
     private readonly Action _closeChatList;
 
     public GlobalChatVisibilityController(
@@ -31,7 +31,7 @@ internal sealed class GlobalChatVisibilityController
         UIDocument document,
         GlobalChatMessagePresenter messages,
         Func<ChatViewElements?> viewProvider,
-        Func<string> activeTag,
+        Func<string?> activeTag,
         Action closeChatList)
     {
         _chatEvents = chatEvents;

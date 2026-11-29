@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using Kern;
 using Kern.Core;
+using Kern.Networking.Dummy;
 using Kern.Core.Interfaces.Diagnostics;
 using Kern.Core.Interfaces;
 using Kern.Core.Lifecycle;
@@ -231,7 +232,7 @@ public sealed class SoakPlayModeTests
         {
             _connection.Send(new ClientPacket(
                 0,
-                new SendChatMessagePacket(ChatProtocolLimits.GlobalChannelTag, $"/tp {x} {y}")));
+                new SendChatMessagePacket(DummyChatResponder.ChannelTag, $"/tp {x} {y}")));
             yield return PlayModeHarness.WaitUntil(
                 () => storage.TryGetCell(x, y, out _),
                 PlayModeHarness.WorldTimeoutSeconds,
