@@ -55,6 +55,37 @@ public class MapCellConfigCatalogTests
     }
 
     [Test]
+    public void LoadConfigurations_EmptyAssetManifest_AllowsReferencedAssetsOnDemand()
+    {
+        var catalog = new MapCellConfigCatalog();
+        CellDecalMap decals = CellDecalMap.FromEntries(new[]
+        {
+            new CellDecalEntry("Visual/Decals/on-demand.png", new byte[] { 0 }),
+        });
+
+        Assert.DoesNotThrow(() => catalog.LoadConfigurations(
+            new[] { CreateConfig() },
+            null,
+            Array.Empty<AssetsDefinitionPacket>(),
+            decals));
+    }
+
+    [Test]
+    public void LoadConfigurations_NonEmptyManifestMissingReferencedTexture_ThrowsInvalidDataException()
+    {
+        var catalog = new MapCellConfigCatalog();
+        var manifest = new[]
+        {
+            new AssetsDefinitionPacket("Visual/Unrelated.png", string.Empty, 0),
+        };
+
+        Assert.Throws<InvalidDataException>(() => catalog.LoadConfigurations(
+            new[] { CreateConfig() },
+            null,
+            manifest));
+    }
+
+    [Test]
     public void LoadConfigurations_NullOrEmpty_ThrowsInvalidDataException()
     {
         var catalog = new MapCellConfigCatalog();

@@ -28,6 +28,7 @@ internal sealed class TerrainDecalAtlasLoader : IDisposable
     public void Load(
         IReadOnlyDictionary<string, byte[]> worldAssetBytes,
         IReadOnlyList<string> textureNames,
+        IAssetLoader assetLoader,
         IAsyncOperationSupervisor operations,
         Action? onTextureLoaded,
         bool keepCurrentUntilReady = false)
@@ -64,6 +65,7 @@ internal sealed class TerrainDecalAtlasLoader : IDisposable
             cancellationToken => LoadAsync(
                 worldAssetBytes,
                 snapshot,
+                assetLoader,
                 onTextureLoaded,
                 generation,
                 generationLifetime,
@@ -88,6 +90,7 @@ internal sealed class TerrainDecalAtlasLoader : IDisposable
     private async UniTask LoadAsync(
         IReadOnlyDictionary<string, byte[]> worldAssetBytes,
         string[] textureNames,
+        IAssetLoader assetLoader,
         Action? onTextureLoaded,
         int generation,
         CancellationTokenSource generationLifetime,
@@ -104,16 +107,18 @@ internal sealed class TerrainDecalAtlasLoader : IDisposable
             foreach (string textureName in textureNames)
             {
                 token.ThrowIfCancellationRequested();
-                if (!worldAssetBytes.TryGetValue(textureName, out byte[]? bytes))
+                if (!worldAssetBytes.TryGetValue(textureName, out byte[]? bytes) ||
+                    bytes is not { Length: > 0 })
                 {
-                    throw new InvalidDataException(
-                        $"Cell configuration references decal texture '{textureName}' absent from the loaded world asset manifest.");
+                    // Пустой манифест не перечисляет ассеты заранее: декаль берём по имени при первой загрузке.
+                    bytes = await assetLoader.GetAssetBytesAsync(textureName, token);
                 }
 
-                if (bytes == null || bytes.Length == 0)
+                if (bytes is not { Length: > 0 })
                 {
-                    throw new InvalidOperationException(
-                        $"Required decal texture '{textureName}' has no loaded bytes.");
+                    throw new InvalidDataException(
+                        $"Required decal texture '{textureName}' is absent from the world asset preload manifest " +
+                        "and could not be downloaded.");
                 }
 
                 await UniTask.SwitchToMainThread(token);

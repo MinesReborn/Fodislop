@@ -54,8 +54,9 @@ public sealed class MapCellConfigCatalog
             throw new InvalidDataException("World decal texture array exceeds the 64 MiB client limit.");
         }
 
-        // Манифеста нет (standalone-вызовы и тесты) — сверять имена не с чем.
-        if (assetManifest != null)
+        // Пустой манифест — это мир без предзагрузки: перечисленные сервером клетки и декали догружаются
+        // по требованию, поэтому их имён в списке может не быть. Сверяем только непустой манифест.
+        if (assetManifest is { Length: > 0 })
         {
             for (int index = 0; index < configurations!.Length; index++)
             {
