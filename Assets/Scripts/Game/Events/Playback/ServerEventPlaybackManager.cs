@@ -192,10 +192,23 @@ namespace Kern.Game.Events.Playback
                 return;
             }
 
-            IVisualEffectSlot? slot = packet.EffectType == global::MinesServer.Data.VisualEffect.Crystal &&
-                CrystalCollectionVariant == CrystalCollectionVisualVariant.SourceMineralAtlas
-                ? _visualEffectService.Acquire(SourceCrystalSortingOrder)
-                : _visualEffectService.Acquire();
+            IVisualEffectSlot? slot;
+            if (packet.EffectType == global::MinesServer.Data.VisualEffect.Crystal &&
+                CrystalCollectionVariant == CrystalCollectionVisualVariant.SourceMineralAtlas)
+            {
+                slot = _visualEffectService.Acquire(SourceCrystalSortingOrder);
+            }
+            else if ((byte)packet.EffectType == ServerVisualEvent.PlaceDenyVisualEffectValue)
+            {
+                // Маркер запрета установки рисуется в оверлей-полосе: хэндл с
+                // порядком >= 600 уходит в оверлей-батч и виден поверх пород
+                // переднего плана, зданий и самой голограммы.
+                slot = _visualEffectService.Acquire(RenderingConstants.PLACE_DENY_SORTING_ORDER);
+            }
+            else
+            {
+                slot = _visualEffectService.Acquire();
+            }
 
             var effect = new ServerVisualEvent(
                 packet,

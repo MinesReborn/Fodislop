@@ -137,6 +137,7 @@ public class InventoryModel : IInventoryModel, IInventoryState, IBatchAwareProce
         }
 
         ClearSelectionIfVanished();
+        Kern.Diagnostics.Frames.FrameEventLog.Record($"Inventory.ApplyFullSnapshot ({_order.Count} типов)");
         NotifyItemsChanged();
     }
 
@@ -184,6 +185,7 @@ public class InventoryModel : IInventoryModel, IInventoryState, IBatchAwareProce
 
         if (shouldInvalidate)
         {
+            Kern.Diagnostics.Frames.FrameEventLog.Record($"Inventory.MergeChanges ({changes.Count} записей)");
             NotifyItemsChanged();
         }
     }
@@ -197,6 +199,8 @@ public class InventoryModel : IInventoryModel, IInventoryState, IBatchAwareProce
 
         data.Name = name;
         data.Description = description;
+        // Диагностика фризов: какой пакет дёрнул пересборку инвентаря.
+        Kern.Diagnostics.Frames.FrameEventLog.Record($"Inventory.ApplyItemMetadata {item}");
         NotifyItemsChanged();
     }
 
@@ -212,6 +216,7 @@ public class InventoryModel : IInventoryModel, IInventoryState, IBatchAwareProce
             _selectedItem = type;
             MoveToFront(type);
             NotifySelectedChanged();
+            Kern.Diagnostics.Frames.FrameEventLog.Record($"Inventory.Select {type}");
             NotifyItemsChanged();
         }
 

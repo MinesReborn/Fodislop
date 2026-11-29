@@ -50,8 +50,9 @@ public sealed class ServerVisualEvent : IServerWorldEffect
 
     // VisualEffect.PlaceDeny — маркер «клетку занять нельзя» при неудачной установке
     // пака. В клиентском пакете MinesServer.Data член не объявлен, сервер
-    // присылает сырой байт 19.
-    private const byte PlaceDenyVisualEffectValue = 19;
+    // присылает сырой байт 19. Значение читает и ServerEventPlaybackManager,
+    // чтобы взять для маркера слот пула с оверлейной сортировкой.
+    public const byte PlaceDenyVisualEffectValue = 19;
 
     // Процедурный запрещающий маркер: 16px при PPU 16 = ровно одна клетка.
     private const int DenyMarkerSize = 16;
@@ -685,8 +686,23 @@ public sealed class ServerVisualEvent : IServerWorldEffect
     // Маркер запрета установки пака: опциональный ассет из серверного манифеста
     // (тот же конвейер: анимация → статичная текстура), иначе
     // процедурный красный круг с чертой — как в легаси-клиенте.
+    //
+    // Ассет опционален, и у сервера его обычно нет: попытка загрузки на каждый
+    // маркер (их сервер шлёт десятками за один отказ) даёт сетевые запросы и
+    // шторм исключений на каждый отказ установки — разовый фриз. Отрицательный
+    // результат запоминается на сессию: первый показ проверяет ассет, дальше —
+    // сразу процедурный маркер. Если файл положат на работающий сервер,
+    // подхватится после переподключения клиента.
+    private static bool s_placeDenyAssetMissing;
+
     private async UniTask LoadPlaceDenyVisualAsync(CancellationToken token)
     {
+        if (s_placeDenyAssetMissing)
+        {
+            StartProceduralDenyMarker();
+            return;
+        }
+
         string filename = _mapManager.ResolveAssetName(PlaceDenyVisualName);
         if (await TryLoadNamedVisualAsync(filename, token))
         {
@@ -698,6 +714,7 @@ public sealed class ServerVisualEvent : IServerWorldEffect
             return;
         }
 
+        s_placeDenyAssetMissing = true;
         StartProceduralDenyMarker();
     }
 
