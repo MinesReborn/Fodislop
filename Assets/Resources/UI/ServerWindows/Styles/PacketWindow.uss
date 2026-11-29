@@ -137,11 +137,11 @@
     border-top-color: var(--border-subtle);
 }
 
-.packet-scrollbar .unity-slider__tracker {
+.packet-scrollbar .unity-base-slider__tracker {
     background-color: var(--surface-raised);
 }
 
-.packet-scrollbar .unity-slider__dragger {
+.packet-scrollbar .unity-base-slider__dragger {
     background-color: var(--border-cyan);
     border-color: var(--border-cyan);
 }

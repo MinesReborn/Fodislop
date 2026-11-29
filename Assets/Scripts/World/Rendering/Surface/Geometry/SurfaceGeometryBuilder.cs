@@ -11,8 +11,6 @@ public sealed class SurfaceGeometryBuilder
     public const float PerspectiveHeight = 2f;
     public const float PresentationHeight = TransitHeight + PerspectiveHeight;
     public const float TransitTileWidth = 30f;
-    public const float HorizonWidth = 200f;
-    public const float HorizonHeight = 100f;
     public const float BoundaryOverscan = 2f;
 
     private static readonly int[] s_quadTriangles = new int[]
@@ -46,26 +44,6 @@ public sealed class SurfaceGeometryBuilder
             uvProjectionHeight: TransitHeight,
             uvOffset: 0f,
             glowMask: 1f);
-    }
-
-    public void UpdateHorizonMesh(Mesh mesh)
-    {
-        float halfWidth = HorizonWidth * 0.5f;
-        _quadVertices[0] = new Vector3(-halfWidth, 0f, 0f);
-        _quadVertices[1] = new Vector3(-halfWidth, HorizonHeight, 0f);
-        _quadVertices[2] = new Vector3(halfWidth, 0f, 0f);
-        _quadVertices[3] = new Vector3(halfWidth, HorizonHeight, 0f);
-        _quadUv[0] = new Vector2(0f, 0f);
-        _quadUv[1] = new Vector2(0f, 1f);
-        _quadUv[2] = new Vector2(1f, 0f);
-        _quadUv[3] = new Vector2(1f, 1f);
-        Array.Fill(_quadLightingData, Vector2.zero);
-
-        mesh.Clear(keepVertexLayout: false);
-        mesh.SetVertices(_quadVertices);
-        mesh.SetUVs(channel: 0, _quadUv);
-        mesh.SetUVs(channel: 1, _quadLightingData);
-        mesh.SetTriangles(s_quadTriangles, submesh: 0, calculateBounds: true);
     }
 
     public void InitializePerspectiveMesh(Mesh mesh)

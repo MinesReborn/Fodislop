@@ -74,7 +74,8 @@ public sealed class BlockRegistry : IBlockRegistry
     /// <summary>
     /// Собирает таблицу типов из описаний сервера. Сервер — источник описаний: тип, которого нет в cells.json,
     /// появляется здесь, а у известного подменяются поля, которые сервер присылает. Задержка движения и имя группы
-    /// тайлов в описании не едут и остаются прежними. Пустое описание (всё по умолчанию) типа не создаёт.
+    /// тайлов в описании не едут и остаются прежними; цвет на карте сервер присылает заглушкой и он тоже
+    /// остаётся прежним. Пустое описание (всё по умолчанию) типа не создаёт.
     /// Ничего не меняет: упавшая проверка оставляет прежнюю таблицу.
     /// </summary>
     public static Update Prepare(CellConfigurationPacket[] cells, CellDecalMap decals)
@@ -92,7 +93,8 @@ public sealed class BlockRegistry : IBlockRegistry
             CellConfigurationPacket cell = cells[index];
             BlockDefinition previous = array[index];
             var type = (CellType)index;
-            if (!blocks.ContainsKey(type) && IsEmpty(cell))
+            bool known = blocks.ContainsKey(type);
+            if (!known && IsEmpty(cell))
             {
                 continue;
             }
@@ -111,7 +113,12 @@ public sealed class BlockRegistry : IBlockRegistry
                 AnimationPalette: cell.AnimationPalette,
                 FrameAnimationSpeed: cell.FrameAnimationSpeed,
                 Emission: (cell.Properties & CellConfigProperties.Glowing) != 0,
-                MapColor: UnpackColor(cell.MapColor));
+                // Цвет клетки на карте — клиентский: сервер присылает в этом поле заглушку, а палитра карты
+                // (MapBlockColors) читает его из таблицы и, когда бы она ни собралась, должна видеть цвет
+                // cells.json. Типу, которого в cells.json нет, брать цвет больше негде — остаётся серверский.
+                MapColor: known ? previous.MapColor : UnpackColor(cell.MapColor),
+                // Клиентская анимация не приходит с сервера — остаётся от cells.json.
+                ClientAnimationType: previous.ClientAnimationType);
             array[index] = definition;
             blocks[type] = definition;
         }
@@ -182,7 +189,10 @@ public sealed class BlockRegistry : IBlockRegistry
                 AnimationPalette: Required(raw.AnimationPalette, cellName, "animationPalette"),
                 FrameAnimationSpeed: Required(raw.FrameAnimationSpeed, cellName, "frameAnimationSpeed"),
                 Emission: Required(raw.Emission, cellName, "emission"),
-                MapColor: ParseColor(raw.MapColor, cellName, "mapColor"));
+                MapColor: ParseColor(raw.MapColor, cellName, "mapColor"),
+                ClientAnimationType: raw.ClientAnimationType is null
+                    ? CellAnimationType.None
+                    : ParseEnum<CellAnimationType>(raw.ClientAnimationType, cellName, "clientAnimationType"));
 
             result[cellType] = def;
             s_blockArray[(byte)cellType] = def;
@@ -342,5 +352,8 @@ public sealed class BlockRegistry : IBlockRegistry
         public bool? Emission { get; set; }
 
         public string? MapColor { get; set; }
+
+        // Необязательный ключ: без него клиентской анимации нет.
+        public string? ClientAnimationType { get; set; }
     }
 }

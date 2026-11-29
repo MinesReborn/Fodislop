@@ -21,6 +21,11 @@ float _Radius;
 float _Scatter;
 float4 _Tint;
 
+// Scene-linear luminance, in paper-white units before exposure, from which a pixel is a
+// light source by itself, with no glow texel under it: the HDR sun disc and the lamps of
+// the backdrop stand outside the 2D glow field.
+static const float HdrSourceLuminance = 1.5;
+
 float3 PrefilterTap(int2 scenePixel)
 {
     if (any(scenePixel < 0) || any(scenePixel >= (int2)_SourceTexelSize.zw))
@@ -28,22 +33,25 @@ float3 PrefilterTap(int2 scenePixel)
         return 0.0;
     }
 
-    float2 sceneUv = (scenePixel + 0.5) * _SourceTexelSize.xy;
-    float2 glowUv = sceneUv * _GlowUv.xy + _GlowUv.zw;
-    if (any(glowUv < 0.0) || any(glowUv >= 1.0))
-    {
-        return 0.0;
-    }
-
-    float4 glow = _Glow.SampleLevel(sampler_PointClamp, glowUv, 0);
-    if (glow.a <= 0.001 || !any(glow.rgb > 0.0))
-    {
-        return 0.0;
-    }
-
     // Threshold individual HDR pixels, before spatial averaging can erase peaks.
     float3 color = _Scene.Load(int3(scenePixel, 0)).rgb;
     float luminance = Luminance(color);
+    if (luminance < HdrSourceLuminance)
+    {
+        float2 sceneUv = (scenePixel + 0.5) * _SourceTexelSize.xy;
+        float2 glowUv = sceneUv * _GlowUv.xy + _GlowUv.zw;
+        if (any(glowUv < 0.0) || any(glowUv >= 1.0))
+        {
+            return 0.0;
+        }
+
+        float4 glow = _Glow.SampleLevel(sampler_PointClamp, glowUv, 0);
+        if (glow.a <= 0.001 || !any(glow.rgb > 0.0))
+        {
+            return 0.0;
+        }
+    }
+
     float knee = max(_Threshold * _SoftKnee, 1e-4);
     float soft = clamp(luminance - _Threshold + knee, 0.0, 2.0 * knee);
     soft = soft * soft / (4.0 * knee + 1e-4);

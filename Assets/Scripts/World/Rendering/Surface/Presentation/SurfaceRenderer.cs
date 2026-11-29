@@ -36,6 +36,8 @@ namespace Kern.World
         private Texture2D? _transitTexture;
         [SerializeField]
         private Texture2D? _perspectiveTexture;
+        [SerializeField]
+        private Texture2D? _skyTexture;
 
         [Header("Rendering")]
         [SerializeField]
@@ -68,6 +70,8 @@ namespace Kern.World
         private MeshRenderer? _transitRenderer;
         private MeshRenderer? _perspectiveRenderer;
         private MeshRenderer? _horizonRenderer;
+        private SurfaceBackdropScene? _backdropScene;
+        private Texture? _backdropTarget;
         private ulong _lightingGeometryRevision = 1;
         private int _lastWorldWidth = int.MinValue;
         private int _lastWorldHeight = int.MinValue;
@@ -116,12 +120,14 @@ namespace Kern.World
 
         public void SetLocalAssets(
             Texture2D? transitTexture,
-            Texture2D? perspectiveTexture)
+            Texture2D? perspectiveTexture,
+            Texture2D? skyTexture)
         {
             if (_initialized)
             {
                 if (_transitTexture == transitTexture &&
-                    _perspectiveTexture == perspectiveTexture)
+                    _perspectiveTexture == perspectiveTexture &&
+                    _skyTexture == skyTexture)
                 {
                     return;
                 }
@@ -132,6 +138,7 @@ namespace Kern.World
 
             _transitTexture = transitTexture;
             _perspectiveTexture = perspectiveTexture;
+            _skyTexture = skyTexture;
 
             if (_mapManager != null && _mapManager.IsWorldInitialized)
             {
@@ -271,10 +278,17 @@ namespace Kern.World
                 surfaceY,
                 span);
 
-            _horizonRenderer!.transform.localPosition = new Vector3(
-                cx,
-                surfaceY,
-                -0.02f);
+            // The quad has to cover exactly the camera's view: the backdrop target is
+            // rendered for that view and lands pixel on pixel.
+            Texture backdropTarget = _backdropScene!.Tick(mainCamera, surfaceY);
+            if (backdropTarget != _backdropTarget)
+            {
+                _backdropTarget = backdropTarget;
+                _materialManager.SetHorizonBackdrop(_horizonMaterial!, backdropTarget);
+            }
+
+            BackdropQuadMesh.Update(_horizonMesh!, mainCamera);
+            _horizonRenderer!.transform.localPosition = new Vector3(0f, 0f, -0.02f);
 
             ApplyWorldSize(_mapManager.WorldWidth, _mapManager.WorldHeight);
             _hasPublishedView = true;
@@ -293,6 +307,9 @@ namespace Kern.World
         protected void OnDestroy()
         {
             UnregisterLightingContributor();
+            _backdropScene?.Dispose();
+            _backdropScene = null;
+            _backdropTarget = null;
             SurfaceResourceLifetime.DestroyOwned(_transitMesh);
             SurfaceResourceLifetime.DestroyOwned(_perspectiveMesh);
             SurfaceResourceLifetime.DestroyOwned(_horizonMesh);
@@ -316,13 +333,14 @@ namespace Kern.World
                 return true;
             }
 
-            if (_transitTexture == null || _perspectiveTexture == null)
+            if (_transitTexture == null || _perspectiveTexture == null || _skyTexture == null)
             {
                 return false;
             }
 
             Texture2D transitTexture = _transitTexture;
             Texture2D perspectiveTexture = _perspectiveTexture;
+            Texture2D skyTexture = _skyTexture;
             ClientConfig? clientConfig = _clientConfigManager?.Config;
             if (clientConfig == null || _mapManager == null || _mapManager.WorldWidth <= 0 || _mapManager.WorldHeight <= 0)
             {
@@ -351,7 +369,9 @@ namespace Kern.World
             _transitMesh = SurfaceMeshFactory.CreateDynamic("World Surface Transit Mesh");
             _perspectiveMesh = SurfaceMeshFactory.CreateDynamic("World Surface Perspective Mesh");
             _horizonMesh = SurfaceMeshFactory.CreateDynamic("World Surface Horizon Mesh");
-            _geometry.UpdateHorizonMesh(_horizonMesh);
+            BackdropQuadMesh.Clear(_horizonMesh);
+            _backdropScene = new SurfaceBackdropScene(_sceneObjects);
+            _backdropScene.Initialize(transform, _gameplayCamera.Camera, skyTexture);
             _geometry.InitializePerspectiveMesh(_perspectiveMesh);
             _geometry.InitializeTransitMesh(_transitMesh);
             _transitLightingMesh = SurfaceMeshFactory.CreateDynamic("World Surface Transit Lighting Mesh");
@@ -366,11 +386,13 @@ namespace Kern.World
                 _perspectiveMesh,
                 _perspectiveMaterial,
                 _perspectiveSortingOrder);
+            // The edge of the wasteland hangs over the blocks of the terrain that reach
+            // the surface, so the backdrop draws above them.
             _horizonRenderer = BindBandObject(
                 HorizonObjectName,
                 _horizonMesh,
                 _horizonMaterial,
-                _perspectiveSortingOrder - 1);
+                WorldRenderLayers.SurfaceBackdropSortingOrder);
 
             _lightingGeometryRegistry.Register(this);
             _registered = true;

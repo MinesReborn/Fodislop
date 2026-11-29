@@ -23,6 +23,8 @@ public class WorldLayerOrderTests
         WorldRenderLayers.WorldEntitySortingOrder;
     private const int TerrainForeground =
         WorldRenderLayers.TerrainForegroundSortingOrder;
+    private const int SurfaceBackdrop =
+        WorldRenderLayers.SurfaceBackdropSortingOrder;
 
     [Test]
     public void WorldBackgroundStaysStrictlyBehindTerrain()
@@ -44,5 +46,14 @@ public class WorldLayerOrderTests
             TerrainForeground,
             Is.GreaterThan(WorldEntities),
             "Стенки и передний план блоков обязаны накрывать роботов и хвосты.");
+    }
+
+    [Test]
+    public void TerrainBlocksStayUnderTheSurfaceBackdrop()
+    {
+        Assert.That(
+            SurfaceBackdrop,
+            Is.GreaterThan(TerrainForeground),
+            "Кромка поверхности обязана накрывать блоки террейна, выходящие на поверхность.");
     }
 }

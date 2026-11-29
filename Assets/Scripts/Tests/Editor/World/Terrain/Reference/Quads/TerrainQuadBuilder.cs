@@ -205,7 +205,7 @@ internal static class TerrainQuadBuilder
 
         // Единый режим эффекта, его параметры и скорость — из строки типа.
         Vector4 animDataVec = new(
-            (float)block.AnimationType,
+            (float)TerrainCellData.AnimationCode(block),
             TerrainCellData.HalfValue(TerrainCellData.HalfBits(block.FrameAnimationSpeed)),
             animOffset,
             0f);

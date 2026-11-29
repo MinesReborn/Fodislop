@@ -130,7 +130,7 @@ public sealed class SurfaceScenePlayModeTests
             report.Add($"Stable frames: rebuilds=0; lighting revision delta=0; tick CPU={tickRecorder.elapsedNanoseconds * 1e-6:F4} ms");
             Mesh horizonMesh = legacy.Single(renderer => renderer.gameObject.name == SurfaceRenderer.HorizonObjectName)
                 .GetComponent<MeshFilter>().sharedMesh;
-            Assert.That(horizonMesh.vertexCount, Is.EqualTo(4), "The original horizon geometry must be preserved.");
+            Assert.That(horizonMesh.vertexCount, Is.EqualTo(4), "The backdrop quad stays a single camera-sized quad.");
             report.Add($"Original three surface objects; original horizon triangles={horizonMesh.triangles.Length / 3}; no separate SurfaceScene root.");
             yield return VerifyEntityVisibility();
             yield return Capture("wide", 1920, 800, true);
@@ -205,6 +205,27 @@ public sealed class SurfaceScenePlayModeTests
             }
         }
 
+        // Rows above the surface line for every capture pose of this test (the line never
+        // rises above 55% of the frame): the backdrop target is opaque there.
+        static float CoverageAboveTheSurface(Color[] pixels, int width, int height)
+        {
+            int covered = 0;
+            int total = 0;
+            for (int y = height * 3 / 5; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    total++;
+                    if (pixels[y * width + x].a > 0.99f)
+                    {
+                        covered++;
+                    }
+                }
+            }
+
+            return total == 0 ? 0f : (float)covered / total;
+        }
+
         IEnumerator Measure(List<double> samples)
         {
             for (int frame = 0; frame < 60; frame++)
@@ -264,8 +285,8 @@ public sealed class SurfaceScenePlayModeTests
                 Color[] pixels = image.GetPixels();
                 if (expectSky)
                 {
-                    Color upper = pixels[(height * 3 / 4) * width + width / 2];
-                    Assert.That(upper.r + upper.g + upper.b, Is.GreaterThan(0.03f), "Production sky must reach the camera.");
+                    Assert.That(CoverageAboveTheSurface(pixels, width, height), Is.GreaterThan(0.98f),
+                        "The 3D backdrop has to cover the frame above the surface line.");
                 }
                 if (name == "entity-visible")
                 {
@@ -292,8 +313,8 @@ public sealed class SurfaceScenePlayModeTests
                     Color upper = pixels[(height * 3 / 4) * width + width / 2];
                     Assert.That(upper.a, Is.GreaterThan(0.99f),
                         "The original horizon must cover the frame at altitude.");
-                    Assert.That(upper.r + upper.g + upper.b, Is.LessThan(0.005f),
-                        "The restored horizon retains its authored exponential fade at high altitude.");
+                    Assert.That(upper.r + upper.g + upper.b, Is.GreaterThan(0.002f),
+                        "The sky of the backdrop stays a lit sky at altitude instead of fading to black.");
                 }
                 Assert.That(rawCaptured, Is.True, "Capture must observe the real world-grid scene pass.");
                 Assert.That(compositionCopy, Is.Not.Null);

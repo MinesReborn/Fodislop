@@ -19,6 +19,7 @@ public sealed class SurfaceMaterialManager
     private const float PerspectiveReferencePixelsPerCell = 30f;
 
     private static readonly int s_baseMapId = Shader.PropertyToID("_BaseMap");
+    private static readonly int s_backdropMapId = Shader.PropertyToID("_BackdropMap");
     private static readonly int s_glowColorId = Shader.PropertyToID("_GlowColor");
     private static readonly int s_glowStrengthId = Shader.PropertyToID("_GlowStrength");
     private static readonly int s_occupancyId = Shader.PropertyToID("_Occupancy");
@@ -94,6 +95,10 @@ public sealed class SurfaceMaterialManager
     public void SetHorizonSkyColor(Material material, Color skyColor) =>
         material.SetColor(s_skyColorId, skyColor);
 
+    // Colour target of the 3D backdrop: scene-linear HDR light with coverage in alpha.
+    public void SetHorizonBackdrop(Material material, Texture backdrop) =>
+        material.SetTexture(s_backdropMapId, backdrop);
+
     public void ApplyMaterialConfig(
         Material material,
         Color glowColor,
@@ -135,6 +140,7 @@ public sealed class SurfaceMaterialManager
             "_WorldSize",
             "_SurfaceProjection",
             "_SkyColor",
+            "_BackdropMap",
         };
         foreach (string propertyName in requiredProperties)
         {

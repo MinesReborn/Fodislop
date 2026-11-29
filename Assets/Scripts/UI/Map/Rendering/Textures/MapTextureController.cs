@@ -49,7 +49,10 @@ internal sealed class MapTextureController
 
         DestroyTexture();
 
-        MapTexture = new RenderTexture(TexWidth, TexHeight, 0, RenderTextureFormat.ARGB32)
+        // Палитра пишется compute-шейдером уже в linear; ReadWrite.Default
+        // в Linear-проекте дал бы RT sRGB-флаг — decode при выборке темнил
+        // бы карту, и по-разному на Metal и D3D11.
+        MapTexture = new RenderTexture(TexWidth, TexHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
         {
             name = "WorldMapRenderTexture",
             enableRandomWrite = true,

@@ -31,12 +31,44 @@ float3 SRGBToLinear(float3 col)
     return col <= 0.04045 ? col / 12.92 : pow((col + 0.055) / 1.055, 2.4);
 }
 
+// Above the surface line (server y < 0) lies the sky of the surface scene: the olive haze of
+// the wasteland, bright at the horizon and sinking into dusk higher up. One pixel of pale haze
+// marks the line itself, so the surface reads as an edge whatever the zoom.
+static const float3 SkyHorizon = float3(154.0, 132.0, 56.0) / 255.0;
+static const float3 SkyDusk = float3(34.0, 31.0, 43.0) / 255.0;
+static const float3 SkySurfaceLine = float3(220.0, 196.0, 104.0) / 255.0;
+static const float SkyHazeReachCells = 30.0;
+
+// Independent value for every integral coordinate. The coordinate may be negative: the wrap of
+// the cast to uint is part of the hash.
+float MapHash(int2 coordinate)
+{
+    uint h = (uint)coordinate.x * 0x9E3779B1u + (uint)coordinate.y * 0x85EBCA77u;
+    h ^= h >> 15u;
+    h *= 0x2545F491u;
+    h ^= h >> 13u;
+    return float(h & 0xFFFFFFu) * (1.0 / 16777216.0);
+}
+
+float3 GetSkyColor(float cellsAbove, float cellsPerPixel, uint2 pixel)
+{
+    float haze = exp(-cellsAbove / SkyHazeReachCells);
+    float3 color = lerp(SRGBToLinear(SkyDusk), SRGBToLinear(SkyHorizon), haze);
+    if (cellsAbove <= cellsPerPixel)
+    {
+        color = SRGBToLinear(SkySurfaceLine);
+    }
+
+    // The target holds eight linear bits: half a step of grain per pixel spares the dark end its bands.
+    return color + (MapHash((int2)pixel) - 0.5) * (1.0 / 255.0);
+}
+
 float4 GetUnknownCellColor(int serverX, int serverY, float cellsPerPixel)
 {
     bool stripe = ((serverX + serverY) & 3) < 2;
-    float3 stripeCol = stripe ? float3(48.0 / 255.0, 43.0 / 255.0, 66.0 / 255.0)
-                              : float3(28.0 / 255.0, 27.0 / 255.0, 39.0 / 255.0);
-    float3 solidCol = float3(38.0 / 255.0, 35.0 / 255.0, 53.0 / 255.0);
+    float3 stripeCol = stripe ? float3(66.0 / 255.0, 60.0 / 255.0, 92.0 / 255.0)
+                              : float3(40.0 / 255.0, 38.0 / 255.0, 58.0 / 255.0);
+    float3 solidCol = float3(54.0 / 255.0, 50.0 / 255.0, 76.0 / 255.0);
     stripeCol = SRGBToLinear(stripeCol);
     solidCol = SRGBToLinear(solidCol);
     float t = saturate(cellsPerPixel - 1.0f);
@@ -57,11 +89,16 @@ void CSWorldMapRender(uint3 id : SV_DispatchThreadID)
     int serverX = (int)floor(worldX);
     int serverY = (int)floor(worldY);
 
-    if (serverX < 0 || serverX >= _WorldWidth || serverY < 0 || serverY >= _WorldHeight)
+    if (serverY < 0)
     {
-        _Result[id.xy] = serverY < 0
-            ? float4(0.0, 0.0, 0.0, 1.0)
-            : _Palette[_WorldEdgeType];
+        _Result[id.xy] = float4(GetSkyColor(-worldY, _CellsPerPixel, id.xy), 1.0);
+        return;
+    }
+
+    // Left, right and below the world the terrain goes on as WorldEdge cells.
+    if (serverX < 0 || serverX >= _WorldWidth || serverY >= _WorldHeight)
+    {
+        _Result[id.xy] = _Palette[_WorldEdgeType];
         return;
     }
 

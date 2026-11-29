@@ -137,7 +137,7 @@ static const uint KERN_TERRAIN_ANIMATION_TYPE_MOLTEN = 4u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_FACETED = 5u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_PRISMATIC = 6u;
 
-// Легаси тестовые типы остаются в конце.
+// Легаси тестовые типы.
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY2TEST = 7u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY3TEST = 8u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY4TEST = 9u;
@@ -145,6 +145,11 @@ static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY5TEST = 10u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY6TEST = 11u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY7TEST = 12u;
 static const uint KERN_TERRAIN_ANIMATION_TYPE_LEGACY8TEST = 13u;
+
+// Новые типы идут после легаси: номера уже сериализованных значений не меняются.
+// CrustLife сервер пока не назначает — клиент ставит этот код вместо None
+// своей настройкой клетки (TerrainCellData.AnimationCode).
+static const uint KERN_TERRAIN_ANIMATION_TYPE_CRUSTLIFE = 14u;
 
 // textureAnchor (CellTextureAnchor).
 static const uint KERN_TERRAIN_TEXTURE_ANCHOR_CELL = 0u;

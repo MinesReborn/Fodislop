@@ -16,6 +16,11 @@
       "Delivery": "Embedded"
     },
     {
+      "Source": "World/Surface/Backdrop/sky.png",
+      "Published": "Visual/World/Surface/Backdrop/sky.png",
+      "Delivery": "Embedded"
+    },
+    {
       "Source": "Server/World/Terrain/Decals/terrain-decals-rock.png",
       "Published": "Visual/World/Terrain/Decals/terrain-decals-rock.png",
       "Delivery": "DummyWorld"
@@ -68,6 +73,16 @@
     {
       "Source": "Server/Skin/Standard/Standard.png",
       "Published": "Visual/Skin/Standard.png",
+      "Delivery": "DummyWorld"
+    },
+    {
+      "Source": "Server/Skin/Bee/Bee.png",
+      "Published": "Visual/Skin/Bee.png",
+      "Delivery": "DummyWorld"
+    },
+    {
+      "Source": "Server/Skin/Spot/Spot.png",
+      "Published": "Visual/Skin/Spot.png",
       "Delivery": "DummyWorld"
     },
     {
@@ -963,26 +978,6 @@
     {
       "Source": "Server/Skin/Widow/Widow.png",
       "Published": "Visual/Skin/Widow.png",
-      "Delivery": "DummyWorld"
-    },
-    {
-      "Source": "Server/Skin/greenSkin/greenSkin.png",
-      "Published": "Visual/Skin/GreenSkin.png",
-      "Delivery": "DummyWorld"
-    },
-    {
-      "Source": "Server/Skin/orangeSkin/orangeSkin.png",
-      "Published": "Visual/Skin/OrangeSkin.png",
-      "Delivery": "DummyWorld"
-    },
-    {
-      "Source": "Server/Skin/purpleSkin/purpleSkin.png",
-      "Published": "Visual/Skin/PurpleSkin.png",
-      "Delivery": "DummyWorld"
-    },
-    {
-      "Source": "Server/Skin/redSkin/redSkin.png",
-      "Published": "Visual/Skin/RedSkin.png",
       "Delivery": "DummyWorld"
     },
     {
