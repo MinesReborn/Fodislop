@@ -30,12 +30,14 @@ namespace Kern.World
 
         public void LoadDecals(
             IReadOnlyDictionary<string, byte[]> worldAssetBytes,
+            IAssetLoader assetLoader,
             IAsyncOperationSupervisor operations,
             Action notifyTextureLoaded,
             bool keepCurrentUntilReady = false) =>
             _decalLoader.Load(
                 worldAssetBytes,
                 TerrainDecalCatalog.GetTextureNames(),
+                assetLoader,
                 operations,
                 notifyTextureLoaded,
                 keepCurrentUntilReady);

@@ -75,6 +75,23 @@ public class WorldInitProcessorTests
     }
 
     [Test]
+    public void Process_OnlineWorldWithoutManifest_DoesNotFail()
+    {
+        _mapManager.IsStandaloneMode = false;
+        var packet = new WorldInitPacket(
+            "world_no_manifest",
+            "World without preload",
+            128,
+            128,
+            Array.Empty<CellConfigurationPacket>(),
+            Array.Empty<byte[]>());
+
+        Assert.DoesNotThrow(() => _processor.Process(packet));
+
+        Assert.That(_mapManager.LoadedPacket, Is.EqualTo(packet));
+    }
+
+    [Test]
     public void Process_SameLoadedWorld_AppliesContentWithoutReenteringWorld()
     {
         _mapManager.SameWorld = true;
@@ -127,7 +144,7 @@ public class WorldInitProcessorTests
 
         public void UpdateMovementSpeeds(MovementSpeedPacket packet) { }
         public Camera MainCamera => null!;
-        public bool IsStandaloneMode => true;
+        public bool IsStandaloneMode { get; set; } = true;
         public float GetMoveCooldown(CellType cellType) => 0f;
 
         public float GetMinMoveCooldown() => 0f;
