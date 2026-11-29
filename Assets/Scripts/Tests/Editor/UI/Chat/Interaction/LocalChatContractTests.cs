@@ -59,20 +59,23 @@ public sealed class LocalChatContractTests
         Assert.That(localInput, Does.Contain("tKey.wasPressedThisFrame"));
     }
 
-    // Сервер отвечает ChatMessageListPacket с тегом из World.CheckGlobalChats,
-    // а GlobalChatUI отбрасывает пакеты с любым другим тегом. Расхождение
-    // оставляет окно глобального чата пустым при полностью рабочей сети.
+    // Дефолтный канал серверный: клиент открывает первую запись ChatListPacket
+    // (сервер кладёт её первой — GlobalChat.Ordered) и запрашивает её историю.
+    // Хардкод тега в клиенте запрещён: расхождение константы с серверным сидом
+    // молча оставляло окно чата пустым при полностью рабочей сети.
     [Test]
-    public void GlobalChannelTag_MatchesServerSeededChannel()
+    public void GlobalChatWindow_HasNoHardcodedDefaultChannel()
     {
         string globalController = ReadAsset("Scripts/UI/Chat/Window/Presentation/GlobalChatUI.cs");
         string globalChannels = ReadAsset("Scripts/UI/Chat/Window/Channels/GlobalChatChannelPresenter.cs");
+        string globalUxml = ReadAsset("Resources/UI/Chat/Global/Templates/GlobalChat.uxml");
+        string limits = ReadAsset("Scripts/UI/Chat/Contracts/Protocol/ChatProtocolLimits.cs");
 
-        Assert.That(
-            ChatProtocolLimits.GlobalChannelTag,
-            Is.EqualTo("FED"),
-            "Server seeds its only global channel with Tag = \"FED\" (World.CheckGlobalChats).");
-        Assert.That(globalChannels, Does.Contain("ChatProtocolLimits.GlobalChannelTag"));
+        Assert.That(globalChannels, Does.Not.Contain("FED"), "Default channel is server-driven: no tag literal in the presenter.");
+        Assert.That(globalChannels, Does.Contain("packet.Chats[0]"), "Presenter opens the first ChatListPacket entry as the default channel.");
+        Assert.That(globalController, Does.Not.Contain("FED"));
+        Assert.That(globalUxml, Does.Not.Contain("FED"), "Peek tag is filled at runtime from the selected channel.");
+        Assert.That(limits, Does.Not.Contain("GlobalChannelTag"));
         Assert.That(globalController, Does.Not.Contain("\"global\""));
     }
 

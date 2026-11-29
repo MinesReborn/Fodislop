@@ -144,7 +144,7 @@ internal sealed class DummyWorldStartupResponder
             System.Drawing.Color.White,
             string.Empty);
         _sendPacket(new ServerPacket(new ChatListPacket(
-            new[] { (ChatProtocolLimits.GlobalChannelTag, "Global", placeholder) })));
+            new[] { (DummyChatResponder.ChannelTag, "Global", placeholder) })));
         SendTestPacks();
         SendWorldMusic();
 
