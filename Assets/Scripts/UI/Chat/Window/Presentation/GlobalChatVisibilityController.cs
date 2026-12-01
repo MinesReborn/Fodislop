@@ -77,7 +77,7 @@ internal sealed class GlobalChatVisibilityController
             view?.Tree.BringToFront();
             _chatEvents.SetFocusedTag(_activeTag());
             _messages.ScrollToBottom();
-            view?.InputField?.Focus();
+            FocusInputOnNextTick(view);
             return;
         }
 
@@ -93,6 +93,27 @@ internal sealed class GlobalChatVisibilityController
             view.InputField.value = string.Empty;
             view.InputField.Blur();
         }
+    }
+
+    // Фокус ставится на следующем тике панели, а не сразу после показа: в этом
+    // кадре рассчитанный стиль поля ещё display:none, и Focus() молча отказывает —
+    // окно открывалось без курсора, писать можно было только после клика по полю.
+    // Так же откладывает фокус LocalChatInput.Show.
+    private void FocusInputOnNextTick(ChatViewElements? view)
+    {
+        TextField? inputField = view?.InputField;
+        if (inputField == null)
+        {
+            return;
+        }
+
+        inputField.schedule.Execute(() =>
+        {
+            if (IsOpen)
+            {
+                inputField.Focus();
+            }
+        }).StartingIn(1);
     }
 
     private void SetChatOpenClass(bool isOpen) =>

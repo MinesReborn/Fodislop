@@ -547,6 +547,7 @@
   "network.error.connection_lost": "Соединение с сервером потеряно.",
   "network.error.outdated": "Версия: {0}\n{1}\nСкачать: {2}",
   "hud.tooltip.clan": "Клан",
+  "hud.tooltip.upgrade": "Умения робота",
   "hud.tooltip.dropbox": "Бокс",
   "hud.tooltip.donate": "Пополнить баланс донатом",
   "hud.tooltip.mconsole": "Консоль",

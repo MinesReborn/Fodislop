@@ -411,6 +411,10 @@ namespace Kern.UI.Chat
             try
             {
                 _networkService.Send(new SendChatMessagePacket(activeTag, text));
+
+                // Отправленный текст не эхируется локально: строка попадает в ленту
+                // только из ответа сервера.
+                _channels.RequestActiveHistory();
             }
             catch (Exception ex)
             {
@@ -434,7 +438,7 @@ namespace Kern.UI.Chat
                 return;
             }
 
-            _messages.Add(ChatMessageFormatter.FormatGlobal(msg), msg.Id, ChatMessageFormatter.FormatPeek(msg), ChatMessageFormatter.FormatTime(msg));
+            AppendServerMessage(msg);
         }
 
         // Живые сообщения приходят только участникам текущего чата (роутинг по
@@ -446,6 +450,13 @@ namespace Kern.UI.Chat
             _messages.Add(formattedMessage, messageId);
         }
 
+        private bool AppendServerMessage(ChatMessagePacket message) =>
+            _messages.TryAdd(
+                message,
+                ChatMessageFormatter.FormatGlobal(message),
+                ChatMessageFormatter.FormatPeek(message),
+                ChatMessageFormatter.FormatTime(message));
+
         private void AddHistory(ChatMessageListPacket packet)
         {
             string? activeTag = _channels.ActiveTag;
@@ -455,14 +466,22 @@ namespace Kern.UI.Chat
                 return;
             }
 
+            int appendedCount = 0;
             foreach (ChatMessagePacket message in packet.Messages)
             {
-                _messages.Add(ChatMessageFormatter.FormatGlobal(message), message.Id, ChatMessageFormatter.FormatPeek(message), ChatMessageFormatter.FormatTime(message));
+                if (AppendServerMessage(message))
+                {
+                    appendedCount++;
+                }
             }
 
             // Свежая загрузка истории - показываем последние сообщения,
-            // независимо от того, где был скролл до этого.
-            _messages.ScrollToBottom();
+            // независимо от того, где был скролл до этого. Ответ без новых
+            // строк (повтор уже показанного) прокрутку не трогает.
+            if (appendedCount > 0)
+            {
+                _messages.ScrollToBottom();
+            }
         }
 
         private void AddSystemMessage(string message) => AppendMessage(message);

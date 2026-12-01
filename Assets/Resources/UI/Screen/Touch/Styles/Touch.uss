@@ -1125,8 +1125,8 @@
 }
 
 .prog-touch-tool--active {
-    background-color: rgba(21, 105, 111, 0.9);
-    border-color: var(--accent-cyan-hover);
+    background-color: var(--signal-soft);
+    border-color: var(--signal-line);
 }
 
 .pointer--touch .prog-panel {

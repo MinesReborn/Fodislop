@@ -14,6 +14,7 @@ namespace Kern.Core.Configuration
     public class ClientConfigManager : MonoBehaviour, IClientConfigManager
     {
         private const string ConfigFileName = "client_config.json";
+        private const string EditorConfigFileName = "client_config_editor.json";
         private const string ConfigDirectory = "Config";
 
         public ClientConfig Config { get; private set; } = null!;
@@ -30,7 +31,11 @@ namespace Kern.Core.Configuration
 
         private string GetConfigPath()
         {
-            return Path.Combine(Application.persistentDataPath, ConfigDirectory, ConfigFileName);
+            // Редактор и локальный билд делят один persistentDataPath; без
+            // отдельного файла редактор и билд перезаписывали бы эндпоинт
+            // друг друга (в редакторе нужна локалка, в билде — тестовый сервер).
+            string fileName = Application.isEditor ? EditorConfigFileName : ConfigFileName;
+            return Path.Combine(Application.persistentDataPath, ConfigDirectory, fileName);
         }
 
         private ClientConfigRepository Repository =>
