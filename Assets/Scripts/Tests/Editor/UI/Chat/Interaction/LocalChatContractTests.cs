@@ -79,6 +79,29 @@ public sealed class LocalChatContractTests
         Assert.That(globalController, Does.Not.Contain("\"global\""));
     }
 
+    // Строка попадает в ленту только из ответа сервера: отправка не эхируется
+    // локально, поэтому сразу после неё история активного канала запрашивается
+    // заново.
+    [Test]
+    public void GlobalChat_RequeriesHistoryAfterSend()
+    {
+        string controller = ReadAsset("Scripts/UI/Chat/Window/Presentation/GlobalChatUI.cs");
+
+        Assert.That(controller, Does.Match(@"new SendChatMessagePacket\([\s\S]*?_channels\.RequestActiveHistory\(\)"));
+    }
+
+    // В кадре показа панели Focus() молча отказывает: рассчитанный стиль поля ещё
+    // display:none. Фокус ставится со следующего тика панели — иначе окно
+    // открывается без курсора и писать можно только после клика по полю.
+    [Test]
+    public void GlobalChat_DefersInputFocusUntilPanelIsShown()
+    {
+        string visibility = ReadAsset("Scripts/UI/Chat/Window/Presentation/GlobalChatVisibilityController.cs");
+
+        Assert.That(visibility, Does.Not.Contain("view?.InputField?.Focus();"));
+        Assert.That(visibility, Does.Match(@"schedule\.Execute\([\s\S]*?\.Focus\(\);[\s\S]*?\.StartingIn\(1\);"));
+    }
+
     [Test]
     public void LegacyLocalChatPopup_DoesNotReturn()
     {

@@ -63,6 +63,16 @@ public sealed class LinkDialogHandler : IDisposable
             _keyWatcher ??= overlay.schedule.Execute(PollKeys).Every(16);
             _keyWatcher.Resume();
         }
+        DialogLayer.Raise(overlay);
+    }
+
+    /// <summary>Вопрос про ссылку — поверх серверных окон, открывшихся после него (см. <see cref="DialogLayer"/>).</summary>
+    public void BringToFront()
+    {
+        if (_overlay != null)
+        {
+            DialogLayer.Raise(_overlay);
+        }
     }
 
     public void Hide()

@@ -10,7 +10,13 @@ public sealed class RobotMovement
     // Original RobotController constructor (0x1A926D8), Update (0x1A8F6A4).
     // These are visual response coefficients in 1/seconds, not step speed
     // or an angular velocity limit. Logical movement remains server-owned.
-    private const float PositionResponsePerSecond = 5f;
+    //
+    // Ответ позиции — нижняя граница; при высоком каденсе шага (ускорение,
+    // 20–26 мс на шаг) фиксированные 5/с оставляли тело на полклетки позади,
+    // и скин лежал внутри породы. Робот поднимает ответ по своему MoveSpeed
+    // (шагов в секунду из кулдауна карты), но не выше потолка.
+    private const float BasePositionResponsePerSecond = 5f;
+    private const float MaxPositionResponsePerSecond = 18f;
     private const float RotationResponsePerSecond = 10f;
 
     private Vector3 _targetPosition;
@@ -20,6 +26,10 @@ public sealed class RobotMovement
     private float _targetAngle;
     private Quaternion _smoothRotation = Quaternion.identity;
     private bool _hasReceivedInitialPosition;
+
+    /// <summary>Отклик сглаживания позиции (1/с). База — как в референсе;
+    /// при быстром каденсе шага робот её поднимает, чтобы тело поспевало.</summary>
+    public float PositionResponsePerSecond { get; set; } = BasePositionResponsePerSecond;
 
     public Vector3 TargetPosition
     {

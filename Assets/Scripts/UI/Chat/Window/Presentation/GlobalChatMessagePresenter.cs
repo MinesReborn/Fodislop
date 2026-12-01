@@ -2,6 +2,7 @@
 
 using System;
 using Kern.UI.Localization;
+using MinesServer.Networking.Server.Packets.Chat;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -69,6 +70,23 @@ internal sealed class GlobalChatMessagePresenter
     public void Add(string formattedMessage, long messageId = 0, string? peek = null, string time = "")
     {
         _history.Add(formattedMessage, messageId, time);
+        AppendWithPeek(formattedMessage, messageId, peek, time);
+    }
+
+    // Сообщение сервера; false — строка уже показана, повтор в ленту не попадает
+    public bool TryAdd(ChatMessagePacket message, string formattedMessage, string? peek = null, string time = "")
+    {
+        if (!_history.TryAdd(message, formattedMessage, time))
+        {
+            return false;
+        }
+
+        AppendWithPeek(formattedMessage, message.Id, peek, time);
+        return true;
+    }
+
+    private void AppendWithPeek(string formattedMessage, long messageId, string? peek, string time)
+    {
         AppendVisible(formattedMessage, messageId, time);
         if (peek != null)
         {

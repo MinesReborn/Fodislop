@@ -37,6 +37,9 @@ public sealed class FmodAudioBackend
 
     public bool IsDegraded => _degraded;
 
+    /// <summary>Шины сопоставлены с банками: до этого SetBusVolume решает их по требованию.</summary>
+    public bool BusesMapped => _busesMapped;
+
     /// <summary>Банки загружены и шины сопоставлены: дальше набор банков можно сверять на лету.</summary>
     public bool IsReady => _ready;
 
@@ -311,7 +314,8 @@ public sealed class FmodAudioBackend
 
     public float GetBusVolume(AudioBusType type)
     {
-        if (!_buses.TryGetValue(type, out FMOD.Studio.Bus bus))
+        if (!_buses.TryGetValue(type, out FMOD.Studio.Bus bus) &&
+            !TryResolveBus(type, out bus))
         {
             return 1f;
         }
@@ -322,10 +326,30 @@ public sealed class FmodAudioBackend
 
     public void SetBusVolume(AudioBusType type, float volume)
     {
-        if (_buses.TryGetValue(type, out FMOD.Studio.Bus bus))
+        if (!_buses.TryGetValue(type, out FMOD.Studio.Bus bus) &&
+            !TryResolveBus(type, out bus))
         {
-            bus.setVolume(Mathf.Clamp01(volume));
+            return;
         }
+
+        bus.setVolume(Mathf.Clamp01(volume));
+    }
+
+    // Шина по требованию: слайдер настроек и стартовое применение громкостей
+    // могут прийти до MapBuses (банки ещё едут, ожидание сгорело в меню).
+    // Раньше молчаливый no-op оставлял звук на авторской громкости, пока
+    // шины не сопоставятся, — «настройки звука не работают».
+    private bool TryResolveBus(AudioBusType type, out FMOD.Studio.Bus bus)
+    {
+        bus = default;
+        AudioBusRegistry.BusBinding binding = AudioBusRegistry.For(type);
+        if (FMODUnity.RuntimeManager.StudioSystem.getBus(binding.Path, out bus) != FMOD.RESULT.OK)
+        {
+            return false;
+        }
+
+        _buses[type] = bus;
+        return true;
     }
 
     public void StopBus(AudioBusType type, bool allowFadeOut = true)

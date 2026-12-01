@@ -91,6 +91,22 @@ namespace Kern.Game.Player.Movement
         private Direction _lastServerRotation = Direction.Down;
         private bool _movementValidationFailed;
         private bool _awaitingMoveConfirmation;
+        // Ожидание подтверждения шага не вечно: потерянный MovePacket или тихий
+        // отказ сервера (второй отказ подряд в окне троттла коррекций) держал
+        // gate навсегда — робот замирал до случайного броадкаста позиции. Бюджет
+        // покрывает несколько кулдаунов шага и запас на сеть; после него gate
+        // снимается сам и следующий шаг отправляется снова.
+        private const float AwaitConfirmationTimeout = 1.5f;
+        private float _awaitDeadline;
+        private bool AwaitingMoveConfirmation
+        {
+            get => _awaitingMoveConfirmation && Time.time < _awaitDeadline;
+            set
+            {
+                _awaitingMoveConfirmation = value;
+                _awaitDeadline = value ? Time.time + AwaitConfirmationTimeout : 0f;
+            }
+        }
         [Inject]
         private IWorldDataStorage _storage = null!;
 
@@ -267,8 +283,10 @@ namespace Kern.Game.Player.Movement
 
             // Block all manual gameplay input together: movement, digging and hotkeys.
             // TryStartPath keeps its own guard because callers can invoke that public API directly.
+            // Автокопание — исключение: его переключают и при работающей программе.
             if (_movementLockedByProgram)
             {
+                _actionDispatcher?.DispatchProgramAllowedHotkeys();
                 return;
             }
 
@@ -285,7 +303,7 @@ namespace Kern.Game.Player.Movement
                 return;
             }
 
-            if (!_awaitingMoveConfirmation)
+            if (!AwaitingMoveConfirmation)
             {
                 _actionDispatcher?.HandleDig(Position, _lastSentDirection ?? Direction.Down, _mapDataProvider);
             }
@@ -309,8 +327,8 @@ namespace Kern.Game.Player.Movement
         IWorldDataStorage IPlayerMovementActionContext.Storage => _storage;
         bool IPlayerMovementActionContext.AwaitingMoveConfirmation
         {
-            get => _awaitingMoveConfirmation;
-            set => _awaitingMoveConfirmation = value;
+            get => AwaitingMoveConfirmation;
+            set => AwaitingMoveConfirmation = value;
         }
         PlayerActionDispatcher? IPlayerMovementActionContext.ActionDispatcher => _actionDispatcher;
         bool IPlayerMovementActionContext.AutoDig => _movementOptions.AutoDig;

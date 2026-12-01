@@ -22,6 +22,7 @@ namespace Kern.Infrastructure.Audio
         private bool _configApplied;
         private bool _configWaitLogged;
         private bool _bankWaitStarted;
+        private int _bankWaitRevision = -1;
         private bool _pausedInBackground;
         private int _bankRevision = -1;
         private bool _bankRefreshRunning;
@@ -100,11 +101,21 @@ namespace Kern.Infrastructure.Audio
 
         private void TryStartBankWait()
         {
-            if (_bankWaitStarted || _operations == null || _backend == null)
+            if (_operations == null || _backend == null)
             {
                 return;
             }
 
+            // Ожидание одноразовое, но не навсегда: манифест банков приезжает
+            // на входе в мир, и если первая попытка сгорела в меню (30 с), ждём
+            // снова по новой ревизии — иначе шины так и не сопоставятся, а
+            // громкости настроек не применятся.
+            if (_bankWaitStarted && _audioBankManifest.Revision == _bankWaitRevision)
+            {
+                return;
+            }
+
+            _bankWaitRevision = _audioBankManifest.Revision;
             _bankWaitStarted = true;
             _operations.Run(
                 "wait_audio_banks",
@@ -253,7 +264,9 @@ namespace Kern.Infrastructure.Audio
                 SetBusVolume(binding.Bus, binding.Read(config.Audio));
             }
 
-            _configApplied = true;
+            // Защёлка честная: без сопоставленных шин применение было no-op,
+            // и Update обязан повторять его, пока шины не появятся.
+            _configApplied = _backend == null || _backend.BusesMapped;
         }
     }
 }

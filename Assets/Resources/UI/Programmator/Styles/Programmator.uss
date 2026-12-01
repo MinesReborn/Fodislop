@@ -1,5 +1,9 @@
 /* ═══════════════════════════════════════════════════════════
    Programmator — стили программатора
+   Палитра и рамки — kern-токены макета (KernTokens.uss, макет
+   visual/kern-ui #progDialog): графитовый корпус с рамкой-швом,
+   bone-заголовки, сигнальный «Запустить», выделение signal-soft.
+   Геометрия и селекторы не менялись — код окна от них зависит.
    ═══════════════════════════════════════════════════════════ */
 
 .programmator-root {
@@ -7,8 +11,8 @@
     top: var(--radius-pill);
     left: var(--radius-pill);
     translate: -50% -50%;
-    background-color: var(--surface-panel);
-    border-color: var(--border-subtle);
+    background-color: var(--graphite-solid);
+    border-color: var(--seam);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-md);
     padding: var(--space-6);
@@ -16,8 +20,8 @@
 
 .programmator-grid {
     flex-wrap: wrap;
-    background-color: var(--surface-shelf-solid);
-    border-color: var(--border-subtle);
+    background-color: var(--plate);
+    border-color: var(--seam);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sm);
     padding: var(--space-2);
@@ -26,23 +30,23 @@
 .programmator-cell {
     width: var(--space-13);
     height: var(--space-13);
-    background-color: var(--surface-shelf-solid);
-    border-color: var(--border-subtle);
+    background-color: var(--plate);
+    border-color: var(--seam);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sharp);
     margin: 1px;
     -unity-text-align: middle-center;
     font-size: var(--size-sm);
-    color: var(--text-primary);
+    color: var(--bone);
 }
 
 .programmator-cell:hover {
-    border-color: var(--accent-gold);
+    border-color: var(--bone);
 }
 
 .programmator-cell.has-operator {
-    background-color: var(--accent-gold-glow);
-    color: var(--accent-gold);
+    background-color: var(--signal-soft);
+    color: var(--bone);
 }
 
 .programmator-toolbar {
@@ -59,8 +63,8 @@
        остаётся пустой карман, уже — режется ряд. */
     width: 460px;
     max-height: 600px;
-    background-color: var(--surface-panel);
-    border-color: var(--border-subtle);
+    background-color: var(--graphite-solid);
+    border-color: var(--seam);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-md);
     padding: var(--space-4);
@@ -82,19 +86,19 @@
 .prog-palette-close {
     width: var(--space-8);
     height: var(--space-8);
-    background-color: var(--surface-shelf-dense);
-    border-color: var(--border-line);
+    background-color: var(--well);
+    border-color: var(--seam-strong);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sm);
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-sm);
     -unity-text-align: middle-center;
     transition-duration: var(--dur-fast);
 }
 
 .prog-palette-close:hover {
-    border-color: var(--border-gold);
-    color: var(--text-primary);
+    border-color: var(--signal-line);
+    color: var(--bone);
 }
 
 .prog-palette-scroll {
@@ -121,7 +125,7 @@
     margin-bottom: var(--space-2);
     padding-bottom: var(--space-1);
     border-bottom-width: var(--border-width-thin);
-    border-bottom-color: var(--border-hairline);
+    border-bottom-color: var(--seam);
 }
 
 .prog-palette-section-dot {
@@ -132,7 +136,7 @@
 }
 
 .prog-palette-section-title {
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-2xs);
     -unity-font-style: bold;
 }
@@ -141,19 +145,19 @@
     margin-left: auto;
     padding: 0 var(--space-2);
     height: var(--space-6);
-    background-color: var(--surface-shelf-dense);
-    border-color: var(--border-line);
+    background-color: var(--well);
+    border-color: var(--seam-strong);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sm);
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-sm);
     -unity-text-align: middle-center;
     transition-duration: var(--dur-fast);
 }
 
 .prog-palette-joy-btn:hover {
-    border-color: var(--border-gold);
-    color: var(--text-primary);
+    border-color: var(--signal-line);
+    color: var(--bone);
 }
 
 /* Сетка секции — вертикальный стек рядов фиксированной длины (10).
@@ -174,20 +178,20 @@
     width: 42px;
     height: 42px;
     margin: var(--space-1);
-    background-color: var(--surface-shelf-solid);
-    border-color: var(--light-edge);
+    background-color: var(--plate);
+    border-color: var(--seam-strong);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sm);
     transition-duration: var(--dur-fast);
 }
 
 .prog-palette-item:hover {
-    background-color: var(--accent-gold-tint);
-    border-color: var(--accent-gold);
+    background-color: var(--plate-hover);
+    border-color: var(--bone);
 }
 
 .prog-palette-item:active {
-    background-color: var(--accent-gold-wash);
+    background-color: var(--signal-soft);
 }
 
 .prog-palette-item-label {
@@ -196,7 +200,7 @@
     right: 0;
     top: 0;
     bottom: 0;
-    color: var(--text-primary);
+    color: var(--bone);
     font-size: var(--size-micro);
     -unity-text-align: middle-center;
     white-space: normal;
@@ -226,7 +230,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: var(--surface-inset);
+    background-color: var(--scrim-strong);
 }
 
 /* Токены типографики и отступов ×1.25 — на уровне попапа: наследуются
@@ -255,9 +259,9 @@
 }
 
 .prog-panel {
-    background-color: var(--surface-slate-dense);
+    background-color: var(--graphite-solid);
     border-width: var(--space-1);
-    border-color: var(--accent-cyan-deep);
+    border-color: var(--seam-strong);
     padding: var(--space-5);
     flex-direction: column;
     /* Окно программатора по умолчанию в 1.25 раза больше исходного
@@ -272,7 +276,7 @@
 }
 
 .prog-panel--running {
-    border-color: var(--state-ok);
+    border-color: var(--ok);
 }
 
 .prog-top {
@@ -285,6 +289,10 @@
 .prog-header-row {
     flex-direction: row;
     align-items: flex-start;
+    /* Шов макета (#progHeader .srv-head): линия под шапкой окна */
+    padding-bottom: var(--space-2);
+    border-bottom-width: 1px;
+    border-color: var(--seam);
 }
 
 .prog-row {
@@ -299,7 +307,7 @@
 }
 
 .prog-error {
-    color: var(--state-danger);
+    color: var(--danger);
     font-size: var(--size-xs);
     margin-top: var(--space-1);
     white-space: normal;
@@ -308,7 +316,10 @@
 .prog-title {
     font-size: var(--size-lg);
     -unity-font-style: bold;
-    color: var(--accent-gold);
+    color: var(--bone);
+    /* Заголовок окна — гарнитурой Display, как srv-head макета */
+    -unity-font-definition: var(--face-display);
+    letter-spacing: 3px;
 }
 
 .prog-grid-row {
@@ -325,7 +336,7 @@
     width: 28px;
     height: 28px;
     background-color: transparent;
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -340,7 +351,7 @@
     width: var(--space-10);
     height: var(--space-10);
     background-color: transparent;
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-lg);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -348,14 +359,14 @@
 }
 
 .prog-close-btn:hover {
-    color: var(--light-solid);
+    color: var(--bone);
 }
 
 .prog-save-btn {
     width: var(--space-10);
     height: var(--space-10);
     background-color: transparent;
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -365,8 +376,8 @@
 .prog-run-btn {
     width: 28px;
     height: 28px;
-    background-color: var(--state-ok-tint);
-    color: var(--state-ok);
+    background-color: var(--signal);
+    color: var(--on-signal);
     font-size: var(--size-sm);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -377,8 +388,8 @@
 .prog-stop-btn {
     width: 28px;
     height: 28px;
-    background-color: var(--surface-crisis-dense);
-    color: var(--state-danger);
+    background-color: var(--well);
+    color: var(--danger);
     font-size: var(--size-sm);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -388,8 +399,8 @@
 .prog-del-btn {
     width: 28px;
     height: 28px;
-    background-color: var(--surface-crisis-dense);
-    color: var(--state-danger);
+    background-color: var(--well);
+    color: var(--danger);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
     border-width: var(--border-width-thin);
@@ -402,7 +413,7 @@
 
 .prog-pager-label {
     font-size: var(--size-sm);
-    color: var(--accent-gold);
+    color: var(--bone);
     min-width: 75px;
     -unity-text-align: middle-center;
     margin-left: var(--space-2);
@@ -422,11 +433,11 @@
 .prog-page-input .unity-base-field__input {
     height: 100%;
     width: 100%;
-    background-color: var(--surface-shelf-solid);
-    border-color: var(--border-subtle);
+    background-color: var(--plate);
+    border-color: var(--seam);
     border-width: var(--border-width-thin);
     border-radius: var(--radius-sm);
-    color: var(--text-primary);
+    color: var(--bone);
     font-size: var(--size-sm);
     -unity-text-align: middle-center;
     margin: 0;
@@ -434,7 +445,7 @@
 }
 
 .prog-page-input .unity-base-field__input:focus {
-    border-color: var(--accent-gold);
+    border-color: var(--bone);
 }
 
 /* ─── Сетка ─── */
@@ -532,7 +543,7 @@
     min-height: 0;
     border-width: 0;
     border-radius: var(--radius-sharp);
-    background-color: var(--border-line);
+    background-color: var(--seam-strong);
 }
 
 .prog-palette-scroll .unity-scroller--vertical .unity-base-slider__dragger,
@@ -548,13 +559,13 @@
 .prog-palette-scroll .unity-base-slider__dragger:hover,
 .prog-grid-scroll .unity-base-slider__dragger:hover,
 .prog-list-scroll .unity-base-slider__dragger:hover {
-    background-color: var(--accent-cyan-glow);
+    background-color: var(--ash);
 }
 
 .prog-palette-scroll .unity-base-slider__dragger:active,
 .prog-grid-scroll .unity-base-slider__dragger:active,
 .prog-list-scroll .unity-base-slider__dragger:active {
-    background-color: var(--accent-cyan-fill);
+    background-color: var(--bone);
 }
 
 .tier--compact .prog-panel {
@@ -576,28 +587,30 @@
 }
 
 .prog-cell--empty {
-    /* Пустой слот: едва заметная заливка, чтобы сетка читалась. */
-    background-color: rgb(38, 38, 38);
+    /* Пустой слот: плашка внутри графитового корпуса, сетка читается. */
+    background-color: var(--plate);
 }
 
 .prog-cell--unknown {
     /* Код без текстуры/имени — сигнал ошибки, как раньше красная заливка. */
-    background-color: rgb(77, 26, 26);
+    background-color: rgba(255, 63, 106, 0.22);
 }
 
 .prog-cell--hover {
     /* Наведение — циан: цветом отличается от выделения (золото ниже),
        чтобы было видно, выделена ячейка или просто под курсором. */
-    background-color: var(--accent-cyan-wash);
+    background-color: var(--signal-wash);
 }
 
 .prog-cell--selected {
-    background-color: var(--accent-gold-wash);
+    background-color: var(--signal-soft);
+    border-color: var(--signal-line);
+    border-width: 1px;
 }
 
 .prog-cell-label {
     font-size: var(--size-micro);
-    color: var(--light-solid);
+    color: var(--bone);
     -unity-text-align: middle-center;
     position: absolute;
     left: 0;
@@ -628,7 +641,7 @@
     border-radius: 0;
     margin: 0;
     padding: 0;
-    color: var(--light-solid);
+    color: var(--bone);
     font-size: var(--size-micro);
     -unity-text-align: middle-center;
 }
@@ -672,7 +685,7 @@
 .prog-cell-input--num {
     width: 22px;
     height: var(--space-7);
-    color: var(--accent-cyan);
+    color: var(--signal);
 }
 
 /* VAR-сравнения, число: dx=-1, dy=-10 */
@@ -692,8 +705,8 @@
     border-radius: 0;
     margin: 0;
     padding: 0;
-    color: var(--light-solid);
-    --unity-cursor-color: var(--light-solid);
+    color: var(--bone);
+    --unity-cursor-color: var(--bone);
     font-size: var(--size-micro);
     -unity-text-align: middle-center;
 }
@@ -709,9 +722,9 @@
 /* ─── Список программ ─── */
 
 .prog-list-panel {
-    background-color: var(--surface-slate-dense);
+    background-color: var(--graphite-solid);
     border-width: var(--space-1);
-    border-color: var(--accent-cyan-deep);
+    border-color: var(--seam-strong);
     padding: var(--space-5) var(--space-9);
     flex-direction: column;
     width: 500px;
@@ -726,7 +739,7 @@
 .prog-list-title {
     font-size: var(--size-lg);
     -unity-font-style: bold;
-    color: var(--accent-gold);
+    color: var(--bone);
     flex-grow: 1;
 }
 
@@ -740,11 +753,11 @@
     align-items: center;
     padding: var(--space-3) var(--space-4);
     border-bottom-width: var(--border-width-thin);
-    border-bottom-color: var(--border-line);
+    border-bottom-color: var(--seam-strong);
 }
 
 .prog-list-row:hover {
-    background-color: var(--surface-shelf-solid);
+    background-color: var(--plate);
 }
 
 .prog-list-action {
@@ -752,7 +765,7 @@
     height: 24px;
     margin-left: var(--space-2);
     background-color: transparent;
-    color: var(--text-secondary);
+    color: var(--ash);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
     border-width: 0;
@@ -760,12 +773,12 @@
 }
 
 .prog-list-action:hover {
-    color: var(--text-primary);
+    color: var(--bone);
 }
 
 .prog-list-name {
     flex-grow: 1;
-    color: var(--accent-gold-hover);
+    color: var(--bone);
     font-size: var(--size-base);
     -unity-text-align: middle-left;
 }
@@ -778,16 +791,16 @@
 .prog-create-btn {
     width: 100%;
     height: 38px;
-    background-color: var(--surface-shelf-solid);
-    color: var(--accent-gold);
+    background-color: var(--signal);
+    color: var(--on-signal);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
-    border-width: var(--border-width-thin);
-    border-color: var(--accent-cyan-deep);
+    border-width: 0;
+    border-color: var(--signal);
 }
 
 .prog-create-btn:hover {
-    background-color: var(--surface-shelf-solid);
+    background-color: var(--signal-hover);
 }
 
 /* ─── Диалог создания программы ─── */
@@ -803,9 +816,9 @@
 }
 
 .prog-dialog-panel {
-    background-color: var(--surface-slate-dense);
+    background-color: var(--graphite-solid);
     border-width: var(--space-1);
-    border-color: var(--accent-cyan-deep);
+    border-color: var(--seam-strong);
     padding: var(--space-8) var(--space-9);
     flex-direction: column;
     align-items: stretch;
@@ -815,24 +828,24 @@
 .prog-dialog-title {
     font-size: var(--size-md);
     -unity-font-style: bold;
-    color: var(--accent-gold);
+    color: var(--bone);
     margin-bottom: var(--space-6);
 }
 
 .prog-dialog-input {
     height: var(--space-12);
-    background-color: var(--surface-shelf-solid);
-    color: var(--accent-gold-hover);
+    background-color: var(--plate);
+    color: var(--bone);
     font-size: var(--size-base);
     border-width: var(--border-width-thin);
-    border-color: var(--border-line);
+    border-color: var(--seam-strong);
     padding-left: var(--space-4);
     margin-bottom: var(--space-8);
 }
 
 .prog-dialog-input .unity-text-input {
-    background-color: var(--surface-shelf-solid);
-    color: var(--accent-gold-hover);
+    background-color: var(--plate);
+    color: var(--bone);
     font-size: var(--size-base);
     border-width: 0;
 }
@@ -845,24 +858,24 @@
 .prog-dialog-cancel {
     height: 30px;
     min-width: 80px;
-    background-color: var(--surface-shelf-solid);
-    color: var(--text-secondary);
+    background-color: var(--plate);
+    color: var(--ash);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
     border-width: var(--border-width-thin);
-    border-color: var(--border-line);
+    border-color: var(--seam-strong);
     margin-right: var(--space-4);
 }
 
 .prog-dialog-confirm {
     height: 30px;
     min-width: 80px;
-    background-color: var(--state-ok-tint);
-    color: var(--state-ok);
+    background-color: var(--signal);
+    color: var(--on-signal);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
-    border-width: var(--border-width-thin);
-    border-color: var(--light-edge);
+    border-width: 0;
+    border-color: var(--signal);
 }
 
 /* ─── Джойстик Observer ─── */
@@ -877,9 +890,9 @@
     position: absolute;
     width: 36px;
     height: 36px;
-    background-color: var(--surface-shelf-solid);
+    background-color: var(--plate);
     border-width: var(--space-1);
-    border-color: var(--light-edge);
+    border-color: var(--seam-strong);
     border-radius: var(--radius-md);
 }
 
@@ -893,8 +906,8 @@
 }
 
 .prog-joy-item:hover {
-    background-color: var(--accent-cyan-deep);
-    border-color: var(--accent-gold);
+    background-color: var(--seam-strong);
+    border-color: var(--bone);
 }
 
 /* Позиции 8 кнопок направлений — кольцо радиусом 70px вокруг центра 100px
@@ -909,7 +922,7 @@
 .prog-joy-item--7 { left: 32.5px;  top: 32.5px; }
 
 .prog-joy-item-label {
-    color: var(--light-solid);
+    color: var(--bone);
     font-size: var(--size-base);
     -unity-text-align: middle-center;
 }

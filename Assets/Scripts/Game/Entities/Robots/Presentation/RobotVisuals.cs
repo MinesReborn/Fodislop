@@ -14,6 +14,12 @@ namespace Kern.Game.Entities.Robots;
 
 public sealed class RobotVisuals
 {
+    // Скин рисуется ровно в клетку (спрайт 1×1 при pixelsPerUnit = ширине
+    // текстуры), а коллизия — логическая, без радиуса: любой сдвиг визуала
+    // относительно центра клетки придавливает край скина к стенкам породы.
+    // Инсет 0.85 держит тело внутри клетки даже при повороте на полпути
+    // (диагональ 0.6 вместо 0.707) и лёгком покачивании при ходьбе.
+    private const float SkinInset = 0.85f;
     private const float BodySwayDegrees = 2f;
     private const float BodySwayCyclesPerCell = 0.75f;
     private const float BodySwayResponse = 12f;
@@ -90,7 +96,7 @@ public sealed class RobotVisuals
             _bodyTransform.SetParent(_transform, worldPositionStays: false);
             _bodyTransform.localPosition = Vector3.zero;
             _bodyTransform.localRotation = Quaternion.identity;
-            _bodyTransform.localScale = Vector3.one;
+            _bodyTransform.localScale = new Vector3(SkinInset, SkinInset, 1f);
         }
 
         _clanTransform = clanTransform;

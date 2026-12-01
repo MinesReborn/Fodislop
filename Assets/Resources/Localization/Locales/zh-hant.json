@@ -546,6 +546,7 @@
   "network.error.connection_lost": "與伺服器的連線已中斷。",
   "network.error.outdated": "版本：{0}\n{1}\n下載：{2}",
   "hud.tooltip.clan": "公會",
+  "hud.tooltip.upgrade": "機器人技能",
   "hud.tooltip.dropbox": "箱子",
   "hud.tooltip.donate": "透過捐贈儲值餘額",
   "hud.tooltip.mconsole": "控制台",
