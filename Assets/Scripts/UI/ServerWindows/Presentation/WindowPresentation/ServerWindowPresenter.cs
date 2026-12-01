@@ -281,12 +281,28 @@ public sealed class ServerWindowPresenter : IDisposable
         _scrollMemory?.Restore(packet.WindowTag, state.Frame);
         _scrollMemory = null;
         _document.rootVisualElement.Add(element);
+        RaiseDialogs();
         _uiInputManager.PushModal(element);
         _openWindows.Add(state);
         _commands.SetServerWindowVisibility(true);
         Debug.Log($"[PacketUI] Открыто окно '{packet.WindowTag}' ({packet.Width}x{packet.Height}): " +
             $"элементов {elementCount}; сборка {buildMs} мс.");
         LogImageUris(packet);
+    }
+
+    // Сервер шлёт сообщение в обработчике клика, а окно перерисовывает следом: без этого
+    // новый рендер окна вставал поверх сообщения и закрывал его кнопку.
+    private void RaiseDialogs()
+    {
+        if (_modalWindowHandler.IsShowing)
+        {
+            _modalWindowHandler.BringToFront();
+        }
+
+        if (_linkDialog.IsShowing)
+        {
+            _linkDialog.BringToFront();
+        }
     }
 
     // Имена картинок, которые сервер дал окну, остаются в логе: по ним видно, что клиент берёт из своих

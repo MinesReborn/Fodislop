@@ -30,7 +30,7 @@ internal sealed class ChatMuteTracker
         out string statusMessage,
         out string notificationMessage)
     {
-        _mutedUntilUnixMilliseconds = packet.EndsAt;
+        _mutedUntilUnixMilliseconds = ChatTimestamp.ToUnixMilliseconds(packet.EndsAt);
         string reason = string.IsNullOrWhiteSpace(packet.Reason)
             ? loc.Get("chat.mute.no_reason")
             : packet.Reason.Trim();

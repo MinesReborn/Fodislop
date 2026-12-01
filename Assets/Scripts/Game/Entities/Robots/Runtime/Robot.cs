@@ -199,6 +199,11 @@ namespace Kern.Game.Entities.Robots
             set
             {
                 _moveSpeed = value;
+                // Отклик визуала по каденсу шага (шагов в секунду): на обычной
+                // скорости остаётся у базы, на ускорении тело поспевает за
+                // клетками и не лежит в стенках коридора.
+                _movement.PositionResponsePerSecond =
+                    Mathf.Clamp(_moveSpeed * 1.2f, 5f, 18f);
             }
         }
 
