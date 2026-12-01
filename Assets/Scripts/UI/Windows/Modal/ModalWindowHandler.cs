@@ -104,6 +104,19 @@ public class ModalWindowHandler : IDisposable
         overlay.SetEnabled(true);
         overlay.pickingMode = PickingMode.Position;
         WatchKeys(overlay);
+        DialogLayer.Raise(overlay);
+    }
+
+    /// <summary>
+    /// Сообщение — поверх всего, что появилось в корне после него: серверное окно,
+    /// перерисованное следом за MessageBox, не должно его закрывать.
+    /// </summary>
+    public void BringToFront()
+    {
+        if (_overlay != null)
+        {
+            DialogLayer.Raise(_overlay);
+        }
     }
 
     // Картинка сообщения (IconURI пакета): до загрузки места нет; пустой адрес — картинки нет
