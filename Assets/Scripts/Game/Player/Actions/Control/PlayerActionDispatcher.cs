@@ -78,12 +78,23 @@ internal sealed class PlayerActionDispatcher
         return _lastDigTarget == new Vector2Int(x, y);
     }
 
-    public void ConfirmDigAction(ushort x, ushort y)
+    // Вызывается только для Bz своего бота (фильтр по TargetBotId в
+    // VisualPacketProcessor): клетка эффекта на сервере — «клетка перед
+    // собой», при рассинхроне она не равна запрошенной, поэтому сравнение
+    // по клетке зависало в ожидании навсегда. Каденцию копания держит
+    // кулдаун, а не ожидание конкретной клетки.
+    public void ConfirmDigAction()
     {
-        if (_pendingDigTarget == new Vector2Int(x, y))
-        {
-            _pendingDigTarget = null;
-        }
+        _pendingDigTarget = null;
+    }
+
+    // Снапшот серверной позиции (шаг, коррекция, телепорт) меняет мир, в
+    // котором копание было запрошено: цель могла оказаться под роботом или
+    // в другой стороне, и её Bz либо не придёт вовсе (тихий отказ сервера),
+    // либо придёт на другую клетку.
+    public void ResetDigPending()
+    {
+        _pendingDigTarget = null;
     }
 
     public void HandleBoundaryDig(Vector2Int position, Direction direction)
@@ -101,24 +112,30 @@ internal sealed class PlayerActionDispatcher
         _visualEffect.PlayBoundaryDig(target.x, target.y, direction);
     }
 
-    public void HandleDig(Vector2Int position, Direction direction, IMapDataProvider? mapDataProvider)
+    /// <summary>
+    /// Ручное копание по направлению взгляда. <see langword="true"/> — запрос
+    /// отправлен; вызывающий на это время прижимает робота к месту тем же
+    /// локом шага, что и автокопание. Граничное копание (край мира) шаг не
+    /// занимает: оно и так отрабатывает в цикле попытки шага.
+    /// </summary>
+    public bool HandleDig(Vector2Int position, Direction direction, IMapDataProvider? mapDataProvider)
     {
         // Движение в приоритете: пока зажаты WASD/стрелки (или стик), копание
         // не отправляется - иначе кулдаун после BZ блокировал бы старт движения.
         if (_input.MoveInput != Vector2.zero)
         {
-            return;
+            return false;
         }
 
         if (!_input.WantsToDig || IsDigOnCooldown || IsDigAwaitingConfirmation)
         {
-            return;
+            return false;
         }
 
         Vector2Int digTarget = position + PlayerDirectionMapping.DirectionToDigOffset(direction);
         if (mapDataProvider == null)
         {
-            return;
+            return false;
         }
 
         if (!PlayerMovementController.IsWithinWorldBounds(
@@ -127,12 +144,13 @@ internal sealed class PlayerActionDispatcher
                 mapDataProvider.WorldHeight))
         {
             HandleBoundaryDig(position, direction);
-            return;
+            return false;
         }
 
         NotifyDug(digTarget, direction);
         _networkService?.Send(
             new ActionClientPacket((ushort)digTarget.x, (ushort)digTarget.y, new BzPacket()));
+        return true;
     }
 
     public void DispatchHotkeys()
