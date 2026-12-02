@@ -54,7 +54,10 @@ internal sealed class PlayerServerPositionUpdater
                     $"(frame {Time.frameCount}).");
             }
 
+            // Снапшот сервера меняет расклад мира: pending-цель копания могла
+            // оказаться под роботом или в другой стороне, ожидание её Bz сбрасываем.
             context.AwaitingMoveConfirmation = false;
+            context.ActionDispatcher?.ResetDigPending();
             if (shouldSnap || teleport)
             {
                 // Робота перенесло на другую клетку: прошлая змейка и обход

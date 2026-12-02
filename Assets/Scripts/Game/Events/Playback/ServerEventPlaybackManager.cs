@@ -469,12 +469,12 @@ namespace Kern.Game.Events.Playback
                 return;
             }
 
-            if (!_presentationState.IsStable)
-            {
-                _pendingVisualPackets.Clear();
-                return;
-            }
-
+            // Принятые пакеты дорисовываются всегда. Пакеты приходят залпом,
+            // и телепорт в одном залпе с эффектом (смерть -> респаун) уводит
+            // презентацию из Stable до ближайшего Update: прежняя очистка
+            // очереди молча теряла такие эффекты, и спрайт смерти показывался
+            // только при первом попадании в удачный тайминг. Новые пакеты во
+            // время нестабильности по-прежнему отсекает гейт в PlayEffect.
             while (_pendingVisualPackets.Count > 0)
             {
                 VisualPacket packet = _pendingVisualPackets.Dequeue();

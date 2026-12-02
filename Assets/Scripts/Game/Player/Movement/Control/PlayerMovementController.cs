@@ -285,9 +285,15 @@ namespace Kern.Game.Player.Movement
                 return;
             }
 
-            if (!_awaitingMoveConfirmation)
+            if (!_awaitingMoveConfirmation &&
+                _actionDispatcher?.HandleDig(Position, _lastSentDirection ?? Direction.Down, _mapDataProvider) == true)
             {
-                _actionDispatcher?.HandleDig(Position, _lastSentDirection ?? Direction.Down, _mapDataProvider);
+                // Ручной бур держит робота на месте, как автокопание: пока сервер
+                // обрабатывает действие (своё откладывание + эхо эффекта), шаг не
+                // уносит робота от запрошенной клетки, и искра отыгрывается на
+                // стоящем роботе. Каденция «копнуть-шагнуть» не меняется: лок
+                // равен кулдауну бура.
+                _nextMoveTime = Time.time + GameplayActionDefaults.DefaultDigCooldown;
             }
 
             _actionDispatcher?.DispatchHotkeys();
@@ -455,8 +461,8 @@ namespace Kern.Game.Player.Movement
             _robot?.SetBatchedBodyVisible(true);
         }
 
-        public void ConfirmDigAction(ushort x, ushort y) =>
-            _actionDispatcher?.ConfirmDigAction(x, y);
+        public void ConfirmDigAction() =>
+            _actionDispatcher?.ConfirmDigAction();
 
         public bool TryGetDigDirection(ushort x, ushort y, out Direction direction)
         {
