@@ -2,7 +2,6 @@
 
 using System;
 using MinesServer.Networking.Client.Packets;
-using MinesServer.Networking.Connection;
 using MinesServer.Networking.Server.Packets;
 
 namespace Kern.Core.Interfaces;
@@ -28,7 +27,6 @@ public interface IConnectionService
     bool IsConnected { get; }
     bool IsAutoReconnecting { get; }
     bool IsWorldStartupPending { get; }
-    bool IsDummy { get; }
     void Connect();
     // Пока пакеты удержаны, транспорт подключается и принимает их в очередь, но обработчикам они не отдаются:
     // соединение стартует параллельно инициализации презентации и открывается, когда потребители готовы
@@ -48,12 +46,6 @@ public interface IConnectionService
     event Action<string>? OnReconnectStatusChanged;
     event Action<string>? OnDisconnectReason;
     event Action? OnReconnectHidden;
-}
-
-public interface IDummyConnection : IServerConnection
-{
-    void TriggerDisconnect(string reason);
-    void TriggerReconnect(string reason);
 }
 
 // Optional transport capability; coordinates are server cells, Y down.

@@ -469,7 +469,6 @@
   "mainmenu.online_count_fmt": "{0}",
   "mainmenu.no_internet": "无网络连接",
   "mainmenu.server_unavailable": "服务器不可用",
-  "mainmenu.dummy": "本地模式",
   "mainmenu.profile_clan": "公会：深空矿工 // 4 级",
   "settings.display.paper_white": "纸张白度 (尼特)",
   "settings.display.peak_brightness": "峰值亮度 (尼特)",

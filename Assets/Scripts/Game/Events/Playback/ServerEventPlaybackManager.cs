@@ -310,6 +310,15 @@ namespace Kern.Game.Events.Playback
                 return true;
             }
 
+            // C-190: сам луч-молнию рисует GunShot (пакет выстрела), а пакет C190
+            // несёт только факт применения. Спрайта эффекта у сервера нет, и
+            // короткое имя «c190» в манифесте коллидирует с иконкой предмета
+            // Visual/Items/c190.png — без этого фильтра иконка рисовалась на земле.
+            if (packet.EffectType == global::MinesServer.Data.VisualEffect.C190)
+            {
+                return true;
+            }
+
             if (packet.EffectType is global::MinesServer.Data.VisualEffect.Pull or global::MinesServer.Data.VisualEffect.Push)
             {
                 if (!_robotService.TryGetRobot(packet.TargetBotId, out IRobotView? robot) || robot == null)

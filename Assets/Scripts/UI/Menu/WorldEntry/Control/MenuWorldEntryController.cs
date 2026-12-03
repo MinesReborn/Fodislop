@@ -11,7 +11,6 @@ using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
 using VContainer;
-using Stopwatch = System.Diagnostics.Stopwatch;
 using Kern.Networking.Gateways;
 using Kern.Networking.Status;
 using Kern.UI.Localization;
@@ -25,7 +24,6 @@ internal sealed class MenuWorldEntryController
     private readonly ILocalizationService _loc;
     private readonly ISceneNavigator _sceneNavigator;
     private readonly IConnectionService _connection;
-    private readonly IWorldEntryPreparation _worldEntryPreparation;
     private readonly IWorldLoadProgress _loadProgress;
     private readonly IAsyncOperationSupervisor _operations;
     private readonly WindowCommandStream _windowCommands;
@@ -41,7 +39,7 @@ internal sealed class MenuWorldEntryController
 
     internal MenuWorldEntryController(ILocalizationService localization,
         ISceneNavigator sceneNavigator, IConnectionService connection,
-        IWorldEntryPreparation preparation, IWorldLoadProgress loadProgress,
+        IWorldLoadProgress loadProgress,
         IAsyncOperationSupervisor operations, WindowCommandStream windowCommands,
         MenuLoaderPanel loaderPanel, MenuModalManager modalManager,
         ILocalPlayerState localPlayer, ServerWindowPresenter presenter,
@@ -50,7 +48,6 @@ internal sealed class MenuWorldEntryController
         _loc = localization;
         _sceneNavigator = sceneNavigator;
         _connection = connection;
-        _worldEntryPreparation = preparation;
         _loadProgress = loadProgress;
         _operations = operations;
         _windowCommands = windowCommands;
@@ -197,13 +194,6 @@ internal sealed class MenuWorldEntryController
             CancellationToken transitionToken = linkedCancellation.Token;
             try
             {
-                // Подготовка мира не входит в таймаут перехода: он меряет только сцену.
-                var preparationTimer = Stopwatch.StartNew();
-                await _worldEntryPreparation.EnsureReadyAsync(transitionToken);
-                Debug.Log(
-                    $"[MainMenu] World-entry preparation completed in {preparationTimer.Elapsed.TotalSeconds:F2} s; " +
-                    "starting MainGame scene transition.");
-                transitionToken.ThrowIfCancellationRequested();
                 // Страховка: сессия обязана быть авторизована ещё в фазе
                 // гейтвея (подключение и окно входа — GatewayWindowProcessor).
                 // Мир, присланный сервером после входа, дожидается игровой

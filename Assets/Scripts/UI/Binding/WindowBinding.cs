@@ -15,6 +15,13 @@ namespace Fodinae.UI.Binding
     /// </summary>
     public class WindowBinding : IDisposable
     {
+        // Один форматтер на домен: биндинг работает только в главном потоке, а
+        // SmartFormatter не хранит состояния между вызовами Format. Персборка
+        // стопки расширений на каждое окно — лишняя работа на тёплом пути.
+        private static readonly SmartFormatter SharedFormatter = CreateFormatter();
+
+        private static bool _prewarmed;
+
         private readonly SmartFormatter _formatter;
         private readonly Dictionary<string, VisualElement> _inputs = new();
         private readonly Dictionary<Label, string> _labelTemplates = new();
@@ -22,15 +29,51 @@ namespace Fodinae.UI.Binding
 
         public WindowBinding()
         {
-            _formatter = new SmartFormatter();
-            _formatter.AddExtensions(
+            _formatter = SharedFormatter;
+        }
+
+        private static SmartFormatter CreateFormatter()
+        {
+            var formatter = new SmartFormatter();
+            formatter.AddExtensions(
                 new DefaultSource(),
                 new DictionarySource()
             );
-            _formatter.AddExtensions(
+            formatter.AddExtensions(
                 new DefaultFormatter(),
                 new LogiCalcFormatter()
             );
+            return formatter;
+        }
+
+        /// <summary>
+        /// Прогревает стопку SmartFormat+NCalc до первого окна с {:calc}-шаблонами.
+        /// Первое вычисление JIT-ит несколько сборок (SmartFormat, NCalc, Parlot,
+        /// Genumerics, BigDecimal) — без прогрева это 3–4 секунды на главном потоке
+        /// внутри сборки окна (фриз бокса и маркета при первом открытии).
+        /// Вызывается при построении презентера окон — под экраном загрузки сцены.
+        /// </summary>
+        public static void Prewarm()
+        {
+            if (_prewarmed)
+            {
+                return;
+            }
+
+            _prewarmed = true;
+            try
+            {
+                // Шаблон повторяет форму серверных Template(): {name}-плейсхолдеры
+                // SmartFormat, которые calc-форматтер конвертирует в параметры NCalc.
+                var values = new Dictionary<string, object> { ["prewarm_a"] = 1, ["prewarm_b"] = 2 };
+                _ = SharedFormatter.Format("{:calc(N0):({prewarm_a} + {prewarm_b} * 2)}", values);
+            }
+            catch (Exception exception)
+            {
+                // Прогрев не имеет права ронять сцену: без него окна просто
+                // отыгрывают холодный старт на первом {:calc}-шаблоне, как раньше.
+                UnityEngine.Debug.LogException(exception);
+            }
         }
 
         /// <summary>
