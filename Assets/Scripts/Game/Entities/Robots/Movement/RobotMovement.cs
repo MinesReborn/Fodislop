@@ -99,10 +99,21 @@ public sealed class RobotMovement
         // to a long frame. There is no spring velocity or distance-based gain.
         _smoothPosition = Vector3.Lerp(
             _smoothPosition, _targetPosition, PositionResponsePerSecond * deltaTime);
-        _smoothRotation = Quaternion.Slerp(
-            _smoothRotation,
-            Quaternion.Euler(0f, 0f, _targetAngle),
-            RotationResponsePerSecond * deltaTime);
+
+        // Поворот по короткой дуге вместо Slerp. Один и тот же поворот живёт в
+        // нескольких представлениях (270 ≡ -90), змейка шагов их перемешивает,
+        // а Slerp при разнице около 180° выбирает сторону вращения численно
+        // нестабильно: робот докручивался длинной дугой через противоположную
+        // сторону и останавливался лицом не туда ("едет задним ходом").
+        // DeltaAngle всегда даёт разницу в пределах ±180°, поэтому какое бы
+        // представление цели ни пришло (шаг, снапшот, SnapTo с euler-ридбеком),
+        // доворот всегда короткий и одинаковый.
+        float rotationDelta = Mathf.DeltaAngle(_smoothRotation.eulerAngles.z, _targetAngle);
+        float rotationResponse = Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
+        _smoothRotation = Quaternion.Euler(
+            0f,
+            0f,
+            _smoothRotation.eulerAngles.z + rotationDelta * rotationResponse);
 
         // The existing tail simulation consumes actual visual root velocity.
         // Never feed logical step cadence into the body's visual response.
