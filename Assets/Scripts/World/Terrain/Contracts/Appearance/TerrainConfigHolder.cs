@@ -36,7 +36,7 @@ public static class TerrainConfigHolder
 
     // Скорости цветовых фаз и параметры профилей.
     public const float PrismaticPhaseSpeed = 0.05f;
-    public const float RainbowHueDivisor = 255f;
+    public const float RainbowHueDivisor = 25f;
 
     public static Color PrismaticTintA => new(0.2f, 1f, 0.2f, 1f);
     public static Color PrismaticTintB => new(0.2f, 0.2f, 1f, 1f);

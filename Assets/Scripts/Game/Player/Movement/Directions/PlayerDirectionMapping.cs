@@ -46,6 +46,14 @@ public static class PlayerDirectionMapping
 
     public static float DirectionToAngle(Vector2Int direction)
     {
+        // Диагональ (псевдо-8 направлений помощи в движении): биссектриса
+        // двух осей, чтобы визуальный поворот шёл в сторону движения, а не
+        // дёргался между кардиналами с разворотами на 180°.
+        if (direction.x != 0 && direction.y != 0)
+        {
+            return Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        }
+
         if (direction.x != 0)
         {
             return direction.x > 0 ? 0f : 180f;

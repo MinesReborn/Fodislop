@@ -1,6 +1,5 @@
 #nullable enable
 
-using System.Collections.Generic;
 using UnityEngine;
 using MinesServer.Data;
 
@@ -16,17 +15,15 @@ namespace Kern.Game.Entities.Buildings.Placement;
 /// у разряда; центр взрыва — CapCoords(DirectionalCoords(entity, dir)),
 /// то есть клетка прямо перед игроком.
 /// </summary>
-/// <remarks>
-/// Конвенция арта спрайтов-голограмм (сервер, assets/Visual/Holograms/
-/// {ItemType}Holo.png): арт отцентрован по своему контенту в канвасе; клетки
-/// дорог прозрачны: голограмма показывает стены, углы и двери, дорогу пака
-/// не подсвечивает. Позицию задает клиент: центр контента совмещается с
-/// центром bbox клеток тела, поэтому чётные по размеру здания (Resp, Clans,
-/// Up, Storage) автоматически получают полуклеточное смещение
-/// (<see cref="PlacementHologramController.GetArtOffset"/>). Имена файлов —
-/// как положил художник, для двух предметов заданы переопределения
-/// (<see cref="s_assetNameOverrides"/>).
-/// </remarks>
+    /// <remarks>
+    /// Конвенция арта спрайтов-голограмм (сервер, assets/Visual/Holograms/
+    /// {ItemType}Holo.png): арт отцентрован по своему контенту в канвасе; клетки
+    /// дорог прозрачны: голограмма показывает стены, углы и двери, дорогу пака
+    /// не подсвечивает. Позицию задает клиент: центр контента совмещается с
+    /// центром bbox клеток тела, поэтому чётные по размеру здания (Resp, Clans,
+    /// Up, Storage) автоматически получают полуклеточное смещение
+    /// (<see cref="PlacementHologramController.GetArtOffset"/>).
+    /// </remarks>
 internal static class PlacementHologramCatalog
 {
     public const float GunRadiusCells = 20f;
@@ -39,21 +36,12 @@ internal static class PlacementHologramCatalog
 
     public const string HologramAssetFolder = "Visual/Holograms/";
 
-    /// <summary>
-    /// Имена файлов в assets/Visual/Holograms, отличные от правила
-    /// «{ItemType}Holo»: у телепорта файл «TpHolo.png», у научного центра —
-    /// «ScienceCenterHolo.png».
-    /// </summary>
-    private static readonly Dictionary<ItemType, string> s_assetNameOverrides = new()
-    {
-        [ItemType.Teleport] = "Tp",
-        [ItemType.ScienceCentre] = "ScienceCenter",
-    };
-
     public const float SpriteAlpha = 0.85f;
-    public const float RingWidthUnits = 0.12f;
-    public static readonly Color FillColor = new(0.15f, 0.9f, 0.25f, 0.22f);
-    public static readonly Color RingColor = new(0.35f, 1f, 0.45f, 0.85f);
+    public const float OutlineWidthUnits = 0.12f;
+    // Заливка сильно прозрачная: сквозь закрашенные клетки должно быть видно
+    // Terrain, здания и роботов (запрос пользователя после веера-круга).
+    public static readonly Color FillColor = new(0.15f, 0.9f, 0.25f, 0.01f);
+    public static readonly Color OutlineColor = new(0.35f, 1f, 0.45f, 0.85f);
     public static readonly Color CellFallbackColor = new(0.55f, 1f, 0.35f, 0.35f);
 
     public enum HologramKind
@@ -87,6 +75,21 @@ internal static class PlacementHologramCatalog
         _ => 0f,
     };
 
+    /// <summary>
+    /// Геометрия затронутых клеток для заливки голограммы — точная копия
+    /// серверных циклов: квадрат ±diff клеток, внутри остаются клетки с
+    /// целым dx²+dy² ≤ radius² (Inventory.IterateCircle у бомб, у пушки
+    /// Gun.cs — dx²+dy² ≤ 20·20 без квадратной границы, то есть diff = 20).
+    /// </summary>
+    public static (int DiffCells, float RadiusCells) GetRadiusGeometry(ItemType item) => item switch
+    {
+        ItemType.PlasmBomb => (3, PlasmBombRadiusCells),
+        ItemType.ProtonBomb => (1, ProtonBombRadiusCells),
+        ItemType.RazBomb => (9, RazBombRadiusCells),
+        ItemType.Gun => (20, GunRadiusCells),
+        _ => (0, 0f),
+    };
+
     public static string GetHologramAssetName(ItemType item) =>
-        $"{HologramAssetFolder}{s_assetNameOverrides.GetValueOrDefault(item, item.ToString())}Holo.png";
+        $"{HologramAssetFolder}{item}Holo.png";
 }

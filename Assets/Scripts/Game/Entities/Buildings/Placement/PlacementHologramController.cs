@@ -32,6 +32,12 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     // к камере, превью гарантированно рисуется поверх клеток.
     private const float ZOffset = -0.05f;
 
+    // Превью скрывается на ходу: логическая клетка на бегу опережает
+    // сглаженное тело робота, и голограмма уезжала/искажалась. «Остановился» =
+    // клетка не менялась дольше порога и тело доехало до её центра.
+    private const float MovementSettleSeconds = 0.3f;
+    private const float VisualSnapThresholdUnits = 0.35f;
+
     // Символ дороги пака в строках футпринта (конвенция ItemsSerializer):
     // дорогу здания голограмма не подсвечивает — только стены/углы/двери и
     // прочие клетки пака.
@@ -55,7 +61,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     private readonly List<Vector3> _fallbackCellCenters = new();
 
     private HologramSpriteView? _spriteView;
-    private HologramRadiusCircleView? _circleView;
+    private HologramRadiusView? _circleView;
     private HologramCellFallbackView? _cellView;
 
     private ItemType? _fallbackItem;
@@ -63,8 +69,12 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     private Vector2Int _fallbackAnchorCell;
     private float _fallbackZ;
     private bool _circleShown;
-    private Vector3 _circleCenter;
-    private float _circleRadiusUnits;
+    private ItemType? _radiusItem;
+    private Vector2Int _radiusAnchorCell;
+    private float _radiusZ;
+    private readonly List<Vector2Int> _radiusCells = new();
+    private Vector2Int _lastSeenPlayerPosition;
+    private float _lastPlayerPositionChangeTime;
 
     public PlacementHologramController(
         IInventoryModel inventoryModel,
@@ -86,6 +96,12 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     {
         ILocalPlayer? player = _localPlayerState.Current;
         if (player == null || !player.IsGameplayVisible)
+        {
+            HideAll();
+            return;
+        }
+
+        if (IsRobotMoving(player))
         {
             HideAll();
             return;
@@ -131,11 +147,11 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         {
             case PlacementHologramCatalog.HologramKind.Radius:
                 HideBuilding();
-                ShowCircle(item, anchorPosition);
+                ShowCircle(item, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.BuildingWithRadius:
                 ShowBuilding(item, anchorPosition, anchorCell, z);
-                ShowCircle(item, anchorPosition);
+                ShowCircle(item, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.Building:
                 ShowBuilding(item, anchorPosition, anchorCell, z);
@@ -173,6 +189,29 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         }
 
         _spriteCache.Clear();
+    }
+
+    /// <summary>Робот движется: логическая клетка менялась недавно или
+    /// сглаженное тело ещё не доехало до её центра. На ходу превью скрыто —
+    /// голограмма, привязанная к логической клетке, уезжала от робота.</summary>
+    private bool IsRobotMoving(ILocalPlayer player)
+    {
+        if (player.Position != _lastSeenPlayerPosition)
+        {
+            _lastSeenPlayerPosition = player.Position;
+            _lastPlayerPositionChangeTime = Time.time;
+        }
+
+        if (Time.time - _lastPlayerPositionChangeTime < MovementSettleSeconds)
+        {
+            return true;
+        }
+
+        Vector3 logical = WorldCoordinateConverter.ServerToUnityPos(
+            player.Position.x, player.Position.y, _mapDataProvider.WorldHeight,
+            player.transform.position.z);
+        return (player.transform.position - logical).sqrMagnitude >
+            VisualSnapThresholdUnits * VisualSnapThresholdUnits;
     }
 
     private void ShowBuilding(ItemType item, Vector3 anchorPosition, Vector2Int anchorCell, float z)
@@ -301,24 +340,54 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         return offset;
     }
 
-    private void ShowCircle(ItemType item, Vector3 center)
+    private void ShowCircle(ItemType item, Vector2Int anchorCell, float z)
     {
-        float radiusUnits = PlacementHologramCatalog.GetRadiusCells(item);
-        if (_circleShown && _circleCenter == center && _circleRadiusUnits == radiusUnits)
+        (int diffCells, float radiusCells) = PlacementHologramCatalog.GetRadiusGeometry(item);
+        if (_circleShown && _radiusItem == item &&
+            _radiusAnchorCell == anchorCell && _radiusZ == z)
         {
             return;
         }
 
+        CollectRadiusCells(anchorCell, diffCells, radiusCells);
         if (_circleView == null)
         {
-            _circleView = _sceneObjects.Create<HologramRadiusCircleView>(
+            _circleView = _sceneObjects.Create<HologramRadiusView>(
                 "PlacementHologramRadius", RuntimeOwner.VisualEffects);
         }
 
-        _circleView.Show(center, radiusUnits);
+        _circleView.Show(_radiusCells, _mapDataProvider.WorldWidth, _mapDataProvider.WorldHeight, z);
         _circleShown = true;
-        _circleCenter = center;
-        _circleRadiusUnits = radiusUnits;
+        _radiusItem = item;
+        _radiusAnchorCell = anchorCell;
+        _radiusZ = z;
+    }
+
+    /// <summary>
+    /// Клетки, которые затронет предмет — точная копия серверных циклов:
+    /// квадрат ±diff от клетки центра, внутри остаются клетки с целым
+    /// dx²+dy² ≤ radius². Клетки вне карты пропускаются.
+    /// </summary>
+    private void CollectRadiusCells(Vector2Int anchorCell, int diffCells, float radiusCells)
+    {
+        _radiusCells.Clear();
+        int worldWidth = _mapDataProvider.WorldWidth;
+        int worldHeight = _mapDataProvider.WorldHeight;
+        float radiusSquared = radiusCells * radiusCells;
+        for (int dx = -diffCells; dx <= diffCells; dx++)
+        {
+            for (int dy = -diffCells; dy <= diffCells; dy++)
+            {
+                if (dx * dx + dy * dy > radiusSquared ||
+                    anchorCell.x + dx < 0 || anchorCell.x + dx >= worldWidth ||
+                    anchorCell.y + dy < 0 || anchorCell.y + dy >= worldHeight)
+                {
+                    continue;
+                }
+
+                _radiusCells.Add(new Vector2Int(anchorCell.x + dx, anchorCell.y + dy));
+            }
+        }
     }
 
     private void EnsureSpriteLoaded(ItemType item)
