@@ -137,8 +137,6 @@ public class TextureStoragePreloadTests
             .Select(path => Path.GetRelativePath(_rootDir, path).Replace('\\', '/'))
             .ToArray();
 
-        public IReadOnlyList<string> GetDummyWorldTextureFilenames() => Array.Empty<string>();
-
         public byte[]? GetTextureBytes(string relativePath)
         {
             string candidate = Path.Combine(_rootDir, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -158,11 +156,5 @@ public class TextureStoragePreloadTests
 
             return null;
         }
-
-        public UniTask<IReadOnlyList<string>> GetAudioBankFilenamesAsync() =>
-            UniTask.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
-
-        public UniTask<byte[]?> GetAudioBankBytesAsync(string relativePath) =>
-            UniTask.FromResult<byte[]?>(null);
     }
 }

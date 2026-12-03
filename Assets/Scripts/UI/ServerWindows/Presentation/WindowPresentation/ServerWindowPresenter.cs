@@ -70,6 +70,9 @@ public sealed class ServerWindowPresenter : IDisposable
         _commands = commands;
         _presentationState = presentationState;
         _modalWindowHandler = new ModalWindowHandler(document, uiInputManager, assetLoader, webAssetLoader, operations);
+        // Прогрев биндинг-стопки (SmartFormat+NCalc) — под экраном загрузки сцены,
+        // иначе первое окно с {:calc}-шаблонами (бокс, маркет) фризило на 3–4 с.
+        WindowBinding.Prewarm();
         _commands.OpenRequested += Open;
         _commands.CloseRequested += Close;
         _commands.ModalRequested += ShowModal;

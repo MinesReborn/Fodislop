@@ -266,7 +266,7 @@ public class WorldInitProcessorTests
             HasServerPosition = false;
         }
 
-        public void ConfirmDigAction(ushort x, ushort y) { }
+        public void ConfirmDigAction() { }
         public bool TryGetDigDirection(ushort x, ushort y, out Direction direction)
         {
             direction = default;

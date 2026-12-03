@@ -23,7 +23,6 @@ using Random = System.Random;
 
 using Kern.Bootstrap.Scenes;
 using Kern.Networking.Gateways;
-using Kern.Networking.Dummy;
 
 namespace Kern.Tests.Networking;
 
@@ -31,79 +30,6 @@ namespace Kern.Tests.Networking;
 [Category("FuzzPure")]
 public sealed class ProtocolChaosFuzzTests
 {
-    [Test]
-    public void RequestReplacement_StaleCompletionNeverClearsCurrentRequest()
-    {
-        var random = new Random(0x5EED);
-        CancellationTokenSource? active = null;
-        var requests = new List<CancellationTokenSource>();
-
-        try
-        {
-            for (int step = 0; step < 2_000; step++)
-            {
-                int action = random.Next(4);
-                switch (action)
-                {
-                    case 0:
-                    {
-                        var next = new CancellationTokenSource();
-                        CancellationTokenSource? previous = active;
-                        DummyRequestCoordinator.ReplaceRequest(ref active, next);
-                        requests.Add(next);
-                        if (previous != null)
-                        {
-                            Assert.That(previous.IsCancellationRequested, Is.True, $"step={step}");
-                        }
-
-                        break;
-                    }
-                    case 1:
-                    {
-                        if (active != null)
-                        {
-                            CancellationTokenSource stale = active;
-                            var next = new CancellationTokenSource();
-                            DummyRequestCoordinator.ReplaceRequest(ref active, next);
-                            requests.Add(next);
-                            Assert.That(
-                                DummyRequestCoordinator.TryCompleteRequest(ref active, stale),
-                                Is.False,
-                                $"step={step}");
-                            Assert.That(active, Is.SameAs(next), $"step={step}");
-                        }
-
-                        break;
-                    }
-                    case 2:
-                        DummyRequestCoordinator.CancelRequest(ref active);
-                        Assert.That(active, Is.Null, $"step={step}");
-                        break;
-                    case 3:
-                        if (active != null)
-                        {
-                            CancellationTokenSource current = active;
-                            Assert.That(
-                                DummyRequestCoordinator.TryCompleteRequest(ref active, current),
-                                Is.True,
-                                $"step={step}");
-                            Assert.That(active, Is.Null, $"step={step}");
-                        }
-
-                        break;
-                }
-            }
-        }
-        finally
-        {
-            DummyRequestCoordinator.CancelRequest(ref active);
-            foreach (CancellationTokenSource request in requests)
-            {
-                request.Dispose();
-            }
-        }
-    }
-
     [Test]
     public void StreamingGovernor_RandomPlansHaveConsistentKindAndDelta()
     {

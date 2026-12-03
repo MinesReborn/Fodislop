@@ -42,7 +42,7 @@ public static class ServerPlacementCatalog
             "....R....",
             "....R....",
         ]),
-        [ItemType.Clans] = new(2, 1, 3, ["CWWWC", "WWDWW", "WWDWW", "CWRWC", "..R..", "..R.."]),
+        [ItemType.Clans] = new(2, 1, 3, ["CWWWC", "WWDWW", "WWDWW", "CWDWC", "..R..", "..R.."]),
         [ItemType.Craft] = new(1, 1, 2, ["CWC", "WDW", "WDW", ".R.", ".R."]),
         [ItemType.BombShop] = new(2, 1, 2, ["CWWWC", "WWDWW", "CWDWC", "..R..", "..R.."]),
         [ItemType.Gun] = new(2, 2, 2, ["..R..", ".WRW.", "RRRRR", ".WRW.", "..R.."]),
