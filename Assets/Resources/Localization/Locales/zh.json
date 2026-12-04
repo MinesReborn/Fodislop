@@ -576,6 +576,7 @@
   "hud.geology_last": "最后方块",
   "hud.autodig": "自动挖掘",
   "hud.sys.buildings": "建筑",
+  "hud.sys.clan": "公会",
   "hud.sys.respawn": "复活点",
   "hud.sys.console": "控制台",
   "hud.sys.help": "帮助",

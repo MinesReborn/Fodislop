@@ -4,6 +4,7 @@ using System;
 using Kern.Core.Interfaces;
 using Kern.UI.Controls;
 using Kern.UI.Motion;
+using Kern.UI.Tooltips;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -30,6 +31,9 @@ internal sealed class PlayerHUDStatsPresenter
     private readonly Label _hpCount;
     private readonly Label _money;
     private readonly Label _credits;
+    private readonly VisualElement _moneyCell;
+    private readonly VisualElement _creditsCell;
+    private readonly Tooltip? _tooltip;
     private readonly VisualElement _cargoPanel;
     private readonly VisualElement _cargoPercent;
     private readonly Label _cargoPercentLabel;
@@ -42,11 +46,17 @@ internal sealed class PlayerHUDStatsPresenter
     private float _hpWas = 1f;
     private int _cargoWas;
     private string _cargoBand = string.Empty;
+    // Снимок для текста подсказки ячейки кошелька (полная сумма при сокращении)
+    private long _moneyValue;
+    private long _creditsValue;
+    private bool _moneyCut;
+    private bool _creditsCut;
 
-    public PlayerHUDStatsPresenter(IPlayerStats stats, PlayerHUDBasketView basketView, VisualElement tree)
+    public PlayerHUDStatsPresenter(IPlayerStats stats, PlayerHUDBasketView basketView, VisualElement tree, Tooltip? tooltip = null)
     {
         _stats = stats;
         _basketView = basketView;
+        _tooltip = tooltip;
         _nickname = Require<Label>(tree, "NicknameLabel");
         _playerId = Require<Label>(tree, "PlayerIdLabel");
         _hpDots = Require<VisualElement>(tree, "HPDots");
@@ -54,6 +64,20 @@ internal sealed class PlayerHUDStatsPresenter
         _hpValue = _hpCount.parent;
         _money = Require<Label>(tree, "MoneyLabel");
         _credits = Require<Label>(tree, "CreditsLabel");
+        _moneyCell = _money.parent;
+        _creditsCell = _credits.parent;
+        // Сырые UITK-тултипы в HUD не показываются — подсказки идут через кастомный Tooltip.
+        // Полная сумма вместо сокращённой — подсказкой ячейки, пока число сокращено.
+        _moneyCell.tooltip = string.Empty;
+        _creditsCell.tooltip = string.Empty;
+        Tooltip.AttachTo(
+            _moneyCell,
+            () => _moneyCut ? "$" + KernNumbers.Group(_moneyValue) : string.Empty,
+            _tooltip);
+        Tooltip.AttachTo(
+            _creditsCell,
+            () => _creditsCut ? KernNumbers.Group(_creditsValue) : string.Empty,
+            _tooltip);
         _cargoPanel = Require<VisualElement>(tree, "CargoPanel");
         _cargoPercent = Require<VisualElement>(tree, "CargoPercent");
         _cargoPercentLabel = Require<Label>(tree, "BasketPercentLabel");
@@ -135,13 +159,12 @@ internal sealed class PlayerHUDStatsPresenter
 
         KernCount.Set(_money, stats.Money, v => KernNumbers.Cut(v, WalletDigits));
         KernCount.Set(_credits, stats.Credits, v => KernNumbers.Cut(v, WalletDigits));
-        // Полное значение — подсказкой ячейки, когда число сокращено
-        bool moneyCut = KernNumbers.Short(stats.Money, WalletDigits) != null;
-        bool creditsCut = KernNumbers.Short(stats.Credits, WalletDigits) != null;
-        _money.parent.tooltip = moneyCut ? "$" + KernNumbers.Group(stats.Money) : string.Empty;
-        _credits.parent.tooltip = creditsCut ? KernNumbers.Group(stats.Credits) : string.Empty;
-        _money.EnableInClassList("is-cut", moneyCut);
-        _credits.EnableInClassList("is-cut", creditsCut);
+        _moneyValue = stats.Money;
+        _creditsValue = stats.Credits;
+        _moneyCut = KernNumbers.Short(stats.Money, WalletDigits) != null;
+        _creditsCut = KernNumbers.Short(stats.Credits, WalletDigits) != null;
+        _money.EnableInClassList("is-cut", _moneyCut);
+        _credits.EnableInClassList("is-cut", _creditsCut);
     }
 
     private void RefreshCargo(IPlayerStats stats)

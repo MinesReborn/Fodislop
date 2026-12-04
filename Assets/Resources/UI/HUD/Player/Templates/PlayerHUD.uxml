@@ -123,9 +123,13 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Правый верх: игровое (здания, респаун) | системное (консоль, помощь, меню) -->
+            <!-- Правый верх: игровое (кланы, здания, респаун) | системное (консоль, помощь, меню) -->
             <ui:VisualElement class="top-right" picking-mode="Ignore">
                 <ui:VisualElement class="sysbuttons" picking-mode="Ignore">
+                    <ui:Button name="ClanButton" class="sys-btn" tooltip="hud.tooltip.clan" picking-mode="Position">
+                        <ui:VisualElement class="ico ico--users" picking-mode="Ignore" />
+                        <ui:Label class="control-label caps" text="hud.sys.clan" picking-mode="Ignore" />
+                    </ui:Button>
                     <ui:Button name="BuildingsButton" class="sys-btn" tooltip="hud.tooltip.buildings" picking-mode="Position">
                         <ui:VisualElement class="ico ico--buildings" picking-mode="Ignore" />
                         <ui:Label class="control-label caps" text="hud.sys.buildings" picking-mode="Ignore" />
