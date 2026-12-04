@@ -381,6 +381,17 @@ namespace Kern.UI.HUD
                 packet => _networkService?.SendAction(packet),
                 packet => _networkService?.Send(packet),
                 packet => _networkService?.Send(packet),
+                packet =>
+                {
+                    if (_networkService == null)
+                    {
+                        UnityEngine.Debug.Log("[Clans] _networkService == null — пакет не отправлен.");
+                        return;
+                    }
+
+                    _networkService.Send(packet);
+                    UnityEngine.Debug.Log("[Clans] OpenClanClickPacket отправлен.");
+                },
                 packet => _networkService?.Send(packet));
             _popups.Initialize(tree);
 
@@ -388,7 +399,7 @@ namespace Kern.UI.HUD
             _missionPanel = new PlayerHUDMissionPanel(_loc, _assetLoader, _webAssetLoader, _operations);
             _missionPanel.Initialize(tree);
 
-            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree);
+            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree, _tooltip);
 
             _programControls.Initialize(tree, _programmatorGrid, _programmatorProtocol, _loc, _tooltip!);
         }
