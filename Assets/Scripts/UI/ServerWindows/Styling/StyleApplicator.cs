@@ -49,7 +49,7 @@ public static class StyleApplicator
             bottom => elementStyle.paddingBottom = bottom);
     }
 
-    private static Color ToUnityColor(System.Drawing.Color color) =>
+    internal static Color ToUnityColor(System.Drawing.Color color) =>
         new Color32(color.R, color.G, color.B, color.A);
 
     private static void ApplyMargins(

@@ -31,6 +31,28 @@ internal static class PacketTestFactory
         AttachedProperties = attachedProperties,
     };
 
+    internal static TextPacket TextWithStyle(
+        string text,
+        string onClickContext,
+        GUIStylePacket style,
+        params StringPairPacket[] attachedProperties) => new()
+    {
+        Text = text,
+        OnClickContext = onClickContext,
+        Style = style,
+        AttachedProperties = attachedProperties,
+    };
+
+    internal static GUIStylePacket Style(
+        System.Drawing.Color background,
+        System.Drawing.Color border,
+        byte borderWidth) => new()
+    {
+        Background = background,
+        Border = border,
+        BorderWidth = borderWidth,
+    };
+
     internal static ImagePacket Image(
         string uri,
         byte width,

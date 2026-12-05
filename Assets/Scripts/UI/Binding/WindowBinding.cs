@@ -10,14 +10,15 @@ namespace Fodinae.UI.Binding
     /// <summary>
     /// Manages SmartFormat binding for a single GUI window.
     /// Scans the VisualElement tree for named input controls (value sources)
-    /// and labels containing SmartFormat templates (value consumers).
+    /// and text elements containing templates (value consumers).
     /// When any input changes, all templates are re-evaluated.
     /// </summary>
     public class WindowBinding : IDisposable
     {
         private readonly SmartFormatter _formatter;
         private readonly Dictionary<string, VisualElement> _inputs = new();
-        private readonly Dictionary<Label, string> _labelTemplates = new();
+        private readonly Dictionary<TextElement, string> _templates = new();
+        private readonly List<Action> _unsubscribers = new();
         private bool _disposed;
 
         public WindowBinding()
@@ -40,27 +41,41 @@ namespace Fodinae.UI.Binding
         public void Bind(VisualElement root)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(WindowBinding));
-            WalkTree(root);
+
+            ClearBindings();
+            CollectInputs(root);
+            CollectTemplates(root);
             RefreshAll();
         }
 
-        private void WalkTree(VisualElement element)
+        private void CollectInputs(VisualElement element)
         {
-            // Named input controls become binding sources
+            // Named input controls become binding sources.
             if (!string.IsNullOrEmpty(element.name) && IsInputElement(element))
             {
                 _inputs[element.name] = element;
                 RegisterValueChangeHandler(element);
             }
 
-            // Labels with SmartFormat {placeholders} become binding targets
-            if (element is Label label && IsTemplate(label.text))
+            foreach (var child in element.Children())
             {
-                _labelTemplates[label] = label.text;
+                CollectInputs(child);
+            }
+        }
+
+        private void CollectTemplates(VisualElement element)
+        {
+            // TextElement covers labels and clickable text buttons. The protocol
+            // has no dedicated Button component; clickable text is still text.
+            if (element is TextElement text && IsTemplate(text.text))
+            {
+                _templates[text] = text.text;
             }
 
             foreach (var child in element.Children())
-                WalkTree(child);
+            {
+                CollectTemplates(child);
+            }
         }
 
         private static bool IsInputElement(VisualElement element)
@@ -73,31 +88,74 @@ namespace Fodinae.UI.Binding
             return false;
         }
 
-        private static bool IsTemplate(string text)
+        // Treat braces as a template only when they actually reference a named
+        // input or use the formatter syntax. Arbitrary braces in server text
+        // stay literal instead of being handed to SmartFormat on every refresh.
+        private bool IsTemplate(string text)
         {
-            if (string.IsNullOrEmpty(text)) return false;
-            // SmartFormat uses {name} syntax
-            return text.Contains('{') && text.Contains('}');
+            if (string.IsNullOrEmpty(text) ||
+                !text.Contains('{') ||
+                !text.Contains('}'))
+            {
+                return false;
+            }
+
+            if (text.Contains("{:calc", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            foreach (string name in _inputs.Keys)
+            {
+                string token = "{" + name;
+                int start = text.IndexOf(token, StringComparison.Ordinal);
+                while (start >= 0)
+                {
+                    int end = start + token.Length;
+                    if (end < text.Length)
+                    {
+                        char next = text[end];
+                        if (next == '}' || next == ':' || char.IsWhiteSpace(next))
+                        {
+                            return true;
+                        }
+                    }
+
+                    start = text.IndexOf(token, start + 1, StringComparison.Ordinal);
+                }
+            }
+
+            return false;
         }
 
         private void RegisterValueChangeHandler(VisualElement element)
         {
             switch (element)
             {
-                case TextField tf:
-                    tf.RegisterValueChangedCallback(_ => RefreshAll());
+                case TextField textField:
+                    EventCallback<ChangeEvent<string>> textHandler = _ => RefreshAll();
+                    textField.RegisterValueChangedCallback(textHandler);
+                    _unsubscribers.Add(() => textField.UnregisterValueChangedCallback(textHandler));
                     break;
-                case DropdownField dd:
-                    dd.RegisterValueChangedCallback(_ => RefreshAll());
+                case DropdownField dropdown:
+                    EventCallback<ChangeEvent<string>> dropdownHandler = _ => RefreshAll();
+                    dropdown.RegisterValueChangedCallback(dropdownHandler);
+                    _unsubscribers.Add(() => dropdown.UnregisterValueChangedCallback(dropdownHandler));
                     break;
-                case Slider sl:
-                    sl.RegisterValueChangedCallback(_ => RefreshAll());
+                case Slider slider:
+                    EventCallback<ChangeEvent<float>> sliderHandler = _ => RefreshAll();
+                    slider.RegisterValueChangedCallback(sliderHandler);
+                    _unsubscribers.Add(() => slider.UnregisterValueChangedCallback(sliderHandler));
                     break;
-                case Toggle tg:
-                    tg.RegisterValueChangedCallback(_ => RefreshAll());
+                case Toggle toggle:
+                    EventCallback<ChangeEvent<bool>> toggleHandler = _ => RefreshAll();
+                    toggle.RegisterValueChangedCallback(toggleHandler);
+                    _unsubscribers.Add(() => toggle.UnregisterValueChangedCallback(toggleHandler));
                     break;
-                case Selectable sel:
-                    sel.RegisterValueChangedCallback(_ => RefreshAll());
+                case Selectable selectable:
+                    EventCallback<ChangeEvent<bool>> selectableHandler = _ => RefreshAll();
+                    selectable.RegisterValueChangedCallback(selectableHandler);
+                    _unsubscribers.Add(() => selectable.UnregisterValueChangedCallback(selectableHandler));
                     break;
             }
         }
@@ -113,8 +171,8 @@ namespace Fodinae.UI.Binding
                 values[kvp.Key] = GetControlValue(kvp.Value);
             }
 
-            // Re-evaluate all label templates
-            foreach (var kvp in _labelTemplates)
+            // Re-evaluate all text templates
+            foreach (var kvp in _templates)
             {
                 try
                 {
@@ -140,12 +198,23 @@ namespace Fodinae.UI.Binding
             };
         }
 
+        private void ClearBindings()
+        {
+            foreach (Action unsubscribe in _unsubscribers)
+            {
+                unsubscribe();
+            }
+
+            _unsubscribers.Clear();
+            _inputs.Clear();
+            _templates.Clear();
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
-            _inputs.Clear();
-            _labelTemplates.Clear();
+            ClearBindings();
         }
     }
 }

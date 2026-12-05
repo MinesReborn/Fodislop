@@ -120,8 +120,8 @@
 }
 
 /* Канвас-действия (вкладки, ячейки цен, «Продать всё») — по макету это
-   голый текст, не клавиша: коробка остаётся только у primary (ее рисует
-   форма --shape-*). Наведение — осветление текста, без плашки. */
+   голый текст, не клавиша: коробка остаётся только у фигурной кнопки (её
+   рисует форма --shape-*). Наведение — осветление текста, без плашки. */
 .packet-window--kern .packet-window-action--canvas {
     padding: 0;
     border-width: 0;
@@ -259,25 +259,6 @@
 
 .packet-window--kern .packet-scrollbar .unity-base-slider__dragger-border {
     display: none;
-}
-
-/* ── Главное действие (Button.Variant = "primary"): заливка сигналом со
-   срезом правого верхнего угла 8 px и состояния наведения — рисует
-   KernVector по --shape-* (systems.css .btn--primary). Фон не через
-   background-color: срез виден только когда заливку рисует форма. ── */
-.packet-window--kern .packet-window-action--primary {
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    --shape-color: var(--signal);
-    --shape-notch: 8;
-}
-
-.packet-window--kern .packet-window-action--primary:hover {
-    --shape-color: var(--signal-hover);
-}
-
-.packet-window--kern .packet-window-action--primary:active {
-    --shape-color: rgb(209, 74, 25);
 }
 
 /* ── Ползунок макета (таблица кристаллов маркета): дорожка 6 px по центру

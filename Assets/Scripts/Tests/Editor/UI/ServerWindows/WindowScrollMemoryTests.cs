@@ -20,10 +20,10 @@ using Kern.AssetPipeline.Loading;
 namespace Kern.Tests.UI;
 
 /// <summary>
-/// Прокрутка скроллеров переживает перерисовку окна: сервер рисует окно заново
-/// на каждое действие, и новый рендер получает положения скроллеров прежнего —
-/// только того же окна, только по открытым осям; названный сервером скроллер
-/// узнаётся по имени, прочие — по порядку в окне.
+/// Прокрутка скроллеров принадлежит раскладке окна: OpenWindow с тем же тегом
+/// (перерисовка или возврат на вкладку) получает положения прежнего рендера —
+/// только по открытым осям; названный сервером скроллер узнаётся по имени,
+/// прочие — по порядку в окне.
 /// </summary>
 [TestFixture]
 public class WindowScrollMemoryTests
@@ -122,7 +122,7 @@ public class WindowScrollMemoryTests
 
         WindowScrollMemory memory = WindowScrollMemory.Capture("w12resp", previous);
         VisualElement next = Window(Strip("НАДЕТО"), Body("заряд"));
-        memory.Restore("w13resp", next);
+        memory.Restore("w12resp", next);
 
         Assert.That(ScrollViewers(next)[0].scrollOffset, Is.EqualTo(new Vector2(284f, 0f)));
         Assert.That(ScrollViewers(next)[1].scrollOffset, Is.EqualTo(new Vector2(0f, 600f)));
@@ -150,9 +150,9 @@ public class WindowScrollMemoryTests
         ScrollViewers(body)[0].scrollOffset = new Vector2(40f, 600f);
 
         VisualElement nextBody = Window(Body("заряд"));
-        WindowScrollMemory.Capture("w12resp", strip).Restore("w13resp", nextBody);
+        WindowScrollMemory.Capture("w12resp", strip).Restore("w12resp", nextBody);
         VisualElement nextStrip = Window(Strip("НАДЕТЬ"));
-        WindowScrollMemory.Capture("w13resp", body).Restore("w14resp", nextStrip);
+        WindowScrollMemory.Capture("w12resp", body).Restore("w12resp", nextStrip);
 
         Assert.That(ScrollViewers(nextBody)[0].scrollOffset, Is.EqualTo(Vector2.zero),
             "лента не отдаёт телу вкладки положение по закрытой оси");
@@ -167,7 +167,7 @@ public class WindowScrollMemoryTests
         ScrollViewers(strip)[0].scrollOffset = new Vector2(284f, 0f);
 
         VisualElement tab = Window(Strip("НАДЕТЬ"), Body("заряд"));
-        WindowScrollMemory.Capture("w12resp", strip).Restore("w13resp", tab);
+        WindowScrollMemory.Capture("w12resp", strip).Restore("w12resp", tab);
 
         Assert.That(ScrollViewers(tab)[1].scrollOffset, Is.EqualTo(Vector2.zero));
     }
@@ -186,7 +186,7 @@ public class WindowScrollMemoryTests
         ScrollViewerPacket hint = Scroller(
             ScrollbarVisibility.Auto, ScrollbarVisibility.Auto, string.Empty, PacketTestFactory.Text("подсказка", ""));
         VisualElement next = Window(hint, NamedBody("tab:1:0"));
-        WindowScrollMemory.Capture("w12resp", list).Restore("w13resp", next);
+        WindowScrollMemory.Capture("w12resp", list).Restore("w12resp", next);
 
         Assert.That(ScrollViewers(next)[0].scrollOffset, Is.EqualTo(Vector2.zero), "прокрутка ушла чужому скроллеру");
         Assert.That(ScrollViewers(next)[1].scrollOffset, Is.EqualTo(new Vector2(0f, 600f)), "именованный скроллер не получил прокрутку");
@@ -201,19 +201,19 @@ public class WindowScrollMemoryTests
         ScrollViewers(settings)[0].scrollOffset = new Vector2(0f, 600f);
 
         VisualElement fed = Window(NamedBody("tab:2:0"));
-        WindowScrollMemory.Capture("w12resp", settings).Restore("w13resp", fed);
+        WindowScrollMemory.Capture("w12resp", settings).Restore("w12resp", fed);
 
         Assert.That(ScrollViewers(fed)[0].scrollOffset, Is.EqualTo(Vector2.zero));
     }
 
     [Test]
-    public void Tag_WithoutWindowHint_NeverMatches()
+    public void DifferentLayoutTag_StartsFromTop()
     {
         VisualElement body = Window(Body("заряд"));
         ScrollViewers(body)[0].scrollOffset = new Vector2(0f, 600f);
 
         VisualElement next = Window(Body("заряд"));
-        WindowScrollMemory.Capture("w12", body).Restore("w13", next);
+        WindowScrollMemory.Capture("tab:settings", body).Restore("tab:inventory", next);
 
         Assert.That(ScrollViewers(next)[0].scrollOffset, Is.EqualTo(Vector2.zero));
     }
