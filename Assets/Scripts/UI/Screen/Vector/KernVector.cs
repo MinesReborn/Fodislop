@@ -291,11 +291,11 @@ public static class KernVector
 
         if (s.ShapeEnabled)
         {
-            Color fill = s.ShapeColor ?? element.resolvedStyle.backgroundColor;
-            if (fill.a > 0f || (s.ShapeBorderWidth > 0f && s.ShapeBorderColor.a > 0f))
+            Color shapeFill = s.ShapeColor ?? element.resolvedStyle.backgroundColor;
+            if (shapeFill.a > 0f || (s.ShapeBorderWidth > 0f && s.ShapeBorderColor.a > 0f))
             {
                 KernShapes.Notched(
-                    p, r, s.ShapeNotch, fill, s.ShapeBottomRight, s.ShapeBorderColor, s.ShapeBorderWidth);
+                    p, r, s.ShapeNotch, shapeFill, s.ShapeBottomRight, s.ShapeBorderColor, s.ShapeBorderWidth);
             }
         }
     }
