@@ -171,11 +171,11 @@ public static class Suites
             while (dx == 0 && dy == 0);
 
             position += new Vector2Int(dx, dy);
-            residencyCache.BeginFrame(storage, map, width, height);
+            residencyCache.BeginFrame(storage, map, connectionService: null, width, height);
             long start = Stopwatch.GetTimestamp();
             long cpuStart = currentProcess.TotalProcessorTime.Ticks;
 
-            bool resident = TerrainResidencyProbe.IsWindowResident(
+            bool resident = TerrainResidencyProbe.IsWindowSettled(
                 storage,
                 map,
                 connectionService: null,
@@ -293,7 +293,7 @@ public static class Suites
         void RunUncached()
         {
             layer.ResetCounters();
-            bool resident = TerrainResidencyProbe.IsWindowResident(
+            bool resident = TerrainResidencyProbe.IsWindowSettled(
                 storage, map, null, requested, windowWidth, windowHeight);
             uncachedTarget = resident
                 ? requested
@@ -302,7 +302,7 @@ public static class Suites
                     requested,
                     windowWidth,
                     windowHeight,
-                    position => TerrainResidencyProbe.IsWindowResident(
+                    position => TerrainResidencyProbe.IsWindowSettled(
                         storage, map, position, windowWidth, windowHeight));
             uncachedReads = layer.ReadCount;
         }
@@ -310,7 +310,7 @@ public static class Suites
         void RunCached()
         {
             layer.ResetCounters();
-            bool resident = TerrainResidencyProbe.IsWindowResident(
+            bool resident = TerrainResidencyProbe.IsWindowSettled(
                 storage, map, null, requested, windowWidth, windowHeight);
             cachedTarget = resident
                 ? requested
@@ -334,7 +334,7 @@ public static class Suites
 
             Vector2Int ResolveCached()
             {
-                cache.BeginFrame(storage, map, windowWidth, windowHeight);
+                cache.BeginFrame(storage, map, connectionService: null, windowWidth, windowHeight);
                 return TerrainWindowAdvance.Resolve(
                     committed,
                     requested,
@@ -386,7 +386,7 @@ public static class Suites
         void RunStableProbe()
         {
             layer.ResetCounters();
-            bool resident = TerrainResidencyProbe.IsWindowResident(
+            bool resident = TerrainResidencyProbe.IsWindowSettled(
                 storage,
                 map,
                 new Vector2Int(500, 500),

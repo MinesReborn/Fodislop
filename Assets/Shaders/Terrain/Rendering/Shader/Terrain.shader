@@ -48,6 +48,12 @@ Shader "Universal Render Pipeline/Custom/Terrain"
         _PrismaticTintE ("Prismatic Tint E", Color) = (1,0,0,1)
         _PremultiplyAlphaFloor ("Premultiply Alpha Floor", Float) = 0.15
         _AlphaCutoff ("Alpha Cutoff", Float) = 0.05
+        // Туман скалы (TerrainRockFog.hlsl): X — на каком расстоянии от открытого
+        // грунта (клетки) он начинается, Y — ширина перехода (клетки),
+        // Z — масштаб времени, W — ступени плотности (0 — плавно).
+        // X + Y + 0.6 (размах шума) не больше 7.75 — дальше вершинная стадия
+        // грунта не ищет. Значения приезжают из TerrainConfigHolder.RockFogEdge.
+        _RockFogEdge ("Rock Fog Edge", Vector) = (3,4.1,1,0)
         [HideInInspector] _TerrainAtlas0 ("Terrain Atlas 0", 2D) = "black" {}
         [HideInInspector] _TerrainAtlas1 ("Terrain Atlas 1", 2D) = "black" {}
         [HideInInspector] _TerrainAtlas2 ("Terrain Atlas 2", 2D) = "black" {}

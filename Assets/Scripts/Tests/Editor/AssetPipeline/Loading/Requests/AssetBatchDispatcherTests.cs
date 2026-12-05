@@ -77,6 +77,8 @@ public sealed class AssetBatchDispatcherTests
 
         public bool IsDummy => false;
 
+        public bool CanRequestWorldRegion => false;
+
         public void Connect()
         {
         }

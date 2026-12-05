@@ -201,7 +201,7 @@ public sealed class TerrainCellBuilder : IDisposable
     // build и resize.
     public void Commit(int originX, int originY)
     {
-        _buffers.Apply();
+        _buffers.Apply(originX, originY);
         _buffers.BindGlobals(_cellSize, originX, originY, _worldWidth, _worldHeight, _distortionEnabled);
     }
 

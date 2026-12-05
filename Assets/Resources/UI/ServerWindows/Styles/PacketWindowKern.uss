@@ -319,66 +319,198 @@
     opacity: 0.4;
 }
 
-/* ── Выпадающие списки (StringDropdown): поле и раскрытое меню ──
-   Без правил поле рисуется дефолтным серым, а его текст — дымом окна:
-   подпись выбранного варианта сливается с фоном и не читается. */
-.packet-window--kern .unity-base-dropdown-field {
+/* ── Выпадающий список (StringDropdown): поле и раскрытое меню ──
+   Имена — движковые (Unity 6000.7): поле BasePopupField — это
+   unity-base-popup-field__*, меню GenericDropdownMenu — unity-base-dropdown,
+   __container-outer, __item, __item-content, __label, __checkmark. Строка
+   под курсором — :hover (движок держит в нём и клавиатурный выбор), текущая
+   строка — :checked. Селекторы по другим именам (__menu, __list, --hover,
+   --checked, unity-base-dropdown-field) не матчатся: из старого раздела
+   действовал только фон строки, и список выходил тёмными строками с чёрным
+   текстом в белой рамке и с белыми полосами темы Unity. */
+
+/* Поле: углубление со швом, шеврон рисует KernVector (--chevron-color, как
+   у .select). Ширину и высоту полю задаёт сервер attached-свойствами —
+   здесь их нет. */
+.packet-window--kern .unity-base-popup-field {
     margin: 0;
 }
 
-.packet-window--kern .unity-base-dropdown-field__input {
-    height: 28px;
+.packet-window--kern .unity-base-popup-field__input {
     margin: 0;
-    padding: 0 8px;
+    padding: 0 40px 0 var(--sp-7);
     border-width: 1px;
     border-radius: 0;
     border-color: var(--seam-strong);
     background-color: var(--well);
-    color: var(--bone);
-    -unity-font-definition: var(--face-text);
-    font-size: var(--t-body);
-    -unity-text-align: middle-left;
-}
-
-.packet-window--kern .unity-base-dropdown-field__input:hover,
-.packet-window--kern .unity-base-dropdown-field__input:focus {
-    border-color: var(--bone);
-}
-
-.packet-window--kern .unity-base-dropdown-field__input .unity-base-dropdown__text {
+    --chevron-color: rgb(141, 151, 158);
+    --chevron-right: 13;
     color: var(--bone);
     -unity-font-definition: var(--face-text);
     font-size: var(--t-body);
 }
 
-/* Раскрытое меню прикрепляется к корню панели, а не к окну, — красим без
-   скоупа окна. */
-.unity-base-dropdown__menu,
-.unity-base-dropdown__list {
-    background-color: var(--well-solid);
-    border-color: var(--seam-strong);
+.packet-window--kern .unity-base-popup-field__input:hover,
+.packet-window--kern .unity-base-popup-field__input:focus {
+    border-color: var(--ash);
+}
+
+.packet-window--kern .unity-base-popup-field__arrow {
+    display: none;
+}
+
+/* Раскрытое меню движок крепит к корню панели, а не к окну, — правила без
+   скоупа окна, одни на все списки игры (окна сервера, настройки, ворота). */
+.unity-base-dropdown {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.unity-base-dropdown__container-outer {
+    margin: 0;
+    padding: 0;
+    border-width: 1px;
     border-radius: 0;
+    border-color: var(--seam-strong);
+    background-color: var(--well-solid);
+}
+
+.unity-base-dropdown__container-inner {
+    margin: 0;
+    padding: 0;
 }
 
 .unity-base-dropdown__item {
-    background-color: var(--well-solid);
     padding: 4px 8px;
+    background-color: rgba(0, 0, 0, 0);
 }
 
-.unity-base-dropdown__item .unity-base-dropdown__text {
-    color: var(--bone);
+.unity-base-dropdown__item-content {
+    align-items: center;
+}
+
+/* Строка — туман; текущая — кость; под курсором — белая. */
+.unity-base-dropdown__label {
+    color: var(--mist);
     -unity-font-definition: var(--face-text);
     font-size: var(--t-body);
 }
 
-.unity-base-dropdown__item--hover {
-    background-color: var(--signal);
+.unity-base-dropdown__item:checked .unity-base-dropdown__label {
+    color: var(--bone);
 }
 
-.unity-base-dropdown__item--hover .unity-base-dropdown__text {
-    color: var(--on-signal);
+.unity-base-dropdown__item:hover .unity-base-dropdown__label {
+    color: var(--white);
 }
 
-.unity-base-dropdown__item--checked .unity-base-dropdown__text {
-    color: var(--signal);
+/* Галочка текущей строки — векторная, как у флажка .check (KernVector --check-color) */
+.unity-base-dropdown__checkmark {
+    width: 14px;
+    height: 14px;
+    margin: 0 var(--sp-4) 0 0;
+    background-image: none;
+}
+
+.unity-base-dropdown__item:checked .unity-base-dropdown__checkmark {
+    --check-color: var(--bone);
+}
+
+/* Полосы прокрутки меню — тонкие, без стрелок и без дорожки: один бегунок.
+   Рецепт .packet-scrollbar, но скину окна у меню нет (список живёт в корне
+   панели), и дорожка прозрачна: полупрозрачная лента читалась как чужая
+   подложка поверх окна. Слайдер внутри scroller'а в теме Unity шире самого
+   scroller'а — без явной ширины его трек вылезал за рамку меню на 15 px.
+   Горизонтальной полосы нет: список меню прокручивается только вниз
+   (KernDropdownMenu переводит его ScrollView в вертикальный режим — видимость
+   полосы движок пишет инлайном, из USS её не убрать). */
+.unity-base-dropdown .unity-scroller {
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    overflow: hidden;
+}
+
+.unity-base-dropdown .unity-scroller--vertical {
+    width: 8px;
+    min-width: 8px;
+}
+
+.unity-base-dropdown .unity-scroller--horizontal {
+    height: 8px;
+    min-height: 8px;
+}
+
+.unity-base-dropdown .unity-scroller .unity-repeat-button {
+    display: none;
+}
+
+.unity-base-dropdown .unity-scroller > .unity-slider {
+    margin: 0;
+    padding: 0;
+    flex-grow: 1;
+    border-width: 0;
+}
+
+.unity-base-dropdown .unity-scroller--vertical > .unity-slider {
+    width: 8px;
+    min-width: 0;
+}
+
+.unity-base-dropdown .unity-scroller--horizontal > .unity-slider {
+    height: 8px;
+    min-height: 0;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__drag-container {
+    margin: 0;
+    padding: 0;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__tracker {
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.unity-base-dropdown .unity-scroller--vertical .unity-base-slider__tracker {
+    left: 0;
+    right: 0;
+    width: auto;
+}
+
+.unity-base-dropdown .unity-scroller--horizontal .unity-base-slider__tracker {
+    top: 0;
+    bottom: 0;
+    height: auto;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger {
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--scroll-thumb);
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger:hover {
+    background-color: var(--ash);
+}
+
+.unity-base-dropdown .unity-scroller--vertical .unity-base-slider__dragger {
+    left: 0;
+    right: 0;
+    width: 8px;
+}
+
+.unity-base-dropdown .unity-scroller--horizontal .unity-base-slider__dragger {
+    top: 0;
+    bottom: 0;
+    height: 8px;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger-border {
+    display: none;
 }

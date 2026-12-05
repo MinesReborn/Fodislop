@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Kern.Core.Interfaces;
 using Kern.Game.Player.Pathfinding;
 using UnityEngine;
@@ -52,13 +53,16 @@ public static class ObstacleDetourPlanner
 
     // forwardA / forwardB — удерживаемые оси в серверных координатах;
     // forwardB = zero для прямого хода. preferredFirstStep — первый шаг
-    // прошлого расчёта (серверная дельта или zero). firstStep — серверная
-    // дельта первого шага обхода.
+    // прошлого расчёта (серверная дельта или zero). closedCells — клетки
+    // (серверные координаты), закрытые для этого намерения: робот выходил из
+    // них обходом, и сквозь них обход не ходит. firstStep — серверная дельта
+    // первого шага обхода.
     public static bool TryPlanFirstStep(
         Vector2Int start,
         Vector2Int forwardA,
         Vector2Int forwardB,
         Vector2Int preferredFirstStep,
+        ReadOnlySpan<Vector2Int> closedCells,
         IWorldDataStorage storage,
         IMapDataProvider mapDataProvider,
         out Vector2Int firstStep)
@@ -122,7 +126,7 @@ public static class ObstacleDetourPlanner
 
                 int wx = start.x + nlx - Radius;
                 int wy = start.y + nly - Radius;
-                if (wx < 0 || wx >= width || wy < 0 || wy >= height)
+                if (wx < 0 || wx >= width || wy < 0 || wy >= height || IsClosed(closedCells, wx, wy))
                 {
                     continue;
                 }
@@ -183,6 +187,19 @@ public static class ObstacleDetourPlanner
     }
 
     private static int LocalIndex(int x, int y) => y * Side + x;
+
+    private static bool IsClosed(ReadOnlySpan<Vector2Int> cells, int x, int y)
+    {
+        for (int i = 0; i < cells.Length; i++)
+        {
+            if (cells[i].x == x && cells[i].y == y)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static int Dot(Vector2Int a, Vector2Int b) => a.x * b.x + a.y * b.y;
 

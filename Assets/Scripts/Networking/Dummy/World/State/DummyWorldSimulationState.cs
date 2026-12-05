@@ -39,12 +39,21 @@ internal sealed class DummyWorldSimulationState : IDisposable
     private bool _disposed;
     private int _inFlightOperations;
     private int _resourcesDisposed;
+    private RectInt? _pendingFogReveal;
+    private bool _fogRevealInFlight;
 
     public WorldLayer<CellType>? Layer => _layerLease?.Layer;
 
     public CellConfigurationPacket[]? CellConfigurations { get; private set; }
 
     public bool HasLayer => _layerLease != null;
+
+    /// <summary>
+    /// Клетка мира изменилась (SetCell). Породе с туманом вокруг неё могла
+    /// открыться кромка: тот, кому клиент шлёт пакеты, заказывает раскрытие
+    /// (<see cref="QueueFogReveal"/>).
+    /// </summary>
+    public event Action<ushort, ushort>? WorldCellChanged;
 
     public async UniTask EnsureInitializedAsync(Func<UniTask> initialize)
     {
@@ -155,7 +164,11 @@ internal sealed class DummyWorldSimulationState : IDisposable
         }
     }
 
-    public void QueueTerrainRegion(string worldCodeName, RectInt region, Action<ServerPacket> sendPacket)
+    public void QueueTerrainRegion(
+        string worldCodeName,
+        RectInt region,
+        Vector2Int playerCell,
+        Action<ServerPacket> sendPacket)
     {
         if (_disposed || !_streaming.ShouldQueueTerrainRegion(_worldCodeName ?? string.Empty, worldCodeName, region))
         {
@@ -174,7 +187,8 @@ internal sealed class DummyWorldSimulationState : IDisposable
         {
             _operations.Run(
                 "dummy_stream_terrain",
-                token => SendTerrainRegionAsync(lease, worldCodeName, region, sendPacket, request, token));
+                token => SendTerrainRegionAsync(
+                    lease, worldCodeName, region, playerCell, sendPacket, request, token));
         }
         catch
         {
@@ -190,6 +204,7 @@ internal sealed class DummyWorldSimulationState : IDisposable
         LayerLease lease,
         string worldCodeName,
         RectInt region,
+        Vector2Int playerCell,
         Action<ServerPacket> sendPacket,
         CancellationTokenSource request,
         CancellationToken supervisorToken)
@@ -214,6 +229,7 @@ internal sealed class DummyWorldSimulationState : IDisposable
                             _worldCodeName ?? string.Empty,
                             worldCodeName,
                             region,
+                            playerCell,
                             sendPacket,
                             linked.Token);
                         completed = true;
@@ -287,6 +303,8 @@ internal sealed class DummyWorldSimulationState : IDisposable
         {
             layer[serverX, serverY] = type;
         }
+
+        WorldCellChanged?.Invoke(serverX, serverY);
     }
 
     public async UniTask SendChunksAroundAsync(
@@ -320,7 +338,7 @@ internal sealed class DummyWorldSimulationState : IDisposable
                 return;
             }
 
-            if (!_streaming.NeedsStreaming(lease, playerX, playerY))
+            if (!_streaming.NeedsStreaming(playerX, playerY))
             {
                 return;
             }
@@ -364,11 +382,21 @@ internal sealed class DummyWorldSimulationState : IDisposable
         }
     }
 
+    /// <summary>
+    /// Перевезти круг прогруза в (<paramref name="playerX"/>, <paramref name="playerY"/>)
+    /// в фоне — так круг просит ход игрока: клетка шага и всё видимое давно у
+    /// клиента, и ждать переезда не нужно. Без нужды операцию не запускает.
+    /// </summary>
     public void QueueChunksAround(
         ushort playerX,
         ushort playerY,
         Action<ServerPacket> sendPacket)
     {
+        if (_disposed || Layer == null || !_streaming.NeedsStreaming(playerX, playerY))
+        {
+            return;
+        }
+
         _operations.Run(
             "dummy_stream_chunks",
             cancellationToken => QueuedStreamAsync(playerX, playerY, sendPacket, cancellationToken));
@@ -391,10 +419,110 @@ internal sealed class DummyWorldSimulationState : IDisposable
         }
     }
 
+    /// <summary>
+    /// Клетка мира изменилась: породе с туманом вокруг неё могла открыться
+    /// кромка — клиенту нужны клетки, что были навсегда чёрными. Отправляет их
+    /// в фоне; запросы соседних изменений сливаются в одну область.
+    /// </summary>
+    public void QueueFogReveal(ushort serverX, ushort serverY, Action<ServerPacket> sendPacket)
+    {
+        if (_disposed || Layer == null)
+        {
+            return;
+        }
+
+        int reach = RockFogVisibleCells.ReachCells;
+        var halo = new RectInt(serverX - reach, serverY - reach, (reach * 2) + 1, (reach * 2) + 1);
+        _pendingFogReveal = _pendingFogReveal is { } pending ? Union(pending, halo) : halo;
+        if (_fogRevealInFlight)
+        {
+            return;
+        }
+
+        _fogRevealInFlight = true;
+        try
+        {
+            _operations.Run("dummy_reveal_fog", cancellationToken => RevealFogAsync(sendPacket, cancellationToken));
+        }
+        catch
+        {
+            _fogRevealInFlight = false;
+            throw;
+        }
+    }
+
+    // Область берётся и очищается до отправки: изменение, пришедшее пока она
+    // едет, остаётся в _pendingFogReveal и подхватывается следующим витком.
+    // Виток и сброс флага разделяет только синхронный код — пропусков нет.
+    private async UniTask RevealFogAsync(Action<ServerPacket> sendPacket, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!_disposed && _pendingFogReveal is { } region)
+            {
+                _pendingFogReveal = null;
+                await DeliverInBackgroundAsync(region, sendPacket, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _disposed)
+        {
+        }
+        catch (ObjectDisposedException) when (_disposed || cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            _fogRevealInFlight = false;
+        }
+    }
+
+    // Отправка области фоном: аренда слоя, счётчик операций и ворота
+    // стриминга — как у заказа региона.
+    private async UniTask DeliverInBackgroundAsync(
+        RectInt region,
+        Action<ServerPacket> sendPacket,
+        CancellationToken cancellationToken)
+    {
+        LayerLease? lease = AcquireLayerLease();
+        if (lease == null)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _inFlightOperations);
+        try
+        {
+            using (await AcquireStreamingGateAsync(cancellationToken))
+            {
+                if (_disposed || _worldCodeName == null)
+                {
+                    return;
+                }
+
+                await _streaming.SendFogRevealAsync(lease, region, sendPacket, cancellationToken);
+            }
+        }
+        finally
+        {
+            lease.Release();
+            OnOperationCompleted();
+        }
+    }
+
+    private static RectInt Union(RectInt first, RectInt second)
+    {
+        int minX = Math.Min(first.xMin, second.xMin);
+        int minY = Math.Min(first.yMin, second.yMin);
+        int maxX = Math.Max(first.xMax, second.xMax);
+        int maxY = Math.Max(first.yMax, second.yMax);
+        return new RectInt(minX, minY, maxX - minX, maxY - minY);
+    }
+
     public void Reset()
     {
         _streaming.Reset();
         _worldCodeName = null;
+        _pendingFogReveal = null;
         DummyRequestCoordinator.CancelRequest(ref _activeOpenCancellation);
         _initialized = false;
         DisposeLayer();

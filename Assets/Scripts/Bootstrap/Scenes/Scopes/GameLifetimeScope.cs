@@ -180,6 +180,10 @@ namespace Kern.Bootstrap.Scenes
             builder.Register<ChatEventGateway>(Lifetime.Singleton);
             builder.RegisterEntryPoint<WorldLabels>().As<IWorldLabels>();
         builder.Register<ServerWindowPresenter>(Lifetime.Singleton);
+        // Разовый прогрев сборки серверных окон: на Mono первое окно
+        // сеанса иначе платит за JIT конвейера 2,5–3 с (репорты: маркет,
+        // пак-хранилище).
+        builder.RegisterEntryPoint<PacketUIWarmup>();
             builder.Register<InputBlockState>(Lifetime.Singleton).As<IInputBlocker>();
             builder.Register<ProgrammatorData>(Lifetime.Singleton);
             builder.Register<ProgrammatorTextureRegistry>(Lifetime.Singleton)

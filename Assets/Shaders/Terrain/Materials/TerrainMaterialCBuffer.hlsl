@@ -57,6 +57,10 @@ CBUFFER_START(UnityPerMaterial)
     float4 _PrismaticTintE;
     float _PremultiplyAlphaFloor;
     float _AlphaCutoff;
+    // Туман скалы (TerrainRockFog.hlsl): начало и ширина перехода в клетках от
+    // открытого грунта (клетки без clientFog), масштаб времени, ступени
+    // плотности.
+    float4 _RockFogEdge;
     float4 _FlowMap_TexelSize; // KERN-SHADER-DEAD-UNIFORM: layout — см. комментарий выше
     float4 _TerrainAtlas0_TexelSize;
     float4 _TerrainAtlas1_TexelSize;

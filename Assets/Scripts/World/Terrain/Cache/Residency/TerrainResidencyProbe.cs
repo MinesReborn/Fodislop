@@ -4,20 +4,26 @@ using System;
 using System.Collections.Generic;
 using Kern.Core;
 using Kern.Core.Interfaces;
+using Kern.World.Streaming;
 using MinesServer.Data;
 using UnityEngine;
 
 namespace Kern.World.Terrain;
 
 /// <summary>
-/// Лежат ли данные окна в памяти — и если нет, заказать их.
+/// Готовы ли данные окна к сборке — и если нет, заказать недостающее у
+/// транспорта, который это умеет.
 /// </summary>
 ///
-/// Полная резидентность (<see cref="IsWindowResident"/>) — строгий критерий
-/// «окно готово целиком». Для старта прогрузки достаточно хоть одного
+/// Готовность (<see cref="IsWindowSettled"/>) у транспорта с запросом регионов
+/// совпадает с полной резидентностью. Для старта прогрузки достаточно хоть одного
 /// доступного чанка (<see cref="HasAnyResidentData"/>): недогруженные места
 /// остаются пустыми и зарастают по мере прихода данных (ChunkLoaded → dirty →
 /// TryPatch), поэтому ждать «всё или ничего» для первого билда больше не нужно.
+///
+/// Окно террейна больше круга прогруза (WorldLoadPolicy): чанки за кругом у
+/// клиента нет и не будет. С кругом проба смотрит только чанки круга — их окно
+/// ждёт и заказывает, — а остальное собирает как темноту.
 public static class TerrainResidencyProbe
 {
     /// <summary>
@@ -38,6 +44,7 @@ public static class TerrainResidencyProbe
         private IWorldLayer<CellType>? _layer;
         private IWorldDataStorage? _storage;
         private IMapDataProvider? _mapData;
+        private WorldLoadCircle? _loadCircle;
         private int _worldWidth;
         private int _worldHeight;
         private int _chunkSize;
@@ -46,10 +53,13 @@ public static class TerrainResidencyProbe
 
         public FrameCache()
         {
-            ResidencyCallback = IsWindowResident;
+            ResidencyCallback = IsWindowSettled;
         }
 
         public Func<Vector2Int, bool> ResidencyCallback { get; }
+
+        /// <summary>Транспорт поиска умеет запрашивать недостающие чанки.</summary>
+        public bool CanFetchMissing { get; private set; }
 
         public int ChunkReads { get; private set; }
 
@@ -62,8 +72,10 @@ public static class TerrainResidencyProbe
         public void BeginFrame(
             IWorldDataStorage? storage,
             IMapDataProvider? mapData,
+            IConnectionService? connectionService,
             int windowWidth,
-            int windowHeight)
+            int windowHeight,
+            WorldLoadCircle? loadCircle = null)
         {
             _statuses.Clear();
             ChunkReads = 0;
@@ -72,19 +84,22 @@ public static class TerrainResidencyProbe
             LRUTouches = 0;
             _storage = storage;
             _mapData = mapData;
+            _loadCircle = loadCircle;
             _windowWidth = windowWidth;
             _windowHeight = windowHeight;
+            CanFetchMissing = connectionService?.CanRequestWorldRegion == true;
         }
 
-        private bool IsWindowResident(Vector2Int position) =>
-            TerrainResidencyProbe.IsWindowResident(
+        private bool IsWindowSettled(Vector2Int position) =>
+            TerrainResidencyProbe.IsWindowSettled(
                 storage: _storage,
                 mapData: _mapData,
                 connectionService: null,
                 gridPosition: position,
                 width: _windowWidth,
                 height: _windowHeight,
-                frameCache: this);
+                frameCache: this,
+                loadCircle: _loadCircle);
 
         public ChunkReadStatus ReadStatus(
             IWorldLayer<CellType> layer,
@@ -136,10 +151,17 @@ public static class TerrainResidencyProbe
     }
 
     /// <summary>
-    /// Лежит ли окно в памяти. Ничего не заказывает — этим можно щупать
-    /// промежуточные положения окна, не поднимая сетевого трафика.
+    /// Готовы ли данные окна к сборке. Ждать стоит только то, что приедет само:
+    /// чанк, который читается с диска, и — у транспорта с запросом регионов
+    /// (<see cref="IWorldRegionRequester"/>) — отсутствующий чанк. Транспорт
+    /// без запроса присылает чанки сам и только вокруг игрока, поэтому у него
+    /// отсутствующий чанк окно не задерживает: иначе окно навсегда оставалось
+    /// на первом месте, а дальше экран был чёрным.
+    ///
+    /// Ничего не заказывает — этим можно щупать промежуточные положения окна,
+    /// не поднимая сетевого трафика.
     /// </summary>
-    public static bool IsWindowResident(
+    public static bool IsWindowSettled(
         IWorldDataStorage? storage,
         IMapDataProvider? mapData,
         Vector2Int gridPosition,
@@ -148,26 +170,33 @@ public static class TerrainResidencyProbe
         Probe(storage, mapData, null, gridPosition, width, height);
 
     /// <summary>
-    /// То же самое, но недостающие чанки заказываются у сервера.
+    /// То же самое, но недостающие чанки заказываются у транспорта, который
+    /// умеет их запрашивать, — и только у него они задерживают окно.
     /// </summary>
-    public static bool IsWindowResident(
-        IWorldDataStorage? storage,
-        IMapDataProvider? mapData,
-        IConnectionService? connectionService,
-        Vector2Int gridPosition,
-        int width,
-        int height) =>
-        Probe(storage, mapData, connectionService, gridPosition, width, height);
-
-    internal static bool IsWindowResident(
+    /// <remarks>
+    /// loadCircle — круг прогруза в серверных клетках: окно ждёт и заказывает
+    /// только чанки, которые его задевают. Без круга — все чанки окна.
+    /// </remarks>
+    public static bool IsWindowSettled(
         IWorldDataStorage? storage,
         IMapDataProvider? mapData,
         IConnectionService? connectionService,
         Vector2Int gridPosition,
         int width,
         int height,
-        FrameCache frameCache) =>
-        Probe(storage, mapData, connectionService, gridPosition, width, height, frameCache);
+        WorldLoadCircle? loadCircle = null) =>
+        Probe(storage, mapData, connectionService, gridPosition, width, height, loadCircle: loadCircle);
+
+    internal static bool IsWindowSettled(
+        IWorldDataStorage? storage,
+        IMapDataProvider? mapData,
+        IConnectionService? connectionService,
+        Vector2Int gridPosition,
+        int width,
+        int height,
+        FrameCache frameCache,
+        WorldLoadCircle? loadCircle = null) =>
+        Probe(storage, mapData, connectionService, gridPosition, width, height, frameCache, loadCircle: loadCircle);
 
     internal static void TouchWindow(
         IWorldDataStorage? storage,
@@ -226,7 +255,8 @@ public static class TerrainResidencyProbe
         int width,
         int height,
         FrameCache? frameCache = null,
-        bool refreshLRU = false)
+        bool refreshLRU = false,
+        WorldLoadCircle? loadCircle = null)
     {
         frameCache?.RecordProbe();
         WindowChunkGeom geom = WindowChunkGeom.Compute(storage, mapData, gridPosition, width, height);
@@ -241,17 +271,34 @@ public static class TerrainResidencyProbe
         }
 
         frameCache?.PrepareLayer(geom.Layer, geom.WorldWidth, geom.WorldHeight);
-        bool resident = true;
+
+        // Ждать отсутствующий чанк имеет смысл, лишь пока транспорт привезёт
+        // его по запросу; чтение с диска заканчивается и само.
+        bool canFetchMissing = frameCache != null
+            ? frameCache.CanFetchMissing
+            : connectionService?.CanRequestWorldRegion == true;
+        int chunkSize = geom.Layer.ChunkSize;
+        bool settled = true;
         bool missing = false;
         for (int chunkX = geom.FirstChunkX; chunkX <= geom.LastChunkX; chunkX++)
         {
             for (int chunkY = geom.FirstChunkY; chunkY <= geom.LastChunkY; chunkY++)
             {
+                // Чанк за кругом прогруза у клиента не появится: окно его не
+                // ждёт и не заказывает, клетки остаются темнотой.
+                if (loadCircle is { } circle &&
+                    !circle.IntersectsRect(chunkX * chunkSize, chunkY * chunkSize, chunkSize, chunkSize))
+                {
+                    continue;
+                }
+
                 int chunkIndex = chunkY + (chunkX * geom.Layer.HeightChunks);
                 ChunkReadStatus status = frameCache == null
                     ? geom.ReadChunk(chunkX, chunkY, touchLRU: true).Status
                     : frameCache.ReadStatus(geom.Layer, chunkIndex, refreshLRU);
-                resident &= status == ChunkReadStatus.Available;
+                settled &= canFetchMissing
+                    ? status == ChunkReadStatus.Available
+                    : status != ChunkReadStatus.Loading;
                 missing |= status == ChunkReadStatus.Missing;
             }
         }
@@ -261,21 +308,51 @@ public static class TerrainResidencyProbe
             // Заказ выравнивается по границам чанков и берётся с запасом в
             // чанк во все стороны, поэтому повторный запрос не сбрасывает
             // ещё идущую загрузку на каждом шаге камеры.
-            int chunkSize = geom.Layer.ChunkSize;
             int requestMinX = Mathf.Max(0, (geom.FirstChunkX - 1) * chunkSize);
             int requestMinY = Mathf.Max(0, (geom.FirstChunkY - 1) * chunkSize);
             int requestMaxX = Mathf.Min(geom.WorldWidth - 1, ((geom.LastChunkX + 2) * chunkSize) - 1);
             int requestMaxY = Mathf.Min(geom.WorldHeight - 1, ((geom.LastChunkY + 2) * chunkSize) - 1);
-            requester.RequestWorldRegion(
-                geom.WorldCodeName,
-                new RectInt(
-                    requestMinX,
-                    requestMinY,
-                    requestMaxX - requestMinX + 1,
-                    requestMaxY - requestMinY + 1));
+            if (loadCircle is { } requestCircle)
+            {
+                // За кругом транспорт всё равно ничего не пришлёт: заказ
+                // обрезается по чанкам круга.
+                (int circleMinX, int circleMaxX) = ChunkSpan(requestCircle.Center.x, requestCircle.RadiusCells, chunkSize);
+                (int circleMinY, int circleMaxY) = ChunkSpan(requestCircle.Center.y, requestCircle.RadiusCells, chunkSize);
+                requestMinX = Math.Max(requestMinX, circleMinX);
+                requestMinY = Math.Max(requestMinY, circleMinY);
+                requestMaxX = Math.Min(requestMaxX, circleMaxX);
+                requestMaxY = Math.Min(requestMaxY, circleMaxY);
+            }
+
+            if (requestMaxX >= requestMinX && requestMaxY >= requestMinY)
+            {
+                requester.RequestWorldRegion(
+                    geom.WorldCodeName,
+                    new RectInt(
+                        requestMinX,
+                        requestMinY,
+                        requestMaxX - requestMinX + 1,
+                        requestMaxY - requestMinY + 1));
+            }
         }
 
-        return resident;
+        return settled;
+    }
+
+    // Прямоугольник клеток, в который ложатся чанки, задевающие отрезок
+    // [center − radius, center + radius].
+    private static (int MinCell, int MaxCell) ChunkSpan(int center, int radius, int chunkSize)
+    {
+        int firstChunk = FloorDiv(center - radius, chunkSize);
+        int lastChunk = FloorDiv(center + radius, chunkSize);
+        return (firstChunk * chunkSize, ((lastChunk + 1) * chunkSize) - 1);
+    }
+
+    private static int FloorDiv(int value, int divisor)
+    {
+        return value >= 0
+            ? value / divisor
+            : -((-value + divisor - 1) / divisor);
     }
 
     /// <summary>

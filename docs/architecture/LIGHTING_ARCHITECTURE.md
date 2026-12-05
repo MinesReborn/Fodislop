@@ -14,7 +14,10 @@ Camera / Player
     ↓
 TerrainViewportCalculator
     ↓
-StreamingGovernor → resident window / target origin
+StreamingGovernor → target origin
+    ↓
+TerrainResidencyProbe → window data ready to build: on-disk chunk reads finished;
+missing chunks wait only on a transport that accepts region requests
     ↓
 MapRegionProcessor → WorldLayer.SetRegion
     ↓
