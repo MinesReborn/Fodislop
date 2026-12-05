@@ -75,8 +75,6 @@ public sealed class AssetBatchDispatcherTests
 
         public bool IsWorldStartupPending => false;
 
-        public bool IsDummy => false;
-
         public void Connect()
         {
         }

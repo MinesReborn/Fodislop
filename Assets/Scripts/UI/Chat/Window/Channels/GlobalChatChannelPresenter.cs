@@ -222,6 +222,7 @@ internal sealed class GlobalChatChannelPresenter
             return;
         }
 
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
         ScrollView scroll = _view.ChatListScroll;
         scroll.Clear();
         foreach (var (tag, name, lastMessage) in packet.Chats)
@@ -258,7 +259,13 @@ internal sealed class GlobalChatChannelPresenter
         }
 
         SetChatListShown(true);
+        Kern.Diagnostics.Frames.FrameEventLog.Record(
+            $"Chat.RenderChatList {MillisecondsSince(start):F1} ms ({packet.Chats.Count} каналов)");
     }
+
+    private static double MillisecondsSince(long startTimestamp) =>
+        (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 /
+        System.Diagnostics.Stopwatch.Frequency;
 
     // История активного канала тем же запросом, каким она грузится на входе;
     // после отправки сверяет ленту с сервером, повторы лента отсеет.

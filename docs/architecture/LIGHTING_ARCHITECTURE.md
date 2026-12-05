@@ -128,7 +128,7 @@ TerrainRenderer
   ├── TerrainCellBuilder         — cell buffer fill, door overlay index
   └── TerrainCellBuffers         — ushort per cell (both layers) + 256-row type table
 
-DummyMapStreamer
+Connection transport (`IWorldRegionRequester`)
   ├── StreamingGovernor          — target window
   ├── WorldLayer.ReadChunk        — chunk source
   └── MapRegion packet            — delivery to client storage
@@ -706,9 +706,9 @@ it does not change rays or quality. Production GPU/performance acceptance remain
 
 `StreamingGovernor` advances the target origin by the policy quantum when the viewport approaches the prefetch margin. Terrain and lighting therefore still have discrete origin transitions, even though movement itself is continuous.
 
-Terrain requests its actual target plus halo through the optional `IWorldRegionRequester` capability of the offline transport. The player-centred streaming window alone does not guarantee terrain coverage. Cold client chunks are requested with nonblocking `ReadChunk` before readiness is evaluated. Presentation follows the current camera within the committed cache while a new window is pending.
+Terrain requests its actual target plus halo through the optional `IWorldRegionRequester` capability of the active connection transport. The player-centred streaming window alone does not guarantee terrain coverage. Cold client chunks are requested with nonblocking `ReadChunk` before readiness is evaluated. Presentation follows the current camera within the committed cache while a new window is pending.
 
-`DummyMapStreamer.SendMapWindowAsync` is shared by player-centred and explicit terrain requests. It starts the missing disk reads before awaiting them and prepares one atomic packet. There is no artificial yield per four prepared chunks; packet delivery and `WorldLayer.SetRegion` remain batch/synchronous. Cancellation or a failed read prevents partial publication. This fixes forced waiting, not the full static-solve cost.
+The offline map streamer that previously answered these requests (`DummyMapStreamer.SendMapWindowAsync`) was removed together with the dummy transport. Online terrain-region requests now depend on the server implementing the same `MapRegion` delivery.
 
 ## Non-negotiable invariants
 

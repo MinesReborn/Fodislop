@@ -155,21 +155,18 @@ Physical ownership and asmdefs are listed in `repository-map.md`. Contracts
 are module-local neutral APIs with asmrefs to `Kern.Contracts`; diagnostics
 implementation lives in `Kern.Diagnostics`, not in the contract assembly.
 Authoring texture categories are independent of published identities: the
-texture delivery catalog maps them explicitly and separates client-embedded
-textures from the local DummyWorld asset set. Online world assets still come
-from the server manifest.
+texture delivery catalog maps them explicitly and marks client-embedded
+textures `Embedded`. Online world assets come from the server manifest.
 
 ### Networking and caching
 
-Fresh configuration selects dummy/offline transport. Real transport uses the
-configured `ServerHost`/`ServerPort`; development defaults are `127.0.0.1:8090`
-and HTTP API port `5460` (`ClientConfigurationDefaults`). A public endpoint and
-an automated production-endpoint build gate are not supplied by those defaults.
+Configuration always selects the real transport using the configured
+`ServerHost`/`ServerPort`; defaults are `test.mines3.firetype.ru:9090` and HTTP
+API port `5460` (`ClientConfigurationDefaults`). A public endpoint and an
+automated production-endpoint build gate are not supplied by those defaults.
 
 Authentication is a menu flow. `MenuGate` handles sign-in and first-run
 onboarding on top of the initialized menu; `GameTokenStore` retains credentials.
-The dummy connection models the game server and does not act as an external
-identity provider.
 
 `WorldInit` supplies the world asset manifest for textures, sprites, and FMOD
 banks. `AssetManifestSynchronizer` verifies persistent files against the
@@ -186,11 +183,6 @@ world manifest.
 `PacketHandler` only dispatches packets to processors and owns subscriptions. It
 must not contain UI, scene managers, or player state. Packet logic belongs in
 `Networking/Processing/*` and updates models, gateways, and domain services.
-
-`DummyConnection` is the dummy transport. On each `Connect()` lifecycle it
-samples `IDummyScenarioSettings` and applies one scenario to that connection
-attempt: the default happy path, authentication rejection, disconnect during
-handshake, handshake timeout, or world-init timeout.
 
 ### UI Toolkit
 
@@ -401,12 +393,11 @@ through its explicit close/cancel controls.
 ## 5. Critical invariants
 
 1. Rendering waits for `MapStorage.IsReady` after `WorldInitPacket`.
-2. Dummy cell configurations exist before `WorldInitPacket`.
-3. Coordinate conversion preserves server top-left Y-down semantics.
-4. Manifest-delivered world assets are streamed/staged outside `Resources`;
+2. Coordinate conversion preserves server top-left Y-down semantics.
+3. Manifest-delivered world assets are streamed/staged outside `Resources`;
    `Resources` remains for assets intentionally loaded by runtime path.
-5. Lifecycle methods do not resolve containers.
-6. Window teardown tolerates a destroyed `UIDocument`; cleanup must not break
+4. Lifecycle methods do not resolve containers.
+5. Window teardown tolerates a destroyed `UIDocument`; cleanup must not break
    `OnDestroy`.
 7. Terrain animation speed is valid for a single frame; `FrameOffset = 0` is valid.
 8. Input blocking is only through `IInputBlocker`, and mouse conversion uses
@@ -434,8 +425,9 @@ A source-only lint result or compilation alone does not prove those checks ran.
 Dead-member counts are
 an architectural debt budget, not permission to add public dead APIs.
 
-PlayMode tests use `PlayModeHarness`, offline authentication, virtual input, and
-deterministic `IDummyClock`. Soak tests are separate from ordinary PlayMode runs.
+PlayMode tests use `PlayModeHarness` and virtual input. World-dependent suites
+that previously ran against the in-process dummy transport were removed with it;
+offline world simulation is no longer available to tests.
 `dotnet build` verifies syntax and types only; gameplay requires PlayMode or Unity
 MCP verification when explicitly authorized.
 

@@ -192,10 +192,23 @@ namespace Kern.Game.Events.Playback
                 return;
             }
 
-            IVisualEffectSlot? slot = packet.EffectType == global::MinesServer.Data.VisualEffect.Crystal &&
-                CrystalCollectionVariant == CrystalCollectionVisualVariant.SourceMineralAtlas
-                ? _visualEffectService.Acquire(SourceCrystalSortingOrder)
-                : _visualEffectService.Acquire();
+            IVisualEffectSlot? slot;
+            if (packet.EffectType == global::MinesServer.Data.VisualEffect.Crystal &&
+                CrystalCollectionVariant == CrystalCollectionVisualVariant.SourceMineralAtlas)
+            {
+                slot = _visualEffectService.Acquire(SourceCrystalSortingOrder);
+            }
+            else if ((byte)packet.EffectType == ServerVisualEvent.PlaceDenyVisualEffectValue)
+            {
+                // Маркер запрета установки рисуется в оверлей-полосе: хэндл с
+                // порядком >= 600 уходит в оверлей-батч и виден поверх пород
+                // переднего плана, зданий и самой голограммы.
+                slot = _visualEffectService.Acquire(RenderingConstants.PLACE_DENY_SORTING_ORDER);
+            }
+            else
+            {
+                slot = _visualEffectService.Acquire();
+            }
 
             var effect = new ServerVisualEvent(
                 packet,
@@ -294,6 +307,15 @@ namespace Kern.Game.Events.Playback
                     _activeEffects.Add(effect);
                 }
 
+                return true;
+            }
+
+            // C-190: сам луч-молнию рисует GunShot (пакет выстрела), а пакет C190
+            // несёт только факт применения. Спрайта эффекта у сервера нет, и
+            // короткое имя «c190» в манифесте коллидирует с иконкой предмета
+            // Visual/Items/c190.png — без этого фильтра иконка рисовалась на земле.
+            if (packet.EffectType == global::MinesServer.Data.VisualEffect.C190)
+            {
                 return true;
             }
 
@@ -456,12 +478,12 @@ namespace Kern.Game.Events.Playback
                 return;
             }
 
-            if (!_presentationState.IsStable)
-            {
-                _pendingVisualPackets.Clear();
-                return;
-            }
-
+            // Принятые пакеты дорисовываются всегда. Пакеты приходят залпом,
+            // и телепорт в одном залпе с эффектом (смерть -> респаун) уводит
+            // презентацию из Stable до ближайшего Update: прежняя очистка
+            // очереди молча теряла такие эффекты, и спрайт смерти показывался
+            // только при первом попадании в удачный тайминг. Новые пакеты во
+            // время нестабильности по-прежнему отсекает гейт в PlayEffect.
             while (_pendingVisualPackets.Count > 0)
             {
                 VisualPacket packet = _pendingVisualPackets.Dequeue();

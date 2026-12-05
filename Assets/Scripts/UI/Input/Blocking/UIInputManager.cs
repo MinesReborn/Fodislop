@@ -18,6 +18,11 @@ public sealed class UIInputManager
 
     public bool IsProgrammatorOpen { get; set; }
 
+    // Игрок печатает в текстовом поле HUD вне чата (имя метки на карте). Как фокус
+    // чата: пока поле в фокусе, игровые клавиши молчат — буквы идут в имя, а не
+    // в робота, карту и чат.
+    public bool IsTextInputFocused { get; set; }
+
     // Идёт перехват новой клавиши на вкладке «Управление»: игровые хоткеи
     // (IPlayerInput) и Escape меню паузы на это время молчат, нажатие —
     // это выбор бинда, а не действие.
@@ -33,7 +38,7 @@ public sealed class UIInputManager
     }
 
     public bool IsInputBlocked =>
-        IsModalOpen || IsChatFocused || IsPauseMenuOpen || IsProgrammatorOpen;
+        IsModalOpen || IsChatFocused || IsTextInputFocused || IsPauseMenuOpen || IsProgrammatorOpen;
 
     // Escape за кадр обрабатывает ровно один владелец. Порядок Update между
     // чатом и меню паузы не задан: без этого одно нажатие закрывало чат и тут

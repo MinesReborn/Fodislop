@@ -42,7 +42,8 @@ public interface ILocalPlayer
 
     void ResetServerPosition();
 
-    void ConfirmDigAction(ushort x, ushort y);
+    // Подтверждение копания (Bz от своего бота в VisualPacketProcessor).
+    void ConfirmDigAction();
 
     // Направление, в котором клиент сам копал эту клетку последним.
     bool TryGetDigDirection(ushort x, ushort y, out Direction direction);

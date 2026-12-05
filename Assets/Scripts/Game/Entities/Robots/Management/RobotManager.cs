@@ -210,8 +210,21 @@ public sealed class RobotManager : IRobotService
             return;
         }
 
+        // Поворот локального робота клиент ведёт сам: шаги и явные повороты
+        // сами ставят TargetAngle. Снапшотный поворот сервера — запоздалое
+        // эхо со старым направлением (бродкасты поворота идут через
+        // ThrottledRotateBroadcast с задержкой и дубликами), на быстром
+        // развороте оно заворачивало визуал назад ("робот едет задом").
+        // Логическое LastSentDirection эти снапшоты обновляют отдельно,
+        // путь коррекций не затронут. Чужим роботам снапшотный поворот
+        // нужен — для них это единственный источник ориентации.
+        bool isLocalPlayer = _localPlayer.Current is { } local && local.BotId == botId;
+        if (!isLocalPlayer)
+        {
+            robot.SetRotation(rotation);
+        }
+
         robot.SetPosition(x, y);
-        robot.SetRotation(rotation);
         _lastSeenAt[botId] = Time.unscaledTime;
     }
 

@@ -101,7 +101,8 @@ namespace Kern.UI.Inventory
             }
 
             // TAB отдан глобальному чату (GlobalChatUI); инвентарь открывается на I.
-            if (Keyboard.current.iKey.wasPressedThisFrame && !_uiInput.IsChatFocused)
+            // Буква I в другом текстовом поле HUD (имя метки карты) — печать, не переключение.
+            if (Keyboard.current.iKey.wasPressedThisFrame && !_uiInput.IsChatFocused && !_uiInput.IsTextInputFocused)
             {
                 ToggleInventory();
             }
@@ -293,6 +294,7 @@ namespace Kern.UI.Inventory
 
         private void RebuildSlots()
         {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
             _slots.Clear();
             FillSlots(_hotbarSlots, ROWCOUNT);
             FillSlots(_fullSlots, int.MaxValue);
@@ -302,7 +304,15 @@ namespace Kern.UI.Inventory
 
             _slots.ApplySelection();
             ApplyInventoryMode();
+            // Диагностика фризов: пересборка слотов редко, но полностью
+            // перестраивает поддерево панели — попадает в стэлл-отчёт.
+            Kern.Diagnostics.Frames.FrameEventLog.Record(
+                $"InventoryView.RebuildSlots {MillisecondsSince(start):F1} ms");
         }
+
+        private static double MillisecondsSince(long startTimestamp) =>
+            (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 /
+            System.Diagnostics.Stopwatch.Frequency;
 
         // Название и описание предмета приходят с сервера MinesServer пакетом
         // SelectItemPacket уже ПОСЛЕ локального выбора: без этой перерисовки

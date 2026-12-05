@@ -1,0 +1,29 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using MinesServer.Data;
+using UnityEngine;
+
+namespace Kern.Core.Interfaces;
+
+/// <summary>
+/// Здание, о котором клиент уже узнал от сервера (пакет BuildingPacket). Такие
+/// здания — единственные, что можно показывать на карте: сервер не выдаёт
+/// здания дальше двух чанков от игрока, поэтому «известное» означает
+/// «виденное». Владельца пакет не несёт — только клан.
+/// </summary>
+public readonly record struct KnownBuilding(Vector2Int Cell, BuildingType Type, byte Variant, byte Clan);
+
+/// <summary>Снимок зданий, известных клиенту на данный момент.</summary>
+public interface IKnownBuildingsReader
+{
+    IReadOnlyCollection<KnownBuilding> Snapshot();
+}
+
+/// <summary>Состав известных зданий изменился: новое здание, снятое, новые данные или сброс
+/// на WorldInit. Повторные пакеты по уже известному зданию без изменений событие не поднимают.</summary>
+public interface IKnownBuildingsChanges
+{
+    event Action? Changed;
+}
