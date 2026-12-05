@@ -687,5 +687,7 @@
   "hud.map.kind.clan": "Clan HQ",
   "hud.map.kind.other": "Building",
   "hud.map.kind.observatory": "Observatory",
-  "hud.map.kind.work_center": "Work center"
+  "hud.map.kind.work_center": "Work center",
+  "mainmenu.dummy": "DUMMY",
+  "hud.map_mark_pin": "My marker"
 }

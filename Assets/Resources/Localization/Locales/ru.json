@@ -687,5 +687,7 @@
   "hud.map.kind.clan": "Штаб клана",
   "hud.map.kind.other": "Здание",
   "hud.map.kind.observatory": "Обсерватория",
-  "hud.map.kind.work_center": "Рабочий центр"
+  "hud.map.kind.work_center": "Рабочий центр",
+  "mainmenu.dummy": "DUMMY",
+  "hud.map_mark_pin": "Моя метка"
 }

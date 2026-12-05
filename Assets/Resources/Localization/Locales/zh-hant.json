@@ -687,5 +687,7 @@
   "hud.map.kind.clan": "公會總部",
   "hud.map.kind.other": "建築",
   "hud.map.kind.observatory": "天文台",
-  "hud.map.kind.work_center": "工作中心"
+  "hud.map.kind.work_center": "工作中心",
+  "mainmenu.dummy": "本機模式",
+  "hud.map_mark_pin": "我的標記"
 }
