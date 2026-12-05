@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Kern;
@@ -12,27 +11,32 @@ using UnityEngine;
 
 namespace Kern.Networking.Dummy;
 
+/// <summary>
+/// Подкачка мира клиенту: круг прогруза вокруг игрока (WorldLoadPolicy) и
+/// заказы регионов от окна террейна. Что клиент уже получил, помнит
+/// резидентность (<see cref="Residency"/>); обе дороги отправки сводятся к
+/// одной — дослать новые клетки круга.
+/// </summary>
 internal sealed class DummyWorldStreamingCoordinator
 {
-    private readonly HashSet<int> _sentMapChunks = new();
-    private StreamingWindow _residentWindow = new(UnityEngine.Vector2Int.one * int.MinValue, UnityEngine.Vector2Int.zero);
+    private readonly DummyClientResidency _residency = new();
     private CancellationTokenSource? _activeStreamingRequest;
     private CancellationTokenSource? _terrainRequestCancellation;
     private RectInt? _requestedTerrainRegion;
+
+    public DummyClientResidency Residency => _residency;
 
     public void Reset()
     {
         DummyRequestCoordinator.CancelRequest(ref _terrainRequestCancellation);
         _requestedTerrainRegion = null;
         DummyRequestCoordinator.CancelRequest(ref _activeStreamingRequest);
-        _sentMapChunks.Clear();
-        _residentWindow = new StreamingWindow(UnityEngine.Vector2Int.one * int.MinValue, UnityEngine.Vector2Int.zero);
+        _residency.Clear();
     }
 
     public void ResetWindow()
     {
-        _sentMapChunks.Clear();
-        _residentWindow = new StreamingWindow(UnityEngine.Vector2Int.one * int.MinValue, UnityEngine.Vector2Int.zero);
+        _residency.Clear();
     }
 
     public void CancelTerrainRequest()
@@ -55,6 +59,10 @@ internal sealed class DummyWorldStreamingCoordinator
     /// Покрытие вместо равенства: пока уже заказанный прямоугольник содержит
     /// нужный, новый запрос не нужен — данные и так едут. Шагнули за его край
     /// — тогда заказываем заново.
+    ///
+    /// Выполненный запрос накрывает область так же, как идущий: клетки круга
+    /// в нём уже у клиента, а новые — за кругом — привезёт переезд круга или
+    /// раскрытие кромки тумана после копки, не повторный заказ.
     public bool ShouldQueueTerrainRegion(string currentWorldCodeName, string targetWorldCodeName, RectInt region)
     {
         if (currentWorldCodeName != targetWorldCodeName || region.width <= 0 || region.height <= 0)
@@ -90,11 +98,17 @@ internal sealed class DummyWorldStreamingCoordinator
         }
     }
 
+    /// <summary>
+    /// Заказ окна террейна: дослать новые клетки круга в прямоугольнике заказа.
+    /// Круга ещё не было — стартовую отправку отменили, — его центром ставится
+    /// игрок.
+    /// </summary>
     public async UniTask SendTerrainRegionAsync(
         LayerLease lease,
         string currentWorldCodeName,
         string worldCodeName,
         RectInt region,
+        Vector2Int playerCell,
         Action<ServerPacket> sendPacket,
         CancellationToken cancellationToken)
     {
@@ -104,16 +118,51 @@ internal sealed class DummyWorldStreamingCoordinator
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        await DummyMapStreamer.SendMapWindowAsync(
+        if (!_residency.HasSynced)
+        {
+            _residency.CompleteSync(playerCell.x, playerCell.y);
+        }
+
+        await DummyMapStreamer.DeliverAsync(
             lease.Layer,
-            _sentMapChunks,
-            new StreamingWindow(region.position, region.size),
+            _residency,
+            region,
+            ResidencyCircle,
             sendPacket,
             cancellationToken);
     }
 
-    public bool NeedsStreaming(LayerLease lease, ushort playerX, ushort playerY) =>
-        DummyMapStreamer.NeedsStreaming(lease.Layer, _residentWindow, playerX, playerY);
+    /// <summary>
+    /// Копка открыла породе с туманом кромку: дослать клиенту клетки области,
+    /// что были навсегда чёрными. Нечего раскрывать, пока круг не приезжал.
+    /// </summary>
+    public async UniTask SendFogRevealAsync(
+        LayerLease lease,
+        RectInt region,
+        Action<ServerPacket> sendPacket,
+        CancellationToken cancellationToken)
+    {
+        if (!_residency.HasSynced)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await DummyMapStreamer.DeliverAsync(
+            lease.Layer,
+            _residency,
+            region,
+            ResidencyCircle,
+            sendPacket,
+            cancellationToken,
+            reconsiderDark: true);
+    }
+
+    /// <summary>
+    /// Кругу пора переехать: игрок ушёл от его центра дальше шага переезда.
+    /// </summary>
+    public bool NeedsStreaming(int playerX, int playerY) =>
+        _residency.NeedsSync(playerX, playerY);
 
     public CancellationTokenSource BeginStreamingRequest(CancellationToken parentToken)
     {
@@ -128,12 +177,17 @@ internal sealed class DummyWorldStreamingCoordinator
         DummyRequestCoordinator.TryCompleteRequest(ref _activeStreamingRequest, requestCancellation);
     }
 
+    /// <summary>
+    /// Перевезти круг прогруза в (<paramref name="playerX"/>, <paramref name="playerY"/>):
+    /// клиент получает все новые клетки круга — всё видимое в нём, что ещё не
+    /// отправлено.
+    /// </summary>
     public async UniTask SendChunksAroundAsync(
         LayerLease lease,
         string currentWorldCodeName,
         string worldCodeName,
-        ushort playerX,
-        ushort playerY,
+        int playerX,
+        int playerY,
         Action<ServerPacket> sendPacket,
         CancellationToken cancellationToken)
     {
@@ -143,15 +197,24 @@ internal sealed class DummyWorldStreamingCoordinator
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        if (!_residency.NeedsSync(playerX, playerY))
+        {
+            return;
+        }
 
-        _residentWindow = await DummyMapStreamer.SendMapChunksAroundAsync(
+        var circle = new WorldLoadCircle(new Vector2Int(playerX, playerY), WorldLoadPolicy.RadiusCells);
+        await DummyMapStreamer.DeliverAsync(
             lease.Layer,
-            _sentMapChunks,
-            _residentWindow,
-            playerX,
-            playerY,
+            _residency,
+            DummyMapStreamer.CircleRegion(circle),
+            circle,
             sendPacket,
             cancellationToken);
+
+        // Центр переезжает только вслед за отправкой: отменённый переезд
+        // остаётся нужным, и следующий шаг игрока его повторит.
+        _residency.RetainAround(circle, lease.Layer.ChunkSize, lease.Layer.HeightChunks);
+        _residency.CompleteSync(playerX, playerY);
     }
 
     public async UniTask<bool> EnsureCellAvailableAsync(
@@ -177,4 +240,7 @@ internal sealed class DummyWorldStreamingCoordinator
 
         return result.Status == ChunkReadStatus.Available && !isDisposed();
     }
+
+    private WorldLoadCircle ResidencyCircle =>
+        new(_residency.SyncCenter, WorldLoadPolicy.RadiusCells);
 }

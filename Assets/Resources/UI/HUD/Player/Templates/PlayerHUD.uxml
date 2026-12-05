@@ -40,9 +40,11 @@
                             <ui:VisualElement name="ClanIcon" class="clan-btn__icon" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Label name="PlayerIdLabel" class="pid" text="" />
-                        <ui:Label name="NicknameLabel" class="nick" text="---" />
-                        <!-- Тотальный уровень робота (LevelPacket) — моно у ника -->
-                        <ui:Label name="LevelLabel" class="lvl-tag" text="" picking-mode="Ignore" />
+                        <!-- Ник и уровень столбцом: уровень — моно под ником -->
+                        <ui:VisualElement class="player-name">
+                            <ui:Label name="NicknameLabel" class="nick" text="---" />
+                            <ui:Label name="LevelLabel" class="lvl-tag" text="" picking-mode="Ignore" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <!-- Прочность: 20 точек по 5 % и крупное число, единица мелко сверху -->
                     <ui:VisualElement class="hp" tooltip="hud.tooltip.hp">

@@ -24,6 +24,7 @@ using UnityEngine;
 public class PlayerStepSelectorTests
 {
     private static readonly Vector2Int s_up = new(0, 1);
+    private static readonly Vector2Int s_down = new(0, -1);
     private static readonly Vector2Int s_left = new(-1, 0);
     private static readonly Vector2Int s_right = new(1, 0);
 
@@ -345,11 +346,25 @@ public class PlayerStepSelectorTests
 
         Assert.That(
             ObstacleDetourPlanner.TryPlanFirstStep(
-                world.Robot, serverUp, Vector2Int.zero, new Vector2Int(-1, 0), world, world, out Vector2Int keepLeft),
+                world.Robot,
+                serverUp,
+                Vector2Int.zero,
+                new Vector2Int(-1, 0),
+                ReadOnlySpan<Vector2Int>.Empty,
+                world,
+                world,
+                out Vector2Int keepLeft),
             Is.True);
         Assert.That(
             ObstacleDetourPlanner.TryPlanFirstStep(
-                world.Robot, serverUp, Vector2Int.zero, new Vector2Int(1, 0), world, world, out Vector2Int keepRight),
+                world.Robot,
+                serverUp,
+                Vector2Int.zero,
+                new Vector2Int(1, 0),
+                ReadOnlySpan<Vector2Int>.Empty,
+                world,
+                world,
+                out Vector2Int keepRight),
             Is.True);
 
         Assert.That(keepLeft, Is.EqualTo(new Vector2Int(-1, 0)));
@@ -372,6 +387,168 @@ public class PlayerStepSelectorTests
         Vector2Int moved = world.Robot - start;
         int progress = -moved.y + -moved.x;   // вверх (y−) плюс влево (x−)
         Assert.That(progress, Is.GreaterThanOrEqualTo(1), $"The robot is stuck at {world.Robot}.");
+    }
+
+    [Test]
+    public void Planner_ClosedCell_IsNeitherCrossedNorATarget()
+    {
+        var world = new GridWorld(
+            ".........",
+            ".........",
+            "....#....",
+            "....@....",
+            ".........");
+        Vector2Int serverUp = new(0, -1);
+        Vector2Int left = new(-1, 0);
+
+        // Стороны равны и слева прошлая выбранная сторона; закрытая клетка
+        // слева вынуждает обход идти вправо.
+        Assert.That(
+            ObstacleDetourPlanner.TryPlanFirstStep(
+                world.Robot,
+                serverUp,
+                Vector2Int.zero,
+                left,
+                new[] { world.Robot + left },
+                world,
+                world,
+                out Vector2Int step),
+            Is.True);
+        Assert.That(step, Is.EqualTo(new Vector2Int(1, 0)));
+    }
+
+    [Test]
+    public void Diagonal_DeadEndPocket_BacksOutInsteadOfOscillating()
+    {
+        // Карман глубиной в две клетки: вниз и вправо порода. Обход выходит
+        // вверх; скольжение по открытой оси возвращало робота на дно, и он
+        // ходил вверх-вниз, пока клавиши удержаны.
+        var world = new GridWorld(
+            "#########",
+            ".........",
+            "####.####",
+            "####@####",
+            "#########");
+
+        List<Vector2Int> steps = world.Walk(Diagonal(s_down, s_right), 4, autoDig: false, assist: true);
+
+        Assert.That(steps, Is.EqualTo(new[] { s_up, s_up, s_right, s_right }));
+    }
+
+    [Test]
+    public void Diagonal_DeadEndPocket_SlidesToTheBottomThenBacksOut()
+    {
+        // Вход в карман по S+D: первое скольжение уходит на дно, дальше робот
+        // выходит из кармана и идёт вправо по тоннелю, а не назад на дно.
+        var world = new GridWorld(
+            "#########",
+            ".........",
+            "####@####",
+            "####.####",
+            "#########");
+
+        List<Vector2Int> steps = world.Walk(Diagonal(s_down, s_right), 4, autoDig: false, assist: true);
+
+        Assert.That(steps, Is.EqualTo(new[] { s_down, s_up, s_up, s_right }));
+    }
+
+    [Test]
+    public void Diagonal_DeadEndPocket_Mirrored_BacksOutInsteadOfOscillating()
+    {
+        // Тот же карман, направленный вверх: W+A у грани мира.
+        var world = new GridWorld(
+            "####@####",
+            "####.####",
+            ".........",
+            "#########");
+
+        List<Vector2Int> steps = world.Walk(Diagonal(s_up, s_left), 4, autoDig: false, assist: true);
+
+        Assert.That(steps, Is.EqualTo(new[] { s_down, s_down, s_left, s_left }));
+    }
+
+    [Test]
+    public void Diagonal_TwoNooksAtACorner_LeavesTheCornerInsteadOfPendulum()
+    {
+        // Угол: ниши в одну клетку снизу и справа, выход — вверх и по тоннелю
+        // вправо. Обход возвращал робота из ниши в угол, а змейка уводила из
+        // угла в нишу и обратно — без конца.
+        var world = new GridWorld(
+            ".........",
+            "###.#####",
+            "###@.####",
+            "###.#####",
+            "#########");
+
+        List<Vector2Int> steps = world.Walk(Diagonal(s_down, s_right), 6, autoDig: false, assist: true);
+
+        Assert.That(steps, Is.EqualTo(new[] { s_down, s_up, s_right, s_left, s_up, s_up }));
+    }
+
+    [Test]
+    public void Diagonal_DeadEndPocket_DugOpenWhileHeld_IsEnteredAgain()
+    {
+        // Робот вышел из кармана и запомнил обе его клетки как тупик.
+        var world = new GridWorld(
+            "#########",
+            ".........",
+            "####.####",
+            "####@####",
+            "#########");
+        var state = new PlayerStepSelectorState();
+        MovementIntent intent = Diagonal(s_down, s_right);
+
+        Assert.That(world.SelectHeld(state, intent, autoDig: false, assist: true), Is.EqualTo(s_up));
+        world.TakeStep(state, s_up);
+        Assert.That(world.Select(state, intent, autoDig: false, assist: true, time: HeldTime), Is.EqualTo(s_up));
+
+        // Породу справа от дна вскрыли: карман больше не тупик.
+        world.Dig(5, 3);
+
+        Assert.That(world.Select(state, intent, autoDig: false, assist: true, time: HeldTime), Is.EqualTo(s_down));
+        world.TakeStep(state, s_down);
+        Assert.That(world.Select(state, intent, autoDig: false, assist: true, time: HeldTime), Is.EqualTo(s_right));
+    }
+
+    [Test]
+    public void Diagonal_DeadEndPocket_ReleasedKeys_ForgetIt()
+    {
+        // Ввод отпущен: следующее нажатие начинается с чистого намерения.
+        var world = new GridWorld(
+            "#########",
+            ".........",
+            "####.####",
+            "####@####",
+            "#########");
+        var state = new PlayerStepSelectorState();
+        MovementIntent intent = Diagonal(s_down, s_right);
+
+        Assert.That(world.SelectHeld(state, intent, autoDig: false, assist: true), Is.EqualTo(s_up));
+        world.TakeStep(state, s_up);
+
+        PlayerStepSelector.Release(state);
+
+        // Новое нажатие с удержанием: дно снова просто открытая клетка.
+        Assert.That(world.SelectHeld(state, intent, autoDig: false, assist: true), Is.EqualTo(s_down));
+    }
+
+    [Test]
+    public void Straight_IntoAPocketLeftByTheDiagonal_StepsIn()
+    {
+        // Тупик закрыт только для того намерения, из-за которого робот из него
+        // вышел. Одной осью в карман по-прежнему можно войти.
+        var world = new GridWorld(
+            "#########",
+            ".........",
+            "####.####",
+            "####@####",
+            "#########");
+        var state = new PlayerStepSelectorState();
+
+        Assert.That(world.SelectHeld(state, Diagonal(s_down, s_right), autoDig: false, assist: true), Is.EqualTo(s_up));
+        world.TakeStep(state, s_up);
+
+        Assert.That(world.SelectHeld(state, Straight(s_down), autoDig: false, assist: true), Is.EqualTo(s_down));
     }
 
     private static MovementIntent Straight(Vector2Int direction) => new(direction, Vector2Int.zero);
@@ -443,11 +620,24 @@ public class PlayerStepSelectorTests
                     break;
                 }
 
-                PlayerStepSelector.NoteStep(state, step);
-                Robot = target;
+                TakeStep(state, step);
             }
 
             return steps;
+        }
+
+        // Шаг ушёл серверу и подтверждён: робот в новой клетке.
+        public void TakeStep(PlayerStepSelectorState state, Vector2Int step)
+        {
+            PlayerStepSelector.NoteStep(state, step);
+            Robot += PlayerDirectionMapping.MovementToDeltaServer(step);
+        }
+
+        // Клетку вскрыли: карта изменилась.
+        public void Dig(int x, int y)
+        {
+            _cells[x, y] = CellType.Empty;
+            Revision++;
         }
 
         private bool IsInside(Vector2Int p) => p.x >= 0 && p.x < _width && p.y >= 0 && p.y < _height;
@@ -493,7 +683,7 @@ public class PlayerStepSelectorTests
         public event Action<int, int>? CellChanged { add { } remove { } }
         public event Action<int, int, int, int>? RegionChanged { add { } remove { } }
         public bool IsReady => true;
-        public long Revision => 0;
+        public long Revision { get; private set; }
         public IWorldLayer<CellType>? CellLayer { get; } = new EmptyLayer();
 
         public void SetCell(int x, int y, CellType type) { }

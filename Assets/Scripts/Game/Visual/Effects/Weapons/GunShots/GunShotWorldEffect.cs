@@ -10,7 +10,8 @@ using Kern.Game.Visual.Effects.Sprites;
 
 namespace Kern.Game.Visual.Effects.Weapons;
 
-// GunShot.Start/Update: 0x19B5B84 / 0x19B5DB4. Inputs are captured at fire time.
+// GunShot.Start/Update: 0x19B5B84 / 0x19B5DB4. The origin is captured at fire time;
+// the strike point follows the struck robot for the whole life of the bolt.
 internal sealed class GunShotWorldEffect : IServerWorldEffect
 {
     private const int LifetimeTicks = 20;
@@ -31,13 +32,14 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
     private readonly List<int> _sparkTriangles = new(6 * SparkSegmentCapacity);
     private readonly Mesh _sparkMesh;
     private readonly Mesh _sparkGlowMesh;
-    private Vector3 _target;
+    private Transform? _struckTarget;
+    private Vector3 _strikePosition;
     private double _createdAt;
     private uint _random;
     private int _tick;
     private int _count = 1;
 
-    internal GunShotWorldEffect(Vector3 origin, Vector3 target,
+    internal GunShotWorldEffect(Vector3 origin, Transform target,
         SpriteAnimationLibrary library, ISceneObjectFactory objects, uint seed)
     {
         _object = objects.Create("SpriteAnimations/GunShot", RuntimeOwner.VisualEffects);
@@ -49,9 +51,10 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
         Activate(origin, target, seed);
     }
 
-    internal void Activate(Vector3 origin, Vector3 target, uint seed)
+    internal void Activate(Vector3 origin, Transform target, uint seed)
     {
-        _target = target;
+        _struckTarget = target;
+        _strikePosition = target.position;
         _points[0] = origin;
         _random = seed;
         _createdAt = Time.timeAsDouble;
@@ -80,6 +83,13 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
             return;
         }
 
+        // The bolt is never cut: a robot that is gone leaves it over the last
+        // strike point until its ticks run out.
+        if (_struckTarget != null)
+        {
+            FollowStruckTarget(_struckTarget.position);
+        }
+
         int targetTick = (int)((Time.timeAsDouble - _createdAt) * TicksPerSecond);
         if (targetTick > LifetimeTicks)
         {
@@ -95,7 +105,7 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
             _sparkUvs.Clear();
             _sparkColors.Clear();
             _sparkTriangles.Clear();
-            _points[_count] = (_points[_count - 1] + _target) * 0.5f;
+            _points[_count] = (_points[_count - 1] + _strikePosition) * 0.5f;
             _count++;
             for (int index = 1; index < _count; index++)
             {
@@ -120,6 +130,34 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
             UploadSparkMeshes();
         }
 
+    }
+
+    // Each point carries the share of the target's displacement equal to its
+    // own progress from the gun to the strike point, so the root stays on the
+    // gun and the tip stays on the robot while the chain keeps its shape.
+    private void FollowStruckTarget(Vector3 strikePosition)
+    {
+        Vector3 displacement = strikePosition - _strikePosition;
+        if (displacement == Vector3.zero)
+        {
+            return;
+        }
+
+        _strikePosition = strikePosition;
+        Vector3 axis = strikePosition - _points[0];
+        if (axis == Vector3.zero)
+        {
+            return;
+        }
+
+        float axisLengthSquared = axis.sqrMagnitude;
+        for (int index = 1; index < _count; index++)
+        {
+            float progress = Mathf.Clamp01(Vector3.Dot(_points[index] - _points[0], axis) / axisLengthSquared);
+            _points[index] += displacement * progress;
+            _line.SetPosition(index, _points[index]);
+            _glow.SetPosition(index, _points[index]);
+        }
     }
 
     private LineRenderer CreateLine(string name, float width, int order, Material material, ISceneObjectFactory objects)
@@ -230,6 +268,7 @@ internal sealed class GunShotWorldEffect : IServerWorldEffect
         }
 
         IsDisposed = true;
+        _struckTarget = null;
         _object.SetActive(false);
     }
 

@@ -33,6 +33,8 @@ static void resetCells()
     // разные, поэтому фон рисуется под каждой клеткой.
     for (int y = 0; y < RingSize; ++y) for (int x = 0; x < RingSize; ++x) setCell(x, y, 1u);
     _TerrainTypes.data[1].look = wavyOnUnderlay;
+    // Кольцо 4×4 — один блок маски открытого грунта, без грунта.
+    _TerrainOpenBlocks.reset(1);
 }
 
 // Independent triangle rasterization, followed by the production fragment mask.
@@ -707,6 +709,161 @@ static void expectAttribute(float actual, float expected, const std::string& wha
 struct WorldCell { int x, y; };
 static std::vector<WorldCell> shapes;
 static void checkWorldShapes(const std::string& path);
+
+// Квад фикстуры: адрес в окне, слой, слот атласа эталона и 26 атрибутов
+// вершины, уже во float; угол — атрибуты 19 (x) и 20 (y).
+struct FixtureQuad
+{
+    int x, y, layer, atlas;
+    float expected[4][26];
+};
+static long darknessSeamSamples = 0;
+static long darknessOffRowCorners = 0;
+
+// Углы кромки соседа, выходящей на незагруженную клетку, — нижний и верхний
+// концы в координатах самой клетки. side −1 — левый сосед (его правое ребро:
+// углы 1 и 2), +1 — правый (его левое ребро: углы 0 и 3). Ребро — из эталона
+// FillQuad, когда сосед рисует квад переднего плана; фон, носитель темноты
+// соседней незагруженной клетки и пустая вершина держат ребро на границе.
+// За краем окна эталона нет: ребро соседа из каймы берёт шейдер — его узлы
+// сверены с эталоном на клетках окна.
+static void darknessNeighbourCorners(
+    const std::vector<FixtureQuad>& records,
+    const std::vector<int>& lookup,
+    int ringWidth,
+    int ringHeight,
+    int originX,
+    int originY,
+    int x,
+    int y,
+    int side,
+    float2& bottom,
+    float2& top)
+{
+    float boundary = side < 0 ? 0.0f : 1.0f;
+    bottom = float2{boundary, 0.0f};
+    top = float2{boundary, 1.0f};
+    TerrainCellVertex neighbour = LoadTerrainCellVertex(float3{(float)(x + side), (float)y, 1.0f}, float2{0, 0});
+    if (TerrainCellType(TerrainLoadCell(originX + x + side, originY + y)) == 0u || neighbour.atlasIndex < 0.0f)
+    {
+        return;
+    }
+    int ownBottom = side < 0 ? 1 : 0;
+    int ownTop = side < 0 ? 2 : 3;
+    float shift = side < 0 ? -1.0f : 1.0f;
+    int column = x + side;
+    int index = column < 0 || column >= ringWidth ? -1 : lookup[(size_t)((ringHeight + y) * ringWidth + column)];
+    if (index >= 0 && records[(size_t)index].atlas >= 0)
+    {
+        const FixtureQuad& reference = records[(size_t)index];
+        bottom = float2{reference.expected[ownBottom][19] + shift, reference.expected[ownBottom][20]};
+        top = float2{reference.expected[ownTop][19] + shift, reference.expected[ownTop][20]};
+        return;
+    }
+    bottom = float2{neighbour.geometryCornersX[ownBottom] + shift, neighbour.geometryCornersY[ownBottom]};
+    top = float2{neighbour.geometryCornersX[ownTop] + shift, neighbour.geometryCornersY[ownTop]};
+}
+
+// Носитель темноты — квад переднего плана незагруженной клетки. Экранный
+// проход закрывает его чёрным (слово сплошного тумана), диагностике он
+// показывает заглушку строки Unloaded — слот 0 без прямоугольника атласа.
+// Носитель обязан дойти до кромки, которую рисует сосед: волнистая клетка
+// отступает от податливого (Pliant) носителя в свою сторону (TerrainNode),
+// и в оставленной полосе иначе светится подложка без тумана — линия вдоль
+// края прогруза. Углы носителя — углы общей с соседом кромки из эталона, обе
+// координаты: у торца стены узел уходит и по высоте, и носитель выходит за
+// свою строку на тот же сдвиг. Углы квантуются в 1/32 клетки, и растровый
+// носитель — рамка квантованных углов. Эталон FillQuad квада для
+// незагруженной клетки не строит, поэтому носитель сверяется с рёбрами
+// соседей.
+static void checkDarknessCarrier(
+    const std::vector<FixtureQuad>& records,
+    const std::vector<int>& lookup,
+    int ringWidth,
+    int ringHeight,
+    int originX,
+    int originY,
+    int x,
+    int y,
+    int corner,
+    const TerrainCellVertex& v,
+    const std::string& where)
+{
+    float2 leftBottom, leftTop, rightBottom, rightTop;
+    darknessNeighbourCorners(records, lookup, ringWidth, ringHeight, originX, originY, x, y, -1, leftBottom, leftTop);
+    darknessNeighbourCorners(records, lookup, ringWidth, ringHeight, originX, originY, x, y, 1, rightBottom, rightTop);
+    const float cornerX[4] = {leftBottom.x, rightBottom.x, rightTop.x, leftTop.x};
+    const float cornerY[4] = {leftBottom.y, rightBottom.y, rightTop.y, leftTop.y};
+    const float rectX[4] = {0.0f, 1.0f, 1.0f, 0.0f};
+    const float rectY[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    bool anchored = false;
+    for (int c = 0; c < 4; ++c) anchored = anchored || cornerX[c] != rectX[c] || cornerY[c] != rectY[c];
+    float quantizedX[4], quantizedY[4];
+    for (int c = 0; c < 4; ++c)
+    {
+        quantizedX[c] = std::nearbyint(cornerX[c] * 32.0f) / 32.0f;
+        quantizedY[c] = std::nearbyint(cornerY[c] * 32.0f) / 32.0f;
+    }
+    const float left = std::min(quantizedX[0], quantizedX[3]);
+    const float right = std::max(quantizedX[1], quantizedX[2]);
+    const float bottom = std::min({quantizedY[0], quantizedY[1], quantizedY[2], quantizedY[3]});
+    const float top = std::max({quantizedY[0], quantizedY[1], quantizedY[2], quantizedY[3]});
+    const float carrierX[4] = {left, right, right, left};
+    const float carrierY[4] = {bottom, bottom, top, top};
+    expectAttribute(v.atlasIndex, 0.0f, where + ": unloaded carrier slot");
+    expectAttribute(v.subAtlasRect.z, 0.0f, where + ": unloaded carrier texture width");
+    expectAttribute(v.animData.w, (float)(KERN_TERRAIN_FOG_OWN | KERN_TERRAIN_FOG_OPAQUE |
+        (uint)(KERN_TERRAIN_FOG_FAR_CELLS * KERN_TERRAIN_FOG_DISTANCE_SCALE)), where + ": unloaded carrier is solid darkness");
+    expectAttribute(v.packedData.x, anchored ? 1.0f : 0.0f, where + ": unloaded carrier anchor");
+    expectAttribute(v.geometryCornersX[corner], cornerX[corner], where + ": unloaded carrier corner x");
+    expectAttribute(v.geometryCornersY[corner], cornerY[corner], where + ": unloaded carrier corner y");
+    expectAttribute(v.packedData.y, carrierX[corner], where + ": unloaded carrier x");
+    expectAttribute(v.packedData.z, carrierY[corner], where + ": unloaded carrier y");
+    expectAttribute(v.positionOS.x, x + carrierX[corner], where + ": unloaded carrier position x");
+    expectAttribute(v.positionOS.y, y + carrierY[corner], where + ": unloaded carrier position y");
+    if (corner != 0)
+    {
+        return;
+    }
+
+    // Шов с отступившим соседом: носитель занимает всю брошенную полосу — до
+    // самой кромки соседа, — и не заходит за неё. Точка за кромкой остаётся
+    // соседу: у его прочих рёбер своя геометрия, здесь она не проверяется.
+    const float2 corners[] = {{0,0},{1,0},{1,1},{0,1}};
+    TerrainCellVertex carrier[4];
+    for (int c = 0; c < 4; ++c)
+        carrier[c] = LoadTerrainCellVertex(float3{(float)x, (float)y, 1.0f}, corners[c]);
+    for (int side = -1; side <= 1; side += 2)
+    {
+        float2 from = side < 0 ? leftBottom : rightBottom;
+        float2 to = side < 0 ? leftTop : rightTop;
+        bool receded = side < 0 ? (from.x < 0.0f || to.x < 0.0f) : (from.x > 1.0f || to.x > 1.0f);
+        if (!receded && from.y == 0.0f && to.y == 1.0f) continue;
+        if (from.y != 0.0f || to.y != 1.0f) ++darknessOffRowCorners;
+        TerrainCellVertex neighbour[4];
+        for (int c = 0; c < 4; ++c)
+            neighbour[c] = LoadTerrainCellVertex(float3{(float)(x + side), (float)y, 1.0f}, corners[c]);
+        // Углы кромки квантуются в 1/32 клетки — так их видит фрагмент.
+        from = float2{std::nearbyint(from.x * 32.0f) / 32.0f, std::nearbyint(from.y * 32.0f) / 32.0f};
+        to = float2{std::nearbyint(to.x * 32.0f) / 32.0f, std::nearbyint(to.y * 32.0f) / 32.0f};
+        for (int t = 0; t < 16; ++t)
+        {
+            float2 on = from + (to - from) * ((t + 0.5f) / 16.0f);
+            float toward = side < 0 ? 1.0f / 128.0f : -1.0f / 128.0f;
+            float2 inside{on.x + toward, on.y};
+            float2 outside{on.x - toward, on.y};
+            float2 insideNeighbour{inside.x - side, inside.y};
+            if (TerrainGeometryCoverage(inside, carrier[0].geometryCornersX, carrier[0].geometryCornersY, carrier[0].packedData.x) < 0.5f ||
+                TerrainGeometryCoverage(outside, carrier[0].geometryCornersX, carrier[0].geometryCornersY, carrier[0].packedData.x) > 0.5f ||
+                TerrainGeometryCoverage(insideNeighbour, neighbour[0].geometryCornersX, neighbour[0].geometryCornersY, neighbour[0].packedData.x) > 0.5f)
+            {
+                throw std::runtime_error(where + ": darkness carrier does not meet the neighbour's receded edge");
+            }
+            ++darknessSeamSamples;
+        }
+    }
+}
+
 static long checkWorld(const std::string& path)
 {
     shapes.clear();
@@ -745,29 +902,63 @@ static long checkWorld(const std::string& path)
     _TerrainCellGridSize = {(float)ringWidth, (float)ringHeight, 1, 0};
     _TerrainCellOrigin = {(float)originX, (float)originY, (float)worldHeight, (float)worldWidth};
     _TerrainCellViewOffset = {0, 0, 0, 0};
+    // Маска открытого грунта — блоками 8 строк × 16 столбцов окна (кольцо без
+    // шва), по строкам блоков (TerrainCellBuffers): бит — загруженная клетка
+    // без clientFog (фон и порода без тумана); незагруженная клетка — не грунт.
+    // Из маски вершина клетки-тумана берёт расстояние до грунта.
+    int openBlockColumns = readValue<int>(in);
+    int openBlockRows = readValue<int>(in);
+    _TerrainOpenBlocks.reset(openBlockColumns * openBlockRows);
+    for (uint4& block : _TerrainOpenBlocks.data)
+        block = uint4{readValue<uint>(in), readValue<uint>(in), readValue<uint>(in), readValue<uint>(in)};
 
     float2 corners[] = {{0,0},{1,0},{1,1},{0,1}};
     int quads = readValue<int>(in);
-    long compared = 0;
+    // Квады фикстуры читаются до проверки: ребро носителя темноты берётся у
+    // соседа, а сосед в файле может стоять позже.
+    std::vector<FixtureQuad> records;
+    records.reserve((size_t)quads);
     for (int q = 0; q < quads; ++q)
     {
-        int x = readValue<int>(in), y = readValue<int>(in), layer = readValue<int>(in), atlas = readValue<int>(in);
-        float expected[4][26];
-        for (auto& vertex : expected) for (float& value : vertex) value = readValue<float>(in);
+        FixtureQuad record;
+        record.x = readValue<int>(in);
+        record.y = readValue<int>(in);
+        record.layer = readValue<int>(in);
+        record.atlas = readValue<int>(in);
+        for (auto& vertex : record.expected) for (float& value : vertex) value = readValue<float>(in);
+        records.push_back(record);
+    }
+    // Адрес в кольце и слой → квад фикстуры; кайма кольца квада не имеет.
+    std::vector<int> lookup((size_t)(2 * ringWidth * ringHeight), -1);
+    for (size_t q = 0; q < records.size(); ++q)
+    {
+        const FixtureQuad& record = records[q];
+        if (record.layer < 0 || record.layer > 1 ||
+            record.x < 0 || record.x >= ringWidth || record.y < 0 || record.y >= ringHeight)
+        {
+            throw std::runtime_error(path + ": fixture quad lies outside the cell ring");
+        }
+        lookup[(size_t)((record.layer * ringHeight + record.y) * ringWidth + record.x)] = (int)q;
+    }
+    long compared = 0;
+    for (const FixtureQuad& record : records)
+    {
+        int x = record.x, y = record.y, layer = record.layer, atlas = record.atlas;
+        const float (&expected)[4][26] = record.expected;
         std::string where = path + " (" + std::to_string(x) + "," + std::to_string(y) + ") layer " + std::to_string(layer);
         for (int corner = 0; corner < 4; ++corner)
         {
             TerrainCellVertex v = LoadTerrainCellVertex(float3{(float)x, (float)y, (float)layer}, corners[corner]);
-            // The production shader intentionally draws the unloaded-cell
-            // diagnostic on the foreground carrier, whereas the legacy CPU
-            // quad oracle has no quad for unloaded cells.
+            // The screen pass closes the unloaded-cell carrier black by its
+            // solid fog word (darkness is the unloaded cell); the diagnostic
+            // placeholder remains for the debug surface views, and the legacy
+            // CPU quad oracle has no quad for unloaded cells. The carrier's
+            // edges are checked against the neighbours' reference quads, its
+            // fog word — against the word format.
             int worldX = originX + x, worldY = originY + y;
             if (TerrainCellType(TerrainLoadCell(worldX, worldY)) == 0u && layer == 1)
             {
-                expectAttribute(v.atlasIndex, 0.0f, where + ": unloaded carrier slot");
-                expectAttribute(v.subAtlasRect.z, 0.0f, where + ": unloaded carrier texture width");
-                expectAttribute(v.positionOS.x, x + corners[corner].x, where + ": unloaded carrier x");
-                expectAttribute(v.positionOS.y, y + corners[corner].y, where + ": unloaded carrier y");
+                checkDarknessCarrier(records, lookup, ringWidth, ringHeight, originX, originY, x, y, corner, v, where);
                 ++compared;
                 continue;
             }
@@ -959,7 +1150,15 @@ static void checkHarnessWorlds(const char* directory)
     if (worlds != 3) throw std::runtime_error("expected 3 shim worlds, found " + std::to_string(worlds));
     resetCells();
     std::cout << "HLSL cell decode matches FillQuad vertices: " << worlds << " worlds, " << compared
-        << " vertices; displaced raster " << shapeSamples << " subpixels, seams " << seamSamples << " samples.\n";
+        << " vertices; displaced raster " << shapeSamples << " subpixels, seams " << seamSamples
+        << ", darkness seams " << darknessSeamSamples << " samples, " << darknessOffRowCorners
+        << " off-row.\n";
+    // Миры без носителя темноты у отступившей кромки ничего не говорят о ней;
+    // без кромки, ушедшей по высоте, — о том, что носитель берёт узел целиком.
+    if (darknessSeamSamples == 0)
+        throw std::runtime_error("shim worlds have no darkness carrier next to a receded wavy edge");
+    if (darknessOffRowCorners == 0)
+        throw std::runtime_error("shim worlds have no darkness carrier beside a wavy edge that left the cell rows");
 }
 
 // Номер угла из меша идентификаторов (TerrainCellIdVertex) обязан дать тот
@@ -976,8 +1175,10 @@ static void checkCornerBase()
 }
 
 // Чтения на вершину: клетка, восемь соседей, их признаки по разу и строка
-// типа (фон — ещё признаки фоновых типов соседей). Число
-// печатается, чтобы рост цены вершины был виден, и ограничено сверху.
+// типа (фон — ещё признаки фоновых типов соседей). Клетка тумана сверх того
+// читает маску открытого грунта: квадрат поиска задевает не больше
+// KERN_TERRAIN_FOG_MAX_BLOCK_READS блоков. Число печатается, чтобы рост цены
+// вершины был виден, и ограничено сверху.
 static void checkBufferReads()
 {
     resetCells();
@@ -994,13 +1195,54 @@ static void checkBufferReads()
     bufferReads = 0;
     LoadTerrainCellVertex(float3{0,0,0},float2{0,0});
     long background = bufferReads;
+    // Тот же искажённый передний план с флагом тумана в окне 64×64 (4 × 8
+    // блоков); клетка окна (20, 28) и угол (1, 1) дают квадрат поиска
+    // строк 21-36 и столбцов 13-28 — три строки и два столбца блоков, максимум.
+    _TerrainCells.reset(64 * 64 / KERN_TERRAIN_CELLS_PER_WORD);
+    for (uint& word : _TerrainCells.data) word = 0x01010101u;
+    _TerrainCellGridSize = {64, 64, 1, 0};
+    _TerrainOpenBlocks.reset(4 * 8);
+    _TerrainTypes.data[1].look = wavyOnUnderlay | KERN_TERRAIN_TYPE_FOG;
+    bufferReads = 0;
+    LoadTerrainCellVertex(float3{19,27,1},float2{1,1});
+    long fog = bufferReads;
     std::cout << "Terrain cell reads per vertex: flat foreground=" << flat
-        << " distorted foreground=" << distorted << " background=" << background << '\n';
-    if (flat > 28 || distorted > 28 || background > 28)
+        << " distorted foreground=" << distorted << " background=" << background
+        << " distorted fog foreground=" << fog << '\n';
+    if (flat > 28 || distorted > 28 || background > 28 || fog > 28)
         throw std::runtime_error("Terrain cell vertex reads exceed 28");
+    if (fog - distorted != KERN_TERRAIN_FOG_MAX_BLOCK_READS)
+        throw std::runtime_error("Terrain fog ground search reads " + std::to_string(fog - distorted) +
+            " mask blocks instead of " + std::to_string(KERN_TERRAIN_FOG_MAX_BLOCK_READS));
     resetCells();
 }
 
+// Слово тумана (TerrainCellFormat.hlsl, FogData): расстояние — младшие семь
+// бит, выше keep, opaque и own. Фрагмент получает слово интерполированным по
+// кваду; TerrainFogWordFlags отбирает признаки целыми и возвращает на их места
+// в слове — там их ждут маски KERN_TERRAIN_FOG_*. Перебраны все признаки,
+// расстояния с шагом и доли интерполяции между углами.
+static void checkFogWordFlags()
+{
+    for (uint keep = 0; keep <= KERN_TERRAIN_FOG_KEEP_MASK; keep++)
+        for (uint opaque = 0; opaque <= 1; opaque++)
+            for (uint own = 0; own <= 1; own++)
+                for (uint distance = 0; distance <= 121; distance += 11)
+                {
+                    uint word = distance | (keep << KERN_TERRAIN_FOG_KEEP_SHIFT) |
+                        (opaque ? KERN_TERRAIN_FOG_OPAQUE : 0u) | (own ? KERN_TERRAIN_FOG_OWN : 0u);
+                    for (float fraction : {0.0f, 0.25f, 0.5f, 0.75f})
+                    {
+                        uint flags = TerrainFogWordFlags((float)word + fraction);
+                        uint expected = word & ~127u;
+                        if (flags != expected)
+                            throw std::runtime_error("Terrain fog word flags " + std::to_string(flags) +
+                                " instead of " + std::to_string(expected));
+                    }
+                }
+    if (TerrainFogWordFlags(0.0f) != 0u)
+        throw std::runtime_error("Terrain fog word of a cell without fog must carry no flags");
+}
 
 int runChecks(const char* worldDirectory)
 {
@@ -1011,6 +1253,7 @@ int runChecks(const char* worldDirectory)
     checkThousandthsPhase();
     checkHarnessWorlds(worldDirectory);
     checkBufferReads();
+    checkFogWordFlags();
     checkCornerBase();
     checkAo();
     checkContinuousFieldSilhouette();

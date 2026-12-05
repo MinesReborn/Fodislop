@@ -82,9 +82,21 @@ internal static class TerrainQuadBuilder
 
 
 
-        // Фон (Background или Underlay) лежит сам на себе. Под передним планом
-        // всегда используется глобальная подложка, не соседняя дорога или пол.
-        CellType backgroundType = UnderOf(cellFgType);
+        // Фон (Background или Underlay) лежит сам на себе. Под передним
+        // планом — голос фоновых соседей (зеркало TerrainTypeUnderVoted
+        // шейдера): окружающий пол — дорога, грунт, песок — продолжается по
+        // краям и углам блока, как до чистки BackgroundFloodFill. Без
+        // фоновых соседей — глобальная подложка.
+        CellType backgroundType = UnderOf(
+            cellFgType,
+            left,
+            bottomLeft,
+            bottom,
+            bottomRight,
+            right,
+            topRight,
+            top,
+            topLeft);
         bool floor = backgroundType == cellFgType;
         CellType cellType = isBackground ? backgroundType : cellFgType;
         if ((floor && !isBackground) || cellType == CellType.Unloaded)
@@ -203,12 +215,22 @@ internal static class TerrainQuadBuilder
         // мировой клетке (SampleMissingTexture), а не тихой дырой в кадре.
         float animOffset = ResolveAnimationOffset(block, type.HasAtlasRect, gridX, serverY);
 
-        // Единый режим эффекта, его параметры и скорость — из строки типа.
+        // Единый режим эффекта, его параметры и скорость — из строки типа; туман
+        // скалы — слово FogData (TerrainCellFormat.hlsl): у квадов клетки-тумана
+        // младшие семь бит — расстояние угла до открытого грунта (по углам ниже),
+        // старшие — непрозрачный атлас и видимость клетки.
+        bool fogOwn = !isBackground && block.ClientFog;
+        uint fogFlags = fogOwn
+            ? TerrainCellFormat.FogOwn |
+                (type.OpaqueOwn ? TerrainCellFormat.FogOpaque : 0u) |
+                ((uint)MathF.Round(block.ClientFogVisibility / TerrainCellFormat.FogKeepScale) <<
+                    TerrainCellFormat.FogKeepShift)
+            : 0u;
         Vector4 animDataVec = new(
             (float)TerrainCellData.AnimationCode(block),
             TerrainCellData.HalfValue(TerrainCellData.HalfBits(block.FrameAnimationSpeed)),
             animOffset,
-            0f);
+            (float)fogFlags);
         Vector4 tileSizeVec = new Vector4(type.TileSize, type.TileSize, (float)type.FrameCount, type.FrameHeightTiles);
         // Признак текстуры по миру — бит 5 в z, над колонкой тайлгруппы
         // (она занимает биты 0-4). В w его класть нельзя: там значение
@@ -243,6 +265,11 @@ internal static class TerrainQuadBuilder
             vertex.CopySurfaceFrom(in surface);
             Vector2 anchor = geometry.GetCorner(i);
             vertex.UV5 = new Vector4(anchored ? 1f : 0f, anchor.x, anchor.y, 0f);
+            if (fogOwn)
+            {
+                vertex.UV4w = TerrainVertex.H(fogFlags | (uint)TerrainCellMaskCalculator.CalculateFogGroundDistance(
+                    cellCache, cellCache.CacheWidth, cellCache.CacheHeight, cx, cy, i == 1 || i == 2 ? 1 : 0, i >= 2 ? 1 : 0));
+            }
         }
 
         return new TerrainQuadResult(atlasIndex, isDoor);
@@ -333,8 +360,98 @@ internal static class TerrainQuadBuilder
         return block.AnimationPalette;
     }
 
+    // Фон (Background или Underlay) лежит сам на себе; под передним планом
+    // без соседей — глобальная подложка. Аргументы соседей — в порядке
+    // KERN_TERRAIN_NEIGHBOUR_X/Y шейдера.
+    internal static CellType UnderOf(
+        CellType type,
+        CachedCellData left,
+        CachedCellData bottomLeft,
+        CachedCellData bottom,
+        CachedCellData bottomRight,
+        CachedCellData right,
+        CachedCellData topRight,
+        CachedCellData top,
+        CachedCellData topLeft)
+    {
+        return UnderOf(
+            type,
+            left.Type,
+            bottomLeft.Type,
+            bottom.Type,
+            bottomRight.Type,
+            right.Type,
+            topRight.Type,
+            top.Type,
+            topLeft.Type);
+    }
+
+    // Тип-only вариант — зеркало TerrainTypeUnder шейдера: он остался на
+    // пути маски тайлгруппы фона (TerrainCellVertexLoader, layerRows), где
+    // соседей-соседей шейдер не читает. Голосование на эту маску не влияет:
+    // под блоком теперь могут лежать только фоновые типы, а тайлгрупп у
+    // фоновых типов в cells.json нет.
     internal static CellType UnderOf(CellType type) =>
         BlockRegistry.Get(type).DrawLayer != CellDrawLayer.Foreground ? type : BlockRegistry.UnderlayType;
+
+    internal static CellType UnderOf(
+        CellType type,
+        CellType left,
+        CellType bottomLeft,
+        CellType bottom,
+        CellType bottomRight,
+        CellType right,
+        CellType topRight,
+        CellType top,
+        CellType topLeft)
+    {
+        if (BlockRegistry.Get(type).DrawLayer != CellDrawLayer.Foreground)
+        {
+            return type;
+        }
+
+        // Незагруженная клетка фона не имеет вовсе (шейдер выходит раньше);
+        // голосование для неё не вызывается, но защита держит паритет.
+        if (type == CellType.Unloaded)
+        {
+            return BlockRegistry.UnderlayType;
+        }
+
+        // Голосование подложки: среди фоновых соседей побеждает тип,
+        // встретившийся чаще; при равенстве — первый по порядку обхода
+        // (лево, лево-низ, низ, право-низ, право, право-верх, верх,
+        // лево-верх). Незагруженные соседи не голосуют.
+        Span<CellType> neighbours =
+            [left, bottomLeft, bottom, bottomRight, right, topRight, top, topLeft];
+        CellType best = CellType.Unloaded;
+        int bestCount = 0;
+        for (int i = 0; i < neighbours.Length; i++)
+        {
+            CellType candidate = neighbours[i];
+            if (candidate == CellType.Unloaded ||
+                BlockRegistry.Get(candidate).DrawLayer == CellDrawLayer.Foreground)
+            {
+                continue;
+            }
+
+            int count = 0;
+            for (int j = 0; j < neighbours.Length; j++)
+            {
+                if (neighbours[j] == candidate)
+                {
+                    count++;
+                }
+            }
+
+            if (count > bestCount)
+            {
+                bestCount = count;
+                best = candidate;
+            }
+        }
+
+        return best == CellType.Unloaded ? BlockRegistry.UnderlayType : best;
+    }
 
     private static uint HashCell(int gridX, int serverY)
     {
