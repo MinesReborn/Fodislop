@@ -52,7 +52,7 @@ public sealed class PlayerStatsModel : IPlayerStats, IBatchAwareProcessor
         NotifyStatsChanged();
     }
 
-    public bool IsReady => MaxHealth > 0 && BasketCapacity > 0 && !string.IsNullOrEmpty(Nickname) && Level > 0;
+    public bool IsReady => MaxHealth > 0 && BasketCapacity > 0 && !string.IsNullOrEmpty(Nickname) && _hasLevel;
     public string Nickname { get; private set; } = string.Empty;
     public uint PlayerId
     {
@@ -111,6 +111,12 @@ public sealed class PlayerStatsModel : IPlayerStats, IBatchAwareProcessor
 
     private int _batchDepth;
     private uint _playerId;
+
+    // Ноль — легитимный общий уровень: робот может остаться без умений (все
+    // удалены в окне UP). Вход в мир ждёт сам пакет уровня, а не положительное
+    // значение, иначе такой робот навсегда висит на «Получение позиций».
+    private bool _hasLevel;
+
     private bool _hasPendingStatsChanged;
     private bool _hasPendingStatusLinesChanged;
     private PendingNotifications _pendingNotifications;
@@ -265,6 +271,8 @@ public sealed class PlayerStatsModel : IPlayerStats, IBatchAwareProcessor
 
     public void SetLevel(long level)
     {
+        _hasLevel = true;
+
         if (Level == level)
         {
             return;

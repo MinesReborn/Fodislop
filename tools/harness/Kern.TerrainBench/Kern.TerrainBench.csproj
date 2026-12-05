@@ -48,6 +48,9 @@
     <Compile Include="../../../Assets/Scripts/World/Terrain/Cache/Cells/TerrainCellRegion.cs" Link="Game/TerrainCellRegion.cs" />
     <Compile Include="../../../Assets/Scripts/World/Terrain/Cache/Scrolling/TerrainRingGrid.cs" Link="Game/TerrainRingGrid.cs" />
     <Compile Include="../../../Assets/Scripts/World/Terrain/Cache/Scrolling/TerrainScrollBands.cs" Link="Game/TerrainScrollBands.cs" />
+    <!-- Круг прогруза: проба резидентности ждёт только чанки круга. -->
+    <Compile Include="../../../Assets/Scripts/World/Streaming/Contracts/WorldLoadCircle.cs" Link="Game/WorldLoadCircle.cs" />
+    <Compile Include="../../../Assets/Scripts/World/Streaming/Contracts/WorldLoadPolicy.cs" Link="Game/WorldLoadPolicy.cs" />
     <Compile Include="../../../Assets/Scripts/World/Terrain/Cache/Residency/TerrainResidencyProbe.cs" Link="Game/TerrainResidencyProbe.cs" />
     <Compile Include="../../../Assets/Scripts/World/Terrain/Planning/Window/TerrainWindowAdvance.cs" Link="Game/TerrainWindowAdvance.cs" />
     <Compile Include="../../../Assets/Scripts/World/Terrain/Cache/Cells/TerrainMetadata.cs" Link="Game/TerrainMetadata.cs" />

@@ -24,6 +24,9 @@ public static class TerrainCellFormat
     public const uint TypeOpaqueAny = 1u << 5;
     public const int TypeTextureAnchorShift = 6;
     public const int TypeOutlineShift = 7;
+    public const uint TypeFog = 1u << 10;
+    public const int TypeFogKeepShift = 11;
+    public const uint TypeFogKeepMask = 3u;
     public const uint TypeAnimationTypeMask = 0xFu;
     public const int TypeAnimationTypeShift = 19;
     public const int TypeAnimationPaletteShift = 14;
@@ -41,6 +44,26 @@ public static class TerrainCellFormat
     public const int DecalMirrorShift = 6;
     public const int DecalOffsetXShift = 7;
     public const int DecalOffsetYShift = 9;
+
+    // Маска открытого грунта: блок строк × столбцов окна клеток (кольцо без
+    // шва: столбец и строка 0 — кайма слева и снизу от начала меша), бит —
+    // клетка без clientFog.
+    public const int OpenBlockRows = 8;
+    public const int OpenBlockColumns = 16;
+
+    // Туман скалы: слово animData.w (FogData) — расстояние угла квада до грунта
+    // в 1/16 клетки (младшие семь бит), доля цвета клетки под сплошным туманом,
+    // непрозрачность атласа, признак тумана. Кромка тумана широкая, поэтому
+    // вершина ищет грунт дальше её сплошной части.
+    public const int FogReachCells = 8;
+    public const float FogFarCells = 7.75f;
+    public const int FogMaxBlockReads = 6;
+    public const float FogDistanceScale = 16f;
+    public const int FogKeepShift = 7;
+    public const uint FogKeepMask = 3u;
+    public const float FogKeepScale = 0.25f;
+    public const uint FogOpaque = 1u << 9;
+    public const uint FogOwn = 1u << 10;
 
     // Флаги света.
     public const float GlowFractionScale = 0.25f;

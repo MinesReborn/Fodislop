@@ -20,6 +20,10 @@ namespace Kern.World.Terrain;
 /// насколько данные позволяют, и делает это каждый кадр. Промежуточное
 /// положение так же полно, как и запрошенное, — просто ближе к старому. Вместо
 /// одного прыжка получается несколько дешёвых шагов, и дыр по-прежнему нет.
+///
+/// Догон нужен транспорту, который привозит недостающие чанки по запросу.
+/// Где чанки приходят только вокруг игрока, не приехало лишь читаемое с
+/// диска: оно доедет и само, и окно ждёт его на месте.
 public static class TerrainWindowAdvance
 {
     /// <summary>
@@ -33,8 +37,8 @@ public static class TerrainWindowAdvance
 
     /// <summary>
     /// Самое дальнее положение окна по пути к <paramref name="requested"/>,
-    /// данные для которого уже в памяти. Возвращает <paramref name="committed"/>,
-    /// если не приехало ничего.
+    /// данные для которого готовы к сборке (<c>IsWindowSettled</c>). Возвращает
+    /// <paramref name="committed"/>, если не приехало ничего.
     /// </summary>
     ///
     /// Резидентность по пути не обязана быть монотонной, поэтому деление
@@ -46,7 +50,7 @@ public static class TerrainWindowAdvance
         Vector2Int requested,
         int width,
         int height,
-        System.Func<Vector2Int, bool> isResident)
+        System.Func<Vector2Int, bool> isSettled)
     {
         if (committed == requested)
         {
@@ -63,7 +67,7 @@ public static class TerrainWindowAdvance
                 break;
             }
 
-            if (isResident(middle))
+            if (isSettled(middle))
             {
                 near = middle;
             }

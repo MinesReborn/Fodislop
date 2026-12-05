@@ -165,15 +165,16 @@ public sealed class TerrainViewportCalculator
         StreamingWindow committedWindow,
         RectInt cameraViewport,
         RectInt retainedLightingViewport,
-        bool isRequestedResident,
+        bool isRequestedSettled,
         bool hasAnyResidentData,
         bool requestedDimensionsChanged,
         bool cellsCommitted,
         bool cpuBuildInFlight,
         bool holdingPublishedView)
     {
-        bool hadAnything = isRequestedResident || hasAnyResidentData;
-        if (!hadAnything)
+        // В запрошенном месте нет ни одного чанка: готово оно к сборке или нет,
+        // строить нечего.
+        if (!hasAnyResidentData)
         {
             // Первый CPU-билд нужно опрашивать до появления закоммиченного
             // окна: иначе ShouldProcess остаётся false навсегда и завершённая
@@ -206,6 +207,8 @@ public sealed class TerrainViewportCalculator
 
             // Свет следует фактическому viewport камеры; при удержании
             // опубликованного вида сохраняется его последняя область.
+            // Удержанный вид (телепорт) не отпускается в место, куда не приехал
+            // ещё ни один чанк: камера встала бы в сплошную темноту.
             RectInt lightingViewport = TerrainLightingViewportPolicy.ResolveLightingViewport(
                 cameraViewport,
                 retainedLightingViewport,
@@ -230,8 +233,9 @@ public sealed class TerrainViewportCalculator
                 ShouldProcess: true);
         }
 
-        // Запрошенное окно собрано целиком — строим его.
-        if (isRequestedResident && !cpuBuildInFlight)
+        // Данные запрошенного окна готовы: всё в памяти, либо недостающее само
+        // не приедет, и дыры зарастут, когда сервер их пришлёт. Строим его.
+        if (isRequestedSettled && !cpuBuildInFlight)
         {
             return new TerrainFramePlan(
                 requestedWindow,
@@ -243,9 +247,9 @@ public sealed class TerrainViewportCalculator
                 ShouldProcess: true);
         }
 
-        // Запрошенное окно полностью не приехало. Уже опубликованный мир не
-        // рвём: продолжаем его обрабатывать (свет — по кадру камеры внутри
-        // него), пока не доедет запрошенное окно.
+        // Запрошенное окно ещё ждёт данные. Уже опубликованный мир не рвём:
+        // продолжаем его обрабатывать (свет — по кадру камеры внутри него),
+        // пока они не доедут.
         if (cellsCommitted)
         {
             RectInt lightingViewport = TerrainLightingViewportPolicy.ResolveLightingViewport(

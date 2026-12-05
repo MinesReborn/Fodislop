@@ -99,6 +99,14 @@ public static class TerrainConfigHolder
     public const float RimDistanceScale = 32f / 6f;
     public const float RimFalloff = 1f;
 
+    // Туман скалы: расстояние от открытого грунта (x), где он начинается, и
+    // ширина перехода (y) в клетках, масштаб времени (z) и ступени плотности
+    // (w; 0 — плавно). У грунта в полосе x порода видна как есть, дальше свет
+    // гаснет плавно, по широкой мягкой кромке — как туман войны в Mindustry.
+    // Сплошной туман наступает не ближе x + y + 0.6 (размах шума), и сумма не
+    // должна превышать 7.75 — дальше вершинная стадия грунта не ищет.
+    public static Vector4 RockFogEdge => new(3f, 4.1f, 1f, 0f);
+
     // 7. Выход: premultiplied alpha корректируется после умножения света.
     public const float PremultiplyAlphaFloor = 0.15f;
 }

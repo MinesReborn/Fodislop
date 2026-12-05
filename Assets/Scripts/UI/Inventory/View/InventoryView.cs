@@ -33,9 +33,6 @@ namespace Kern.UI.Inventory
         // старого клиента): полоса-треугольник раскрывает полный список и
         // прячет обратно все предметы после четвёртого.
 
-        // Цифровые клавиши 1–9 выбирают предмет по позиции в OrderedTypes.
-        private const int NUM_ORDERED_SELECT_KEYS = 9;
-
         [Inject] private UIDocument _doc = null!;
         [Inject] private IInventoryModel _model = null!;
         [Inject] private IItemCatalog _catalog = null!;
@@ -111,11 +108,6 @@ namespace Kern.UI.Inventory
                 return;
             }
 
-            if (TrySelectFromDigitKey())
-            {
-                return;
-            }
-
             if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)
             {
                 // Enter применяет выбранный предмет и имеет приоритет над
@@ -133,43 +125,6 @@ namespace Kern.UI.Inventory
                 _model.Deselect();
                 _uiInput.ConsumeEscape();
             }
-        }
-
-        private bool TrySelectFromDigitKey()
-        {
-            IReadOnlyList<ItemType> types = _model!.OrderedTypes;
-            for (int i = 0; i < NUM_ORDERED_SELECT_KEYS && i < types.Count; i++)
-            {
-                if (WasOrderedSelectKeyPressed(i))
-                {
-                    _model.Select(types[i]);
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool WasOrderedSelectKeyPressed(int index)
-        {
-            if (Keyboard.current == null)
-            {
-                return false;
-            }
-
-            return index switch
-            {
-                0 => Keyboard.current.digit1Key.wasPressedThisFrame,
-                1 => Keyboard.current.digit2Key.wasPressedThisFrame,
-                2 => Keyboard.current.digit3Key.wasPressedThisFrame,
-                3 => Keyboard.current.digit4Key.wasPressedThisFrame,
-                4 => Keyboard.current.digit5Key.wasPressedThisFrame,
-                5 => Keyboard.current.digit6Key.wasPressedThisFrame,
-                6 => Keyboard.current.digit7Key.wasPressedThisFrame,
-                7 => Keyboard.current.digit8Key.wasPressedThisFrame,
-                8 => Keyboard.current.digit9Key.wasPressedThisFrame,
-                _ => false,
-            };
         }
 
         private void TryInitialize()

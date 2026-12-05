@@ -26,11 +26,18 @@ namespace Kern.World.Terrain;
 // На GPU уходят только изменённые строки прямоугольников: строка кольца в
 // буфере непрерывна, и каждая уходит одним SetData. Когда отрезков больше
 // MaximumUploadSegments, дешевле одна выгрузка всего буфера.
+//
+// Вместе с клетками уезжает маска открытого грунта (TerrainOpenBlock): её
+// бит — клетка без clientFog (фон и порода без тумана), и туман скалы считает
+// по ней расстояние до грунта.
+// Клетки лежат по кольцу, маска — по окну (кольцо без шва); сдвиг окна
+// уносит маску целиком.
 public sealed class TerrainCellBuffers : IDisposable
 {
     private const int MaximumUploadSegments = 64;
 
     public static readonly int CellsId = Shader.PropertyToID("_TerrainCells");
+    public static readonly int OpenBlocksId = Shader.PropertyToID("_TerrainOpenBlocks");
     public static readonly int TypesId = Shader.PropertyToID("_TerrainTypes");
     public static readonly int TileDescriptorsId = Shader.PropertyToID("_TerrainTileDescriptors");
     public static readonly int GridSizeId = Shader.PropertyToID("_TerrainCellGridSize");
@@ -46,6 +53,7 @@ public sealed class TerrainCellBuffers : IDisposable
     private const int CellsPerWord = (int)TerrainCellFormat.CellsPerWord;
     private const int CellBits = (int)TerrainCellFormat.CellBits;
     private static readonly int s_typeStride = System.Runtime.InteropServices.Marshal.SizeOf<TerrainTypeRow>();
+    private const int OpenBlockStride = 4 * sizeof(uint);
 
     private readonly TerrainTextureUploadCounters _uploadCounters = new();
     private readonly TerrainDirtyRegion _dirty = new();
@@ -57,7 +65,16 @@ public sealed class TerrainCellBuffers : IDisposable
     // только при выгрузке: так заливка из Parallel.For не пишет в общее слово.
     private TerrainCell[] _cells = Array.Empty<TerrainCell>();
     private uint[] _words = Array.Empty<uint>();
+    // Блоки маски открытого грунта: те же клетки, по биту, блоками строк и
+    // столбцов окна. Собираются при выгрузке — по тем же прямоугольникам.
+    private TerrainOpenBlock[] _openBlocks = Array.Empty<TerrainOpenBlock>();
+    private readonly List<(int Start, int Count)> _openBlockRanges = new();
+    // Мировая клетка локального нуля меша: по нему кольцо клеток разворачивается
+    // в окно маски (столбец 0 окна — originX - 1 в мире).
+    private int _originX;
+    private int _originY;
     private GraphicsBuffer? _cellBuffer;
+    private GraphicsBuffer? _openBlockBuffer;
     private GraphicsBuffer? _typeBuffer;
     private GraphicsBuffer? _tileDescriptorBuffer;
     private bool _typesDirty;
@@ -69,6 +86,11 @@ public sealed class TerrainCellBuffers : IDisposable
     public int RingWidth { get; private set; }
 
     public int RingHeight { get; private set; }
+
+    /// <summary>Столбцов и строк блоков маски открытого грунта в окне.</summary>
+    public int OpenBlockColumns { get; private set; }
+
+    public int OpenBlockRows { get; private set; }
 
     public bool IsAllocated => _cellBuffer != null;
 
@@ -112,6 +134,13 @@ public sealed class TerrainCellBuffers : IDisposable
         {
             name = "TerrainCells",
         };
+        OpenBlockColumns = (RingWidth + TerrainCellFormat.OpenBlockColumns - 1) / TerrainCellFormat.OpenBlockColumns;
+        OpenBlockRows = (RingHeight + TerrainCellFormat.OpenBlockRows - 1) / TerrainCellFormat.OpenBlockRows;
+        _openBlocks = new TerrainOpenBlock[checked(OpenBlockColumns * OpenBlockRows)];
+        _openBlockBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _openBlocks.Length, OpenBlockStride)
+        {
+            name = "TerrainOpenBlocks",
+        };
         _typeBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _types.Length, s_typeStride)
         {
             name = "TerrainTypes",
@@ -147,6 +176,10 @@ public sealed class TerrainCellBuffers : IDisposable
 
     internal TerrainTypeRow GetTypeRow(CellType type) => _types[(byte)type];
 
+    // Собранная маска открытого грунта — то, что ушло на GPU в Apply(): тестам
+    // сборки как сравнимый результат.
+    internal TerrainOpenBlock GetOpenBlock(int index) => _openBlocks[index];
+
     private static TerrainTypeRow[] PackAuthoredTypes()
     {
         var rows = new TerrainTypeRow[TerrainCellData.TypeCount];
@@ -171,13 +204,21 @@ public sealed class TerrainCellBuffers : IDisposable
         }
     }
 
-    public void Apply()
+    // originX, originY — мировая клетка локального нуля меша, каким он собран
+    // на этот момент: маска открытого грунта раскладывает кольцо в окно от него.
+    public void Apply(int originX, int originY)
     {
         if (!IsAllocated)
         {
             return;
         }
 
+        // Маска лежит по окну, клетки — по кольцу: со сдвигом окна каждая
+        // клетка маски меняет столбец, а полоса новых клеток кольцо лишь
+        // дополняет. Маска тогда уходит целиком.
+        bool windowMoved = originX != _originX || originY != _originY;
+        _originX = originX;
+        _originY = originY;
         long stageStart = System.Diagnostics.Stopwatch.GetTimestamp();
         if (_typesDirty)
         {
@@ -188,6 +229,11 @@ public sealed class TerrainCellBuffers : IDisposable
 
         if (_dirty.IsEmpty)
         {
+            if (windowMoved)
+            {
+                UploadOpenBlocks(true);
+            }
+
             LastStageMs = ElapsedMs(stageStart);
             return;
         }
@@ -232,8 +278,100 @@ public sealed class TerrainCellBuffers : IDisposable
             }
         }
 
+        UploadOpenBlocks(full || windowMoved);
         LastStageMs = ElapsedMs(stageStart);
         _dirty.Clear();
+    }
+
+    // Маска открытого грунта следует за клетками: полный сброс и сдвиг окна
+    // уносят её целиком, иначе уходят блоки, задетые теми же прямоугольниками.
+    // Блоки берутся с запасом до их краёв — одно SetData на прямоугольник
+    // дешевле нескольких узких, — и собираются из тех же клеток, что и слова.
+    //
+    // Без сдвига окна прямоугольники приходят в координатах кольца, а блоки
+    // лежат по окну. Прямоугольник, перешедший через начало окна, в окне
+    // распадается на два: такой редкий случай дешевле одной выгрузки маски
+    // целиком.
+    private void UploadOpenBlocks(bool full)
+    {
+        _openBlockRanges.Clear();
+        for (int i = 0; i < _dirty.Count && !full; i++)
+        {
+            RectInt rect = _dirty[i];
+            full = !TryOpenBlockRange(
+                rect.xMin, rect.yMin, rect.width, rect.height, _originX, _originY, RingWidth, RingHeight, OpenBlockColumns,
+                out int first, out int count);
+            if (!full)
+            {
+                _openBlockRanges.Add((first, count));
+            }
+        }
+
+        if (full)
+        {
+            PackOpenBlocks(0, _openBlocks.Length);
+            _openBlockBuffer!.SetData(_openBlocks);
+            _uploadCounters.RecordApply(_openBlocks.Length, 1, OpenBlockStride, Time.frameCount);
+            return;
+        }
+
+        for (int i = 0; i < _openBlockRanges.Count; i++)
+        {
+            (int first, int count) = _openBlockRanges[i];
+            PackOpenBlocks(first, count);
+            _openBlockBuffer!.SetData(_openBlocks, first, first, count);
+            _uploadCounters.RecordApply(count, 1, OpenBlockStride, Time.frameCount);
+        }
+    }
+
+    // Прямоугольник кольца (слот x, слот y, ширина, высота) — блоки маски окна
+    // first..first + count − 1. false, если в окне он распадается на два
+    // отрезка: шов кольца внутри окна не разрывает его, а начало окна — разрывает.
+    internal static bool TryOpenBlockRange(
+        int ringX,
+        int ringY,
+        int width,
+        int height,
+        int originX,
+        int originY,
+        int ringWidth,
+        int ringHeight,
+        int blockColumns,
+        out int first,
+        out int count)
+    {
+        first = 0;
+        count = 0;
+        if (!TryWindowRange(ringX, ringX + width, originX, ringWidth, out int columnFirst, out int columnLast) ||
+            !TryWindowRange(ringY, ringY + height, originY, ringHeight, out int rowFirst, out int rowLast))
+        {
+            return false;
+        }
+
+        first = ((rowFirst / TerrainCellFormat.OpenBlockRows) * blockColumns) +
+            (columnFirst / TerrainCellFormat.OpenBlockColumns);
+        count = ((rowLast / TerrainCellFormat.OpenBlockRows) * blockColumns +
+            (columnLast / TerrainCellFormat.OpenBlockColumns)) - first + 1;
+        return true;
+    }
+
+    // Слоты кольца first..last − 1 подряд — столбцы (строки) окна. false, если
+    // в окне они распадаются на два отрезка.
+    private static bool TryWindowRange(int first, int last, int origin, int size, out int windowFirst, out int windowLast)
+    {
+        windowFirst = Ring(first - origin + 1, size);
+        windowLast = Ring(last - 1 - origin + 1, size);
+        return windowFirst <= windowLast;
+    }
+
+    // Блоки first..first + count − 1 из текущих клеток кольца.
+    private void PackOpenBlocks(int first, int count)
+    {
+        for (int index = first; index < first + count; index++)
+        {
+            _openBlocks[index] = TerrainCellData.PackOpenBlock(
+                _cells, RingWidth, RingHeight, _originX, _originY, index % OpenBlockColumns, index / OpenBlockColumns);
+        }
     }
 
     // Слово i — клетки 4i..4i + 3, младшая — в младшем байте.
@@ -283,6 +421,7 @@ public sealed class TerrainCellBuffers : IDisposable
         }
 
         Shader.SetGlobalBuffer(CellsId, _cellBuffer);
+        Shader.SetGlobalBuffer(OpenBlocksId, _openBlockBuffer);
         Shader.SetGlobalBuffer(TypesId, _typeBuffer);
         Shader.SetGlobalBuffer(TileDescriptorsId, _tileDescriptorBuffer);
         Shader.SetGlobalVector(GridSizeId, new Vector4(RingWidth, RingHeight, cellSize, 0f));
@@ -298,17 +437,22 @@ public sealed class TerrainCellBuffers : IDisposable
     {
         _cellBuffer?.Dispose();
         _cellBuffer = null;
+        _openBlockBuffer?.Dispose();
+        _openBlockBuffer = null;
         _typeBuffer?.Dispose();
         _typeBuffer = null;
         _tileDescriptorBuffer?.Dispose();
         _tileDescriptorBuffer = null;
         _cells = Array.Empty<TerrainCell>();
         _words = Array.Empty<uint>();
+        _openBlocks = Array.Empty<TerrainOpenBlock>();
         _uploadCounters.EndGeneration();
         MeshWidth = 0;
         MeshHeight = 0;
         RingWidth = 0;
         RingHeight = 0;
+        OpenBlockColumns = 0;
+        OpenBlockRows = 0;
     }
 
     private static float ElapsedMs(long startTimestamp) =>

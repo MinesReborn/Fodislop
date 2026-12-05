@@ -16,6 +16,7 @@ using VContainer;
 using Kern.Diagnostics.Memory;
 
 using Kern.Diagnostics.World;
+using Kern.World.Streaming;
 
 namespace Kern.World.Terrain
 {
@@ -225,7 +226,7 @@ namespace Kern.World.Terrain
                 return;
             }
 
-            if (_localPlayer is not { Current: { HasServerPosition: true } })
+            if (_localPlayer?.Current is not { HasServerPosition: true } localPlayer)
             {
                 return;
             }
@@ -301,7 +302,8 @@ namespace Kern.World.Terrain
                 Storage: _storage,
                 MapData: _mapManager,
                 ConnectionService: _connectionService,
-                Telemetry: _telemetry);
+                Telemetry: _telemetry,
+                LoadCircle: new WorldLoadCircle(localPlayer.Position, WorldLoadPolicy.RequiredRadiusCells));
             TerrainFramePlan framePlan = _planner.Plan(planningInput);
             float planMs = TerrainStallReport.ElapsedMs(planStart);
             SetTerrainDrawVisible(!BypassTerrainDraw && _window.CellsCommitted);
