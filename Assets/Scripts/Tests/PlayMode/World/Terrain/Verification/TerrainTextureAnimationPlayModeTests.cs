@@ -220,7 +220,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
                 }
 
                 _cellData.MarkAllDirty();
-                _cellData.Apply();
+                _cellData.Apply(0, 0);
                 _cellData.BindGlobals(2f, 0, 0, 3, 3, distortionEnabled: false);
                 Shader.SetGlobalVector(TerrainCellBuffers.ViewOffsetId, Vector4.zero);
                 using (var commands = new CommandBuffer())
@@ -497,7 +497,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
             }
 
             _cellData.MarkAllDirty();
-            _cellData.Apply();
+            _cellData.Apply(origin.x, origin.y);
             _cellData.BindGlobals(2f, origin.x, origin.y, 65535, WorldHeight, distortionEnabled: false);
             Shader.SetGlobalVector(TerrainCellBuffers.ViewOffsetId, Vector4.zero);
             RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
@@ -599,7 +599,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
             HasTileGroup: false, TileGroupId: 0)));
         _cellData.SetCell(1, 1, TerrainCellData.PackCell(type));
         _cellData.MarkAllDirty();
-        _cellData.Apply();
+        _cellData.Apply(0, 0);
         _cellData.BindGlobals(1f, 0, 0, 3, 3, distortionEnabled: false);
         using var carrier = new TerrainCellIdMesh();
         carrier.EnsureSize(3, 3, 1f);
@@ -741,7 +741,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
         })
         {
             _cellData.SetType((CellType)1, TerrainCellData.PackType(EmissionType(effect)));
-            _cellData.Apply();
+            _cellData.Apply(0, 0);
             foreach (Color32 detail in details)
             {
                 FillDetails(detail);
@@ -755,7 +755,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
             }
         }
         _cellData.SetType((CellType)1, TerrainCellData.PackType(EmissionType(CellAnimationType.Faceted)));
-        _cellData.Apply();
+        _cellData.Apply(0, 0);
         FillDetails(new Color32(0, 255, 0, 255));
 
         void FillDetails(Color32 detail)
@@ -876,7 +876,7 @@ public sealed partial class TerrainTextureAnimationPlayModeTests
             0,
             TerrainCellData.PackCell(type));
         _cellData.MarkAllDirty();
-        _cellData.Apply();
+        _cellData.Apply(originX, 0);
         _cellData.BindGlobals(cellSize: 2f, originX, originY: 0, worldWidth: originX + 1, worldHeight, distortionEnabled: false);
         Shader.SetGlobalVector(TerrainCellBuffers.ViewOffsetId, Vector4.zero);
     }

@@ -41,4 +41,9 @@ public readonly record struct BlockDefinition(
     // Цвет клетки на карте.
     Color32 MapColor,
     // Клиентская анимация презентации; действует, только когда серверной анимации нет.
-    CellAnimationType ClientAnimationType = CellAnimationType.None);
+    CellAnimationType ClientAnimationType = CellAnimationType.None,
+    // Клетка — туман скалы: клиентская презентация видимого прохода, сервер её не присылает.
+    bool ClientFog = false,
+    // Доля цвета клетки-тумана, что остаётся под его сплошной частью: 0 — клетка
+    // гаснет в чёрное. Четверти 0.25, 0.5 и 0.75; требует ClientFog.
+    float ClientFogVisibility = 0f);

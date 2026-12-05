@@ -287,6 +287,14 @@ namespace Kern.Game.Events.Playback
                 _cameraFollow.TriggerHurtShake();
             }
 
+            // У VisualEffect.C190 нет своего визуала. Единственная одноимённая
+            // текстура — иконка предмета (Visual/Items/c190.png): общий поиск
+            // «имя эффекта → спрайт» рисовал бы её на клетке.
+            if (packet.EffectType == global::MinesServer.Data.VisualEffect.C190)
+            {
+                return true;
+            }
+
             if (packet.EffectType == global::MinesServer.Data.VisualEffect.GunShot)
             {
                 if (_robotService.TryGetRobot(packet.TargetBotId, out IRobotView? target) && target != null)
@@ -297,11 +305,11 @@ namespace Kern.Game.Events.Playback
                     if (_availableGunShots.Count > 0)
                     {
                         effect = _availableGunShots.Pop();
-                        effect.Activate(origin, target.transform.position, seed);
+                        effect.Activate(origin, target.transform, seed);
                     }
                     else
                     {
-                        effect = new GunShotWorldEffect(origin, target.transform.position,
+                        effect = new GunShotWorldEffect(origin, target.transform,
                             _spriteAnimations, _sceneObjects, seed);
                     }
                     _activeEffects.Add(effect);

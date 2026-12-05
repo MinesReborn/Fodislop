@@ -20,6 +20,11 @@ internal static class Program
         "node-edge-jitter-sign",
         "round-rim-follows-cell-sides",
         "world-anchor-skips-autotiles",
+        "fog-distance-never-nears-ground",
+        "fog-flags-lost-in-shift",
+        "darkness-carrier-leaves-recession",
+        "darkness-carrier-follows-any-node",
+        "darkness-carrier-ignores-node-height",
     ];
 
     public static int Main()
@@ -137,6 +142,24 @@ internal static class Program
         }
 
         string ambientOcclusionFunction = ambientOcclusionPass[ambientOcclusionFunctionAt..ambientOcclusionFunctionEndAt];
+
+        // Слово тумана считает только экранный проход, и решает это до включений:
+        // #if в теле LoadTerrainCellVertex читает макрос там, где файл включён.
+        // Признаки фрагмент берёт общим разбором слова, возвращающим их на места
+        // бит (маски слова), — не выражением на месте.
+        string forwardPass = Read(root, "Assets/Shaders/Terrain/Rendering/Passes/Forward/TerrainForwardPass.hlsl");
+        int rockFogDefineAt = forwardPass.IndexOf("#define KERN_TERRAIN_RESOLVE_ROCK_FOG 1", StringComparison.Ordinal);
+        if (rockFogDefineAt < 0 || forwardPass.IndexOf("#include", StringComparison.Ordinal) < rockFogDefineAt)
+        {
+            return Fail("The screen pass must define KERN_TERRAIN_RESOLVE_ROCK_FOG before its first include");
+        }
+
+        if (!format.Contains("uint TerrainFogWordFlags(float fogData)", StringComparison.Ordinal) ||
+            Regex.Matches(terrainShader, @"fogFlags\s*=\s*\(uint\)floor\(").Count != 0 ||
+            !terrainShader.Contains("uint fogFlags = TerrainFogWordFlags(fogData);", StringComparison.Ordinal))
+        {
+            return Fail("The screen pass must read the fog word through TerrainFogWordFlags");
+        }
         if (materialFieldPass.Contains("TerrainGeometryCoverageForField", StringComparison.Ordinal) ||
             !ambientOcclusionPass.Contains("TerrainGeometrySignedDistance", StringComparison.Ordinal) ||
             !ambientOcclusionPass.Contains("if (exteriorDistance >= _TerrainAmbientOcclusionDistance)", StringComparison.Ordinal) ||
@@ -192,6 +215,7 @@ internal static class Program
             uint asuint(float value) { uint result; std::memcpy(&result, &value, 4); return result; }
             int min(int a, int b) { return a < b ? a : b; }
             uint min(uint a, uint b) { return a < b ? a : b; }
+            int firstbitlow(uint value) { return value == 0 ? -1 : __builtin_ctz(value); }
             int asint(uint value) { return (int)value; }
             bool any(int4 a) { return a.x || a.y || a.z || a.w; }
             float asfloat(uint value) { float result; std::memcpy(&result, &value, 4); return result; }
@@ -242,6 +266,7 @@ internal static class Program
             foreach (string? mutation in new string?[] { null }.Concat(Mutations))
             {
                 string candidateLoader = loader;
+                string candidateFormat = format;
                 string candidateDepth = terrainDepth;
                 string candidateTileSampling = tileSampling;
                 if (mutation == "world-anchor-skips-autotiles")
@@ -324,6 +349,50 @@ internal static class Program
                     if (candidateAo == ao) return Fail("ao-flat-contact mutation is stale");
                 }
 
+                if (mutation == "fog-distance-never-nears-ground")
+                {
+                    candidateLoader = candidateLoader.Replace("bestGap = gap;", "bestGap = bestGap;", StringComparison.Ordinal);
+                    if (candidateLoader == loader) return Fail("fog-distance-never-nears-ground mutation is stale");
+                }
+
+                if (mutation == "fog-flags-lost-in-shift")
+                {
+                    candidateFormat = candidateFormat.Replace(" << KERN_TERRAIN_FOG_KEEP_SHIFT;", ";", StringComparison.Ordinal);
+                    if (candidateFormat == format) return Fail("fog-flags-lost-in-shift mutation is stale");
+                }
+
+                // Носитель темноты обязан закрывать полосу, которую оставила
+                // кромка волнистого соседа, — общими с ней углами и только за
+                // волнистым соседом.
+                if (mutation == "darkness-carrier-leaves-recession")
+                {
+                    candidateLoader = candidateLoader.Replace(
+                        "if (foregroundCause || carrierFollows)",
+                        "if (foregroundCause)",
+                        StringComparison.Ordinal);
+                    if (candidateLoader == loader) return Fail("darkness-carrier-leaves-recession mutation is stale");
+                }
+
+                if (mutation == "darkness-carrier-follows-any-node")
+                {
+                    candidateLoader = candidateLoader
+                        .Replace("bool leftWavy = TerrainTypeWavy(leftRow);", "bool leftWavy = true;", StringComparison.Ordinal)
+                        .Replace("bool rightWavy = TerrainTypeWavy(rightRow);", "bool rightWavy = true;", StringComparison.Ordinal);
+                    if (candidateLoader == loader) return Fail("darkness-carrier-follows-any-node mutation is stale");
+                }
+
+                // У торца стены общий узел уходит и по высоте: носитель с углами
+                // на своих строках не совпадает с наклонённой кромкой соседа.
+                if (mutation == "darkness-carrier-ignores-node-height")
+                {
+                    candidateLoader = candidateLoader
+                        .Replace("leftWavy ? node00.y : 0.0,", "0.0,", StringComparison.Ordinal)
+                        .Replace("rightWavy ? node10.y : 0.0,", "0.0,", StringComparison.Ordinal)
+                        .Replace("rightWavy ? node11.y : 0.0,", "0.0,", StringComparison.Ordinal)
+                        .Replace("leftWavy ? node01.y : 0.0", "0.0", StringComparison.Ordinal);
+                    if (candidateLoader == loader) return Fail("darkness-carrier-ignores-node-height mutation is stale");
+                }
+
                 if (mutation == "ao-to-black")
                 {
                     candidateAo = candidateAo.Replace(
@@ -338,7 +407,7 @@ internal static class Program
                     .Replace("Texture2D<float>", "AoTexture", StringComparison.Ordinal)
                     .Replace("SamplerState", "int", StringComparison.Ordinal);
                 string source = shim + extra + aoShim + terrainUniforms + Translate(
-                    terrainGeometryContract + candidateGeometry + format + animationProfile + candidateLoader + lighting +
+                    terrainGeometryContract + candidateGeometry + candidateFormat + animationProfile + candidateLoader + lighting +
                     contour + quantizeUv + roundCoverage + candidateRim + terrainGeometryUv +
                     tileAddressing + tileUvResult + candidateTileSampling + candidateAo + screenCoverage + candidateDepth) + depthScenario + scenario;
                 File.WriteAllText(cppPath, source);

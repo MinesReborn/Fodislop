@@ -6,6 +6,8 @@
             #include "Assets/Shaders/Terrain/Autotiling/TerrainTileAddressing.hlsl"
             #define KERN_TERRAIN_AO_FIELD
             #include "Assets/Shaders/Terrain/Geometry/TerrainContour.hlsl"
+            // Слово тумана считает только экранный проход.
+            #define KERN_TERRAIN_RESOLVE_ROCK_FOG 0
             #include "Assets/Shaders/Terrain/Cells/Assembly/TerrainCellData.hlsl"
             #include "Assets/Shaders/Terrain/Lighting/TerrainLightingData.hlsl"
             #include "Assets/Shaders/Terrain/Textures/TerrainSampling.hlsl"

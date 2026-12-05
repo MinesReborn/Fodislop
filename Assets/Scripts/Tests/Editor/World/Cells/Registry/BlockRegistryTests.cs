@@ -1,7 +1,9 @@
 #nullable enable
 
+using System.IO;
 using Kern.World;
 using MinesServer.Data;
+using MinesServer.Networking.Server.Packets.Connection;
 using NUnit.Framework;
 
 namespace Kern.Tests.World;
@@ -78,4 +80,72 @@ public sealed class BlockRegistryTests
             Is.EqualTo((uint)CellAnimationType.CrustLife));
     }
 
+    // Туман назначает клиент: и черноскал, и красноскал гаснут в нём в чёрное
+    // целиком — силуэт под туманом не остаётся ни у кого из них.
+    [Test]
+    public void BlackRockAndRedRockAreFog()
+    {
+        BlockDefinition blackRock = BlockRegistry.Get(CellType.BlackRock);
+        BlockDefinition redRock = BlockRegistry.Get(CellType.RedRock);
+        Assert.That(blackRock.ClientFog, Is.True);
+        Assert.That(blackRock.ClientFogVisibility, Is.Zero);
+        Assert.That(redRock.ClientFog, Is.True);
+        Assert.That(redRock.ClientFogVisibility, Is.Zero);
+    }
+
+    // Описание клетки с сервера не отменяет клиентский туман и видимость
+    // клетки под ним: они остаются от cells.json.
+    [Test]
+    public void ServerDescriptionKeepsClientFog()
+    {
+        BlockRegistry.Update update = BlockRegistry.Prepare(ServerDescriptions(), CellDecalMap.Empty);
+
+        Assert.That(update.Array[(int)CellType.BlackRock].ClientFog, Is.True);
+        Assert.That(update.Array[(int)CellType.RedRock].ClientFog, Is.True);
+        Assert.That(update.Array[(int)CellType.RedRock].ClientFogVisibility, Is.Zero);
+    }
+
+    // Туман рисует только передний план: фон у клетки-тумана — ошибка конфига,
+    // и упавшая проверка оставляет прежнюю таблицу.
+    [Test]
+    public void FogOutsideForegroundIsRejectedAndKeepsTheTable()
+    {
+        CellConfigurationPacket[] cells = ServerDescriptions();
+        cells[(int)CellType.BlackRock] =
+            Description(BlockRegistry.Get(CellType.BlackRock), CellRenderLayer.Background);
+
+        Assert.That(
+            () => BlockRegistry.Prepare(cells, CellDecalMap.Empty),
+            Throws.TypeOf<InvalidDataException>());
+        Assert.That(BlockRegistry.Get(CellType.BlackRock).DrawLayer, Is.EqualTo(CellDrawLayer.Foreground));
+    }
+
+    // Сервер повторяет текущую таблицу — как при входе в мир.
+    private static CellConfigurationPacket[] ServerDescriptions()
+    {
+        var cells = new CellConfigurationPacket[(int)CellType.BlackRock + 1];
+        for (int index = 0; index < cells.Length; index++)
+        {
+            if (BlockRegistry.TryGet((CellType)index, out BlockDefinition block))
+            {
+                cells[index] = Description(block);
+            }
+        }
+
+        return cells;
+    }
+
+    private static CellConfigurationPacket Description(
+        BlockDefinition block,
+        CellRenderLayer? drawLayer = null) => new(
+        Properties: (block.Passable ? CellConfigProperties.Passable : CellConfigProperties.None) |
+            (block.Emission ? CellConfigProperties.Glowing : CellConfigProperties.None),
+        DrawLayer: drawLayer ?? (CellRenderLayer)block.DrawLayer,
+        Outline: (CellOutlineKind)block.Outline,
+        ReliefGroup: block.ReliefGroup,
+        AnimationType: block.AnimationType,
+        AnimationPalette: block.AnimationPalette,
+        FrameAnimationSpeed: block.FrameAnimationSpeed,
+        MapColor: 0,
+        TextureAnchor: (CellTextureAnchorKind)block.TextureAnchor);
 }

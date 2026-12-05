@@ -28,6 +28,10 @@ internal sealed class TerrainCellOracle
     private readonly uint[] _tileDescriptors;
     private readonly uint _groundType;
     private readonly int _worldHeight;
+    private readonly int _ringX;
+    private readonly int _ringY;
+    private readonly int _ringWidth;
+    private readonly int _ringHeight;
 
     public TerrainCellOracle(
         Func<int, int, TerrainCell> cellAt,
@@ -36,7 +40,11 @@ internal sealed class TerrainCellOracle
         Func<int, int> atlasSize,
         uint[] tileDescriptors,
         uint groundType,
-        int worldHeight)
+        int worldHeight,
+        int ringX,
+        int ringY,
+        int ringWidth,
+        int ringHeight)
     {
         _cellAt = cellAt;
         _nodeAt = nodeAt;
@@ -45,6 +53,10 @@ internal sealed class TerrainCellOracle
         _tileDescriptors = tileDescriptors;
         _groundType = groundType;
         _worldHeight = worldHeight;
+        _ringX = ringX;
+        _ringY = ringY;
+        _ringWidth = ringWidth;
+        _ringHeight = ringHeight;
     }
 
     // L, BL, B, BR, R, TR, T, TL — порядок битов маски автотайла.
@@ -88,7 +100,7 @@ internal sealed class TerrainCellOracle
             }
             else
             {
-                typeIndex = Under(fgType);
+                typeIndex = UnderVoted(fgType, nbType);
             }
         }
 
@@ -231,10 +243,19 @@ internal sealed class TerrainCellOracle
             animation == (uint)CellAnimationType.Faceted,
             gridX,
             serverY);
+
+        // Туман скалы — слово FogData: клетка тумана (бит 10 строки — 1024),
+        // непрозрачный атлас (бит 4 — 512), видимость клетки (биты 11-12 — в
+        // битах 7-8 слова); младшие семь бит — расстояние угла, оно ниже.
+        uint fogFlags = foreground && Bit(look, 10)
+            ? 1024u | (Bit(look, 4) ? 512u : 0u) | (((look >> 11) & 3u) << 7)
+            : 0u;
+
         for (int corner = 0; corner < 4; corner++)
         {
             TerrainVertex v = quad[corner];
             string at = $"{where}, угол {corner}";
+            uint fog = fogFlags == 0u ? 0u : fogFlags | FogDistance(gridX, unityY, corner is 1 or 2 ? 1 : 0, corner >= 2 ? 1 : 0);
 
             Assert.That(v.UV0x, Is.EqualTo(TerrainVertex.H((uvBits >> (corner * 2)) & 1u)), $"{at}: u");
             Assert.That(v.UV0y, Is.EqualTo(TerrainVertex.H((uvBits >> ((corner * 2) + 1)) & 1u)), $"{at}: v");
@@ -257,7 +278,7 @@ internal sealed class TerrainCellOracle
             Assert.That(v.UV4x, Is.EqualTo(TerrainVertex.H(animation)), $"{at}: тип анимации");
             Assert.That(v.UV4y, Is.EqualTo(TerrainVertex.H(speed)), $"{at}: скорость");
             Assert.That(v.UV4z, Is.EqualTo(TerrainVertex.H(phase)), $"{at}: фаза");
-            Assert.That(v.UV4w, Is.EqualTo(TerrainVertex.H(0f)), $"{at}: резерв UV4w");
+            Assert.That(v.UV4w, Is.EqualTo(TerrainVertex.H(fog)), $"{at}: туман");
 
             Assert.That(v.UV5x, Is.EqualTo(TerrainVertex.H(anchored ? 1f : 0f)), $"{at}: якорь");
             Assert.That(Mathf.HalfToFloat(v.UV5y), Is.EqualTo(cornersX[corner]), $"{at}: угол x");
@@ -273,8 +294,8 @@ internal sealed class TerrainCellOracle
 
     // Раскладка строки — своя расшифровка, независимая от шейдера:
     // look: слот 0-2, пол 3, opaqueOwn 4, opaqueAny 5, по миру 6,
-    // контур 7-9, анимация 10-11, эффект поверхности 12-13, палитра 14-16,
-    // индекс текстуры декали 23-30; speedGlowTile:
+    // контур 7-9, туман 10, видимость под туманом 11-12, палитра 14-16,
+    // тип анимации 19-22, индекс текстуры декали 23-30; speedGlowTile:
     // скорость half 0-15, свечение 16-23, тайлгруппа + 1 24-31; масса каймы —
     // старший байт atlasWH.
     private static bool Bit(uint word, int bit) => ((word >> bit) & 1u) != 0;
@@ -282,8 +303,92 @@ internal sealed class TerrainCellOracle
     // Фон (бит 3) лежит сам на себе, передний план — на подложке.
     private uint Under(uint type) => Bit(_typeOf(type).Look, 3) ? type : _groundType;
 
+    // Голосование подложки — зеркало TerrainTypeUnderVoted шейдера: фон под
+    // блоком продолжается окружающим полом (дорога по краям и углам пака),
+    // как до чистки BackgroundFloodFill. Среди фоновых соседей побеждает
+    // тип, встретившийся чаще; при равенстве — первый по порядку обхода
+    // s_dx/s_dy; без фоновых соседей — глобальная подложка.
+    private uint UnderVoted(uint type, uint[] nbType)
+    {
+        uint under = Under(type);
+        if (Bit(_typeOf(type).Look, 3) || type == 0u)
+        {
+            return under;
+        }
+
+        uint bestType = 0u;
+        uint bestCount = 0u;
+        for (int i = 0; i < 8; i++)
+        {
+            uint candidate = nbType[i];
+            if (candidate == 0u || !Bit(_typeOf(candidate).Look, 3))
+            {
+                continue;
+            }
+
+            uint count = 0u;
+            for (int j = 0; j < 8; j++)
+            {
+                if (nbType[j] == candidate)
+                {
+                    count++;
+                }
+            }
+
+            if (count > bestCount)
+            {
+                bestCount = count;
+                bestType = candidate;
+            }
+        }
+
+        return bestType != 0u ? bestType : under;
+    }
+
     // Контур: 0 жёсткий, 1 волнистый, 2 капля, 3 податливый, 4 стена, 5 угол, 6 дверь.
     private static uint Outline(uint look) => (look >> 7) & 7u;
+
+    // Расстояние от угла клетки до ближайшего открытого грунта — загруженная
+    // клетка без тумана, то есть ненулевой тип без бита 10 строки типа; в 1/16
+    // клетки, что дальше 7.75 клетки, поиск не различает. Незагруженная клетка
+    // (тип 0) — не грунт: темнота и есть непрогруженное. Перебор квадратом ±9
+    // шире поиска шейдера (±8): клетка за его пределами дальше предела. За
+    // окном клеток данных нет, как за окном шейдера.
+    private uint FogDistance(int gridX, int unityY, int cornerX, int cornerY)
+    {
+        float pointX = gridX + cornerX;
+        float pointY = unityY + cornerY;
+        float best = 7.75f;
+        for (int dx = -9; dx <= 9; dx++)
+        {
+            int x = gridX + dx;
+            if (x < _ringX || x >= _ringX + _ringWidth)
+            {
+                continue;
+            }
+
+            float gapX = MathF.Max(0f, MathF.Max(x - pointX, pointX - (x + 1)));
+            if ((gapX * gapX) >= (best * best))
+            {
+                continue;
+            }
+
+            for (int dy = -9; dy <= 9; dy++)
+            {
+                int y = unityY + dy;
+                uint type = _cellAt(x, y).Bits & 0xFFu;
+                if (y < _ringY || y >= _ringY + _ringHeight || type == 0u || Bit(_typeOf(type).Look, 10))
+                {
+                    continue;
+                }
+
+                float gapY = MathF.Max(0f, MathF.Max(y - pointY, pointY - (y + 1)));
+                best = MathF.Min(best, MathF.Sqrt((gapX * gapX) + (gapY * gapY)));
+            }
+        }
+
+        return (uint)MathF.Round(best * 16f, MidpointRounding.ToEven);
+    }
 
     private static uint TileCode(TerrainTypeRow row) => row.SpeedGlowTile >> 24;
 

@@ -47,6 +47,7 @@ namespace Kern.Core.Interfaces
 
     public interface IConnectionService
     {
+        bool CanRequestWorldRegion { get; }
     }
 
     public interface IWorldRegionRequester

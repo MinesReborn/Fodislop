@@ -264,8 +264,14 @@
 .player-head {
     flex-direction: row;
     align-items: center;
-    height: 24px;
     margin-bottom: 10px;
+}
+
+/* Ник и уровень — столбцом рядом с ID: ник сверху, уровень моно под ним.
+   Не сжимается: на узкой панели метка уровня обрезалась бы, как раньше в строке */
+.player-name {
+    margin-left: 2px;
+    flex-shrink: 0;
 }
 
 /* Знак клана — кнопка в рамке 22 */
@@ -309,12 +315,13 @@
     -unity-text-align: middle-center;
 }
 
-/* Тотальный уровень робота — моно пеплом у ника (LevelPacket) */
+/* Тотальный уровень робота — моно пеплом под ником (LevelPacket) */
 .lvl-tag {
-    margin-left: 8px;
+    margin-top: 2px;
     -unity-font-definition: var(--face-mono);
     font-size: var(--t-3);
     color: var(--ash);
+    letter-spacing: 2px;
     white-space: nowrap;
 }
 

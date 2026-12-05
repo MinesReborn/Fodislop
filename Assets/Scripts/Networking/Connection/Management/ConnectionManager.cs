@@ -35,7 +35,7 @@ namespace Kern.Networking.Connection
 
         public void RequestWorldRegion(string worldCodeName, RectInt serverRegion)
         {
-            if (IsConnected && Connection is IWorldRegionRequester requester)
+            if (CanRequestWorldRegion && Connection is IWorldRegionRequester requester)
             {
                 requester.RequestWorldRegion(worldCodeName, serverRegion);
             }

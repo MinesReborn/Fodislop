@@ -30,6 +30,10 @@ struct TerrainVertexInput
 #define KERN_TERRAIN_RETAIN_BACKGROUND false
 #endif
 
+// Туман скалы (слово animData.w) считает только экранный проход: у полей света
+// его читают по нулю, и поиска грунта они не платят. Значение (0 или 1) каждый
+// проход задаёт сам до включения Cells/Assembly/TerrainCellData.hlsl.
+
 // Разбор вершины. Объявляет `cell` — проходу она нужна и после макроса.
 #define TERRAIN_RESOLVE_CELL_VERTEX(input, output) \
     TerrainCellVertex cell = LoadTerrainCellVertex( \

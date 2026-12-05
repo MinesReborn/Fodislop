@@ -118,11 +118,15 @@ public sealed class BlockRegistry : IBlockRegistry
                 // cells.json. Типу, которого в cells.json нет, брать цвет больше негде — остаётся серверский.
                 MapColor: known ? previous.MapColor : UnpackColor(cell.MapColor),
                 // Клиентская анимация не приходит с сервера — остаётся от cells.json.
-                ClientAnimationType: previous.ClientAnimationType);
+                ClientAnimationType: previous.ClientAnimationType,
+                // Туман скалы тоже клиентский.
+                ClientFog: previous.ClientFog,
+                ClientFogVisibility: previous.ClientFogVisibility);
             array[index] = definition;
             blocks[type] = definition;
         }
 
+        RejectFogOutsideForeground(blocks);
         return new Update(array, blocks, ResolveUnderlay(blocks));
     }
 
@@ -192,12 +196,15 @@ public sealed class BlockRegistry : IBlockRegistry
                 MapColor: ParseColor(raw.MapColor, cellName, "mapColor"),
                 ClientAnimationType: raw.ClientAnimationType is null
                     ? CellAnimationType.None
-                    : ParseEnum<CellAnimationType>(raw.ClientAnimationType, cellName, "clientAnimationType"));
+                    : ParseEnum<CellAnimationType>(raw.ClientAnimationType, cellName, "clientAnimationType"),
+                ClientFog: raw.ClientFog ?? false,
+                ClientFogVisibility: ParseFogVisibility(raw, cellName));
 
             result[cellType] = def;
             s_blockArray[(byte)cellType] = def;
         }
 
+        RejectFogOutsideForeground(result);
         s_underlayType = ResolveUnderlay(result);
         return result;
     }
@@ -221,6 +228,47 @@ public sealed class BlockRegistry : IBlockRegistry
         }
 
         return underlays[0];
+    }
+
+    // Туман скалы рисует только квад переднего плана: у фона и подложки флаг не
+    // действует. Такое cells.json или описание с сервера — ошибка конфига, а не
+    // повод тихо оставить клетку без тумана.
+    private static void RejectFogOutsideForeground(Dictionary<CellType, BlockDefinition> blocks)
+    {
+        foreach ((CellType type, BlockDefinition definition) in blocks)
+        {
+            if (definition.ClientFog && definition.DrawLayer != CellDrawLayer.Foreground)
+            {
+                throw new InvalidDataException(
+                    $"Cell '{type}': \"clientFog\" requires \"drawLayer\": \"Foreground\".");
+            }
+        }
+    }
+
+    // Видимость клетки под туманом — четверти: строка типа держит две цифры
+    // (TerrainCellFormat.TypeFogKeepMask). Дробь вроде 0.3 иначе молча стала бы
+    // соседней четвертью; видимость без самого тумана читать некому.
+    private static float ParseFogVisibility(RawCellDefinition raw, string cellName)
+    {
+        if (raw.ClientFogVisibility is not { } visibility)
+        {
+            return 0f;
+        }
+
+        float quarters = visibility * 4f;
+        if (raw.ClientFog != true)
+        {
+            throw new InvalidDataException(
+                $"Cell '{cellName}': \"clientFogVisibility\" requires \"clientFog\": true.");
+        }
+
+        if (!(quarters is >= 1f and <= 3f) || MathF.Abs(quarters - MathF.Round(quarters)) > 0.0001f)
+        {
+            throw new InvalidDataException(
+                $"Cell '{cellName}': \"clientFogVisibility\" must be 0.25, 0.5 or 0.75, got '{visibility}'.");
+        }
+
+        return MathF.Round(quarters) * 0.25f;
     }
 
     // Ключ с опечаткой иначе молча пропал бы, а поле упало бы на «missing».
@@ -355,5 +403,11 @@ public sealed class BlockRegistry : IBlockRegistry
 
         // Необязательный ключ: без него клиентской анимации нет.
         public string? ClientAnimationType { get; set; }
+
+        // Необязательный ключ: без него клетка — не туман.
+        public bool? ClientFog { get; set; }
+
+        // Необязательный ключ: без него клетка под сплошным туманом гаснет в чёрное.
+        public float? ClientFogVisibility { get; set; }
     }
 }

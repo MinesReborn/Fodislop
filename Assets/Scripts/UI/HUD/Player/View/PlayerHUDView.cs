@@ -168,7 +168,7 @@ namespace Kern.UI.HUD
             _timeLabel.text = now;
         }
 
-        // Тотальный уровень робота (LevelPacket) — моно у ника; OnLevelChanged
+        // Тотальный уровень робота (LevelPacket) — моно под ником; OnLevelChanged
         // приходит при смене состава умений, OnStatsChanged — при появлении.
         private void RefreshLevel()
         {

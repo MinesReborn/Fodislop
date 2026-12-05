@@ -12,6 +12,10 @@ using Kern.Diagnostics.World;
 namespace Kern.World.Terrain;
 
 /// <summary>All inputs required to decide the active terrain window for one frame.</summary>
+/// <remarks>
+/// LoadCircle — круг прогруза в серверных клетках: окно ждёт и заказывает только
+/// чанки, которые его задевают; без круга — все чанки окна.
+/// </remarks>
 public readonly record struct TerrainFramePlanningInput(
     Camera Camera,
     Vector3 FocusPosition,
@@ -33,7 +37,8 @@ public readonly record struct TerrainFramePlanningInput(
     IWorldDataStorage? Storage,
     IMapDataProvider? MapData,
     IConnectionService? ConnectionService,
-    IFrameTelemetry Telemetry);
+    IFrameTelemetry Telemetry,
+    WorldLoadCircle? LoadCircle = null);
 
 /// <summary>
 /// Решение о кадре: какое окно просит камера, какое уже собрано и с каким
@@ -119,13 +124,14 @@ public sealed class TerrainFramePlanner
         _lastResidencyChunkReads = 0;
         _lastResidencyCacheHits = 0;
         _lastResidencyLRUTouches = 0;
-        bool isRequestedResident = TerrainResidencyProbe.IsWindowResident(
+        bool isRequestedSettled = TerrainResidencyProbe.IsWindowSettled(
             input.Storage,
             input.MapData,
             input.ConnectionService,
             requestedWindow.Origin,
             requestedWindow.Size.x,
-            requestedWindow.Size.y);
+            requestedWindow.Size.y,
+            loadCircle: input.LoadCircle);
 
         // Запрошенное место ещё не приехало — значит едем настолько, насколько
         // приехало, а не стоим и не прыгаем потом целиком.
@@ -133,11 +139,17 @@ public sealed class TerrainFramePlanner
         // Кроме перехода вида (телепорт): там промежуточное окно никому не
         // видно, а каждый шаг к нему — полная сборка впустую. Ждём место
         // назначения целиком.
-        if (input.AllowPartialAdvance && !isRequestedResident &&
+        //
+        // Догон нужен только транспорту с запросом регионов: у остальных не
+        // приехало лишь читаемое с диска, а оно доедет и само — промежуточный
+        // шаг был бы сборкой впустую.
+        if (input.AllowPartialAdvance && !isRequestedSettled &&
+            input.ConnectionService?.CanRequestWorldRegion == true &&
             input.CommittedOrigin.x != int.MinValue && !dimensionsChanged)
         {
             Vector2Int requestedSize = requestedWindow.Size;
-            _residencyCache.BeginFrame(input.Storage, input.MapData, requestedSize.x, requestedSize.y);
+            _residencyCache.BeginFrame(
+                input.Storage, input.MapData, input.ConnectionService, requestedSize.x, requestedSize.y, input.LoadCircle);
             Vector2Int reachable = TerrainWindowAdvance.Resolve(
                 input.CommittedOrigin,
                 requestedWindow.Origin,
@@ -147,7 +159,7 @@ public sealed class TerrainFramePlanner
             if (reachable != input.CommittedOrigin)
             {
                 requestedWindow = new StreamingWindow(reachable, requestedWindow.Size);
-                isRequestedResident = true;
+                isRequestedSettled = true;
                 TerrainResidencyProbe.TouchWindow(
                     input.Storage,
                     input.MapData,
@@ -168,7 +180,7 @@ public sealed class TerrainFramePlanner
             committedWindow,
             cameraViewport,
             input.RetainedLightingViewport,
-            isRequestedResident,
+            isRequestedSettled,
             TerrainResidencyProbe.HasAnyResidentData(
                 input.Storage,
                 input.MapData,

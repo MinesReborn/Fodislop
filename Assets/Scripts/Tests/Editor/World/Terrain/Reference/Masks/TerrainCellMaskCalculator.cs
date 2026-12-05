@@ -1,12 +1,14 @@
 #nullable enable
 
+using System;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Connection;
 
 namespace Kern.World.Terrain;
 
-// Правила соседства клетки: автотайл, углы стены пака, кайма и соседи-
-// блоки. Шейдер выводит то же из буфера клеток (TerrainCellData.hlsl);
+// Правила соседства клетки: автотайл, углы стены пака, кайма, соседи-
+// блоки и расстояние до открытого грунта для тумана скалы. Шейдер выводит то же
+// из буфера клеток (TerrainCellData.hlsl);
 // здесь — CPU-сторона для вершин накладки дверей и эталона тестов.
 public static class TerrainCellMaskCalculator
 {
@@ -287,6 +289,74 @@ public static class TerrainCellMaskCalculator
 
         return foregroundSides;
     }
+
+    // Расстояние от угла квада клетки-тумана до ближайшего открытого грунта —
+    // поле distance слова FogData (TerrainCellFormat.hlsl): в 1/16 клетки, не
+    // дальше TerrainCellFormat.FogFarCells. Зеркало TerrainFogGroundDistance:
+    // тот же квадрат TerrainCellFormat.FogReachCells клеток в каждую сторону
+    // от угла. Шейдер читает грунт из маски _TerrainOpenBlocks, разложенной по
+    // тому же окну, здесь — прямо из кэша; открытый грунт и там и там —
+    // загруженная клетка без clientFog (TerrainCellData.IsOpenGround).
+    // Незагруженная клетка — не грунт, как и клетка вне cellsWidth ×
+    // cellsHeight: темнота и есть непрогруженное. За кэшем данных нет: кромка
+    // тумана у края строится без чтения за ним.
+    //
+    // x, y — клетка в координатах кэша; cornerX, cornerY — угол квада, 0 или 1.
+    public static float CalculateFogGroundDistance(
+        ICachedCellDataProvider cells,
+        int cellsWidth,
+        int cellsHeight,
+        int x,
+        int y,
+        int cornerX,
+        int cornerY)
+    {
+        float far = TerrainCellFormat.FogFarCells;
+        float best = far * far;
+        float bestX = far;
+        float bestY = 0f;
+        int reach = TerrainCellFormat.FogReachCells;
+        for (int row = y + cornerY - reach; row < y + cornerY + reach; row++)
+        {
+            if ((uint)row >= (uint)cellsHeight)
+            {
+                continue;
+            }
+
+            float gapY = FogGap(row - y, cornerY);
+            if ((gapY * gapY) >= best)
+            {
+                continue;
+            }
+
+            for (int column = x + cornerX - reach; column < x + cornerX + reach; column++)
+            {
+                if ((uint)column >= (uint)cellsWidth ||
+                    !TerrainCellData.IsOpenGround(cells.GetCell(column, row).Type))
+                {
+                    continue;
+                }
+
+                float gapX = FogGap(column - x, cornerX);
+                float candidate = (gapX * gapX) + (gapY * gapY);
+                if (candidate < best)
+                {
+                    best = candidate;
+                    bestX = gapX;
+                    bestY = gapY;
+                }
+            }
+        }
+
+        return MathF.Round(
+            MathF.Sqrt((bestX * bestX) + (bestY * bestY)) * TerrainCellFormat.FogDistanceScale,
+            MidpointRounding.ToEven);
+    }
+
+    // Зазор от линии угла до клетки со смещением offset: ноль, когда клетка
+    // перекрывает угол по этой оси, иначе расстояние между краями.
+    private static float FogGap(int offset, int corner) =>
+        MathF.Max(MathF.Abs((offset - corner) + 0.5f), 0.5f) - 0.5f;
 
     // Тень отбрасывает блок, в том числе незагруженная клетка.
     private static bool CastsShadow(in CachedCellData cell) =>

@@ -1,6 +1,13 @@
 #ifndef KERN_TERRAIN_FORWARD_PASS_INCLUDED
 #define KERN_TERRAIN_FORWARD_PASS_INCLUDED
 
+            // Туман скалы считает только экранный проход. Загрузчик вершины
+            // читает этот макрос #if-ом в теле LoadTerrainCellVertex, а первый
+            // раз он включается отсюда (TerrainCellData.hlsl ниже) — макрос
+            // обязан быть задан до включений: заданный после, он оставлял слово
+            // тумана нулём, и шейдер компилировался чисто.
+            #define KERN_TERRAIN_RESOLVE_ROCK_FOG 1
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Assets/Shaders/Terrain/Animation/TerrainColorAnimation.hlsl"
             #include "Assets/Shaders/Terrain/Autotiling/TerrainTileAddressing.hlsl"
@@ -16,6 +23,7 @@
             #include "Assets/Shaders/Terrain/Occlusion/TerrainAmbientOcclusion.hlsl"
             #include "Assets/Shaders/Terrain/Decals/TerrainDecals.hlsl"
             #include "Assets/Shaders/Terrain/Animation/TerrainCrustLife.hlsl"
+            #include "Assets/Shaders/Terrain/Animation/TerrainRockFog.hlsl"
 
             #define EPS 0.0001
             // Explicit benchmark-only cumulative fragment checkpoints; zero is production.
@@ -322,6 +330,31 @@
                     return half4(0.5, 0.5, 0.5, cellCoverage);
                 }
 
+                // Туман скалы (TerrainRockFog.hlsl): слово FogData — в animData.w,
+                // неотрицательное. Признаки слово отдаёт на местах своих бит
+                // (TerrainFogWordFlags), расстояние углов интерполируется по
+                // кваду. Диагностические виды поверхности туман не закрывает.
+                float fogData = max(input.animData.w, 0.0);
+                uint fogFlags = TerrainFogWordFlags(fogData);
+                bool fogCell = (fogFlags & KERN_TERRAIN_FOG_OWN) != 0u && !KernTerrainDebugActive();
+                float fogDistance = TerrainRockFogDistance(fogData);
+                float fogKeep = (float)((fogFlags >> KERN_TERRAIN_FOG_KEEP_SHIFT) & KERN_TERRAIN_FOG_KEEP_MASK) *
+                    KERN_TERRAIN_FOG_KEEP_SCALE;
+                // Сплошной туман непрозрачной верхней грани клетки, что гаснет
+                // в чёрное (fogKeep = 0), закрывает тексель целиком — с тем же
+                // результатом, что и расчёт: атлас, свет и кромка не нужны.
+                // У силуэта (fogKeep > 0) под сплошным туманом остаётся цвет
+                // клетки. Стенки объёма стоят на чужой клетке — у них всегда кромка.
+                // Тем же выходом закрыта незагруженная клетка: темнота — это
+                // непрогруженное (слово тумана — TerrainCellVertexLoader.hlsl).
+                [branch]
+                if (fogCell && input.isDepth < 0.5 &&
+                    (fogFlags & KERN_TERRAIN_FOG_OPAQUE) != 0u && fogKeep == 0.0 &&
+                    TerrainRockFogIsSolid(fogDistance, _RockFogEdge))
+                {
+                    return half4(0.0, 0.0, 0.0, cellCoverage);
+                }
+
                 if (input.subAtlasRect.z < 0.0001)
                 {
                     if (KernTerrainDebugNeedsSurfaceSample())
@@ -470,6 +503,21 @@
                 {
                     float emissionMask = TerrainSourceEmission(float4(texColor.rgb, 1.0)).a;
                     litRGB += animatedRGB * emissionMask * emissionStrength * _SurfaceEmissionStrength;
+                }
+                // Туман поглощает и свет, и свечение: остаётся доля света
+                // клетки по кромке (TerrainRockFogVisibility), под сплошным
+                // туманом — fogKeep (0 — чёрный). Непрозрачность прежняя.
+                [branch]
+                if (fogCell)
+                {
+                    int2 fogCellAddress = int2((int)round(input.worldPos.x), -(int)round(input.worldPos.y));
+                    float fogDensity = TerrainRockFogDensity(
+                        fogDistance,
+                        input.packedData.yz,
+                        fogCellAddress,
+                        _Time.y,
+                        _RockFogEdge);
+                    litRGB *= TerrainRockFogVisibility(fogDensity, fogKeep);
                 }
                 return half4(litRGB * wallDarkening, finalAlpha);
             }

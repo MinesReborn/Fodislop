@@ -302,9 +302,7 @@ namespace Kern.Game.Player.Actions
                           Key.Space or Key.E or Key.L or Key.G or Key.V or
                           Key.Y or Key.H or Key.F or Key.J or
                           Key.M or Key.I or Key.Tab or Key.Escape or Key.Enter or Key.NumpadEnter or
-                          Key.P or Key.R or Key.T or
-                          Key.Digit1 or Key.Digit2 or Key.Digit3 or Key.Digit4 or Key.Digit5 or
-                          Key.Digit6 or Key.Digit7 or Key.Digit8 or Key.Digit9;
+                          Key.P or Key.R or Key.T;
         }
 
         private byte MapKeyToByte(Key key)

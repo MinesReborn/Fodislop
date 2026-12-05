@@ -10,6 +10,7 @@ using Kern.World;
 using Kern.World.Terrain;
 using MinesServer.Data;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Kern.Tests.World;
 
@@ -20,6 +21,7 @@ namespace Kern.Tests.World;
 public sealed class TerrainCellFormatMirrorTests
 {
     private const string FormatPath = "Assets/Shaders/Terrain/Cells/Format/TerrainCellFormat.hlsl";
+    private const string RockFogPath = "Assets/Shaders/Terrain/Animation/TerrainRockFog.hlsl";
 
     [Test]
     public void EveryMirrorConstantMatchesTheShader()
@@ -56,6 +58,29 @@ public sealed class TerrainCellFormatMirrorTests
         Assert.That(shader["KERN_TERRAIN_OUTLINE_DOOR"], Is.EqualTo((double)CellOutline.Door));
         Assert.That(shader["KERN_TERRAIN_ANIMATION_TYPE_NONE"], Is.EqualTo((double)CellAnimationType.None));
         Assert.That(shader["KERN_TERRAIN_TEXTURE_ANCHOR_CELL"], Is.EqualTo((double)CellTextureAnchor.Cell));
+    }
+
+    // Кромка тумана укладывается в поиск вершины. Сплошной туман (начало +
+    // переход + размах шума) обязан наступать до предела поиска: иначе
+    // черноскал под «сплошным» туманом оставался бы тёмным, а не чёрным.
+    // Квадрат поиска — ровно до предела: Reach = ceil(Far). Блок 3×3 породы с
+    // туманом целиком ближе кромки: угол его центральной клетки в одной клетке
+    // от грунта, а туман не подходит к грунту ближе x − размах шума.
+    [Test]
+    public void RockFogEdgeStaysInsideTheVertexSearch()
+    {
+        string fog = File.ReadAllText(Path.Combine(ProjectRoot(), RockFogPath));
+        Match noise = Regex.Match(fog, @"KERN_TERRAIN_ROCK_FOG_NOISE_CELLS = ([0-9.]+)f?;");
+        Assert.That(noise.Success, Is.True, $"{RockFogPath}: нет размаха шума кромки");
+        float wobble = float.Parse(noise.Groups[1].Value, CultureInfo.InvariantCulture);
+        Vector4 edge = TerrainConfigHolder.RockFogEdge;
+
+        Assert.That((int)Math.Ceiling(TerrainCellFormat.FogFarCells), Is.EqualTo(TerrainCellFormat.FogReachCells));
+        Assert.That(
+            edge.x + edge.y + wobble,
+            Is.LessThanOrEqualTo(TerrainCellFormat.FogFarCells),
+            "сплошной туман ближе предела поиска");
+        Assert.That(edge.x - wobble, Is.GreaterThan(1.0f), "блок 3×3 остаётся без тумана");
     }
 
     // Каждое значение перечисления — константа KERN_TERRAIN_<group>_<ИМЯ>

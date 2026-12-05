@@ -22,7 +22,12 @@ internal sealed class PauseMenuViewBuilder
         _localization = localization;
     }
 
-    public PauseMenuViewState Build(VisualTreeAsset template, VisualElement root, Action closeMenu, Action openSettings)
+    public PauseMenuViewState Build(
+        VisualTreeAsset template,
+        VisualElement root,
+        Action closeMenu,
+        Action openSettings,
+        Action openHotkeys)
     {
         RemoveExistingMenu(root);
         TemplateContainer tree = template.Instantiate();
@@ -41,6 +46,7 @@ internal sealed class PauseMenuViewBuilder
             _localization,
             closeMenu,
             openSettings,
+            openHotkeys,
             // Выход в меню — сразу, без подтверждения (макет: #menuExit)
             () =>
             {

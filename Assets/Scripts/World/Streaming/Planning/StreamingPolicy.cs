@@ -13,8 +13,9 @@ public readonly record struct StreamingPolicy(
     public const int DefaultLightingPaddingCells = 16;
     public const int DefaultAllocationQuantumCells = 32;
     // Covers the widest supported camera viewport plus one governor quantum
-    // of arrival headroom. Map streaming uses this as its resident window;
-    // terrain and lighting may allocate their own tighter windows.
+    // of arrival headroom. Map streaming keeps the client a load circle
+    // (WorldLoadPolicy) rather than a window; terrain and lighting may
+    // allocate their own tighter windows.
     public const int DefaultMapWindowDimensionCells = DefaultAllocationQuantumCells * 4;
     public const int DefaultMinimumWindowDimension = 2;
     public const int DefaultMaximumWindowDimension = 384;
