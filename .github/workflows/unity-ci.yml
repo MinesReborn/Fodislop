@@ -9,127 +9,82 @@ on:
 permissions:
   contents: read
   checks: write
-  # Кастомный редактор (UNITY_CI_IMAGE) лежит в приватном пакете GHCR этого
-  # репозитория: без packages: read пулл образа джобой отклоняется.
-  packages: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# game-ci needs an editor image. The project is pinned to Unity 6000.7.0b4,
-# which has no published unityci/editor image, so set the repository variable
-# UNITY_CI_IMAGE to the custom image built by the "Unity editor image" workflow.
-# When the variable is empty game-ci falls back to unityVersion.
+# Self-hosted раннеры buildbox-1/2: редактор с Personal-лицензией лежит в
+# локальном образе kern-unity:6000.7.0b4, поэтому PR из форков не нуждаются
+# в секретах. Контейнер запускается от пользователя раннера, чтобы файлы
+# проекта оставались доступными для checkout/clean.
+env:
+  UNITY_IMAGE: kern-unity:6000.7.0b4
+
 jobs:
   test:
-    name: Tests (${{ matrix.testMode }})
-    runs-on: ubuntu-latest
+    name: Tests (editmode)
+    runs-on: [self-hosted, linux, x64, unity]
     timeout-minutes: 90
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    strategy:
-      fail-fast: false
-      matrix:
-        # PlayMode-тесты требуют GPU и аудиоустройства: на headless-раннере они
-        # падают на OpenGL/AsyncGPUReadback/FMOD и таймаутят (soak ждёт до часа).
-        # Они остаются обязательной локальной проверкой, в CI идёт EditMode.
-        testMode: [editmode]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-${{ matrix.testMode }}-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}
-          restore-keys: |
-            Library-${{ matrix.testMode }}-
-            Library-
-
-      - name: Log in to GHCR
-        if: vars.UNITY_CI_IMAGE != ''
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Run tests
-        uses: game-ci/unity-test-runner@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-          # Резолв game-ci CLI идёт через GitHub API: без токена раннер ловит
-          # 403 rate-limit на общем IP и джоба падает до тестов.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          unityVersion: auto
-          customImage: ${{ vars.UNITY_CI_IMAGE }}
-          testMode: ${{ matrix.testMode }}
-          artifactsPath: artifacts/${{ matrix.testMode }}
-          # game-ci по умолчанию создаёт check run с conclusion=neutral даже для
-          # успешного прогона. Пустой токен отключает его: результат виден в job.
-          githubToken: ""
+      - name: Run EditMode tests
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/editmode"
+          docker run --rm --hostname kern-build --shm-size=2g \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/unity-home \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -w "$GITHUB_WORKSPACE" \
+            "$UNITY_IMAGE" \
+            /bin/bash -c '
+              mkdir -p "$HOME/.config/unity3d/Unity/licenses" "$HOME/.cache/unity3d"
+              cp /opt/unity-license/UnityEntitlementLicense.xml \
+                "$HOME/.config/unity3d/Unity/licenses/"
+              exec /opt/unity/Editor/Unity "$@"
+            ' _ -batchmode -nographics \
+              -projectPath "$GITHUB_WORKSPACE" \
+              -runTests -testPlatform EditMode \
+              -testResults "$GITHUB_WORKSPACE/artifacts/editmode/editmode-results.xml" \
+              -logFile -
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ matrix.testMode }}
-          path: artifacts/${{ matrix.testMode }}
-          if-no-files-found: ignore
+          name: test-results-editmode
+          path: artifacts/editmode
 
   build:
     name: Build (StandaloneWindows64)
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, unity]
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-build-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/packages-lock.json') }}
-          restore-keys: |
-            Library-build-
-            Library-
-
-      - name: Log in to GHCR
-        if: vars.UNITY_CI_IMAGE != ''
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-          # Резолв game-ci CLI идёт через GitHub API: без токена раннер ловит
-          # 403 rate-limit на общем IP и джоба падает до сборки.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # На агенте нет FMOD Studio: используем банки, закоммиченные в KernAudio/Build/Desktop.
-          KERN_FMOD_SKIP_COMPILE: "1"
-        with:
-          unityVersion: auto
-          customImage: ${{ vars.UNITY_CI_IMAGE }}
-          targetPlatform: StandaloneWindows64
-          buildMethod: Kern.Editor.BuildScript.BuildWindows
-          # CI собирает development-сборку и не пересобирает FMOD-банки (их нет на агенте).
-          customParameters: -kernDev -kernFmodSkipCompile
+      - name: Build player
+        run: |
+          docker run --rm --hostname kern-build --shm-size=2g \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/unity-home \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -w "$GITHUB_WORKSPACE" \
+            "$UNITY_IMAGE" \
+            /bin/bash -c '
+              mkdir -p "$HOME/.config/unity3d/Unity/licenses" "$HOME/.cache/unity3d"
+              cp /opt/unity-license/UnityEntitlementLicense.xml \
+                "$HOME/.config/unity3d/Unity/licenses/"
+              exec /opt/unity/Editor/Unity "$@"
+            ' _ -batchmode -nographics -quit \
+              -projectPath "$GITHUB_WORKSPACE" \
+              -executeMethod Kern.Editor.BuildScript.BuildWindows \
+              -kernDev -kernFmodSkipCompile \
+              -logFile -
 
       - name: Upload build
         if: success()
