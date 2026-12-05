@@ -545,6 +545,7 @@
   "network.error.connection_lost": "与服务器的连接已断开。",
   "network.error.outdated": "版本：{0}\n{1}\n下载：{2}",
   "hud.tooltip.clan": "公会",
+  "hud.tooltip.upgrade": "机器人技能",
   "hud.tooltip.dropbox": "箱子",
   "hud.tooltip.donate": "通过捐赠充值余额",
   "hud.tooltip.mconsole": "控制台",

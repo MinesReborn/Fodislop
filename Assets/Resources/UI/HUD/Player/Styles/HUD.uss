@@ -38,6 +38,18 @@
     bottom: 0;
 }
 
+/* Красная вуаль критической глубины (PlayerHUDDepthOverlay): цвет как redPad
+   декомпилированного клиента — чистый красный, альфу ведёт код каждый кадр */
+.depth-red-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(255, 0, 0);
+    opacity: 0;
+}
+
 .hud {
     color: var(--bone);
     -unity-font-definition: var(--face-text);
@@ -295,6 +307,15 @@
     -unity-font-style: bold; /* fw-semi макета: 600 нет — жирное */
     letter-spacing: 2px;
     -unity-text-align: middle-center;
+}
+
+/* Тотальный уровень робота — моно пеплом у ника (LevelPacket) */
+.lvl-tag {
+    margin-left: 8px;
+    -unity-font-definition: var(--face-mono);
+    font-size: var(--t-3);
+    color: var(--ash);
+    white-space: nowrap;
 }
 
 /* Ник одной строкой, целиком: не режется и не переносится */

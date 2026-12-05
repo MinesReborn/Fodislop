@@ -4,6 +4,9 @@
          правый верх — системные кнопки (миникарта и миссия — под ними); строка состояния — по центру сверху.
          Миникарта (Minimap.uxml), хотбар (Inventory.uxml) и чат (GlobalChat.uxml) — свои документы. -->
     <ui:VisualElement name="PlayerHUDRoot" class="hud-root hud" picking-mode="Ignore">
+        <!-- Критическая глубина (MaxDepthPacket): красная вуаль как redPad декомпилированного клиента.
+             Первый ребёнок — вуаль лежит под всеми элементами HUD; альфу ведёт PlayerHUDDepthOverlay. -->
+        <ui:VisualElement name="DepthRedOverlay" class="depth-red-overlay" picking-mode="Ignore" />
         <ui:VisualElement name="HUDContent" class="hud-content" picking-mode="Ignore">
 
             <!-- Строка состояния: онлайн (запущено программ), версия · FPS, догрузка ресурсов — видна, пока идёт -->
@@ -17,6 +20,9 @@
                     <ui:Label name="BuildVersionLabel" class="diag__text" text="" picking-mode="Ignore" />
                     <ui:Label class="diag__text diag__sep" text="·" picking-mode="Ignore" />
                     <ui:Label name="FPSCounterLabel" class="diag__text" text="" picking-mode="Ignore" />
+                    <!-- Часы (HH:mm), как в старом клиенте; ведёт PlayerHUDView -->
+                    <ui:Label class="diag__text diag__sep" text="·" picking-mode="Ignore" />
+                    <ui:Label name="TimeLabel" class="diag__text" text="" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement name="AssetStatusPill" class="asset-load" picking-mode="Ignore">
                     <ui:VisualElement class="asset-load__bar" picking-mode="Ignore">
@@ -30,11 +36,13 @@
             <ui:VisualElement class="col-top" picking-mode="Ignore">
                 <ui:VisualElement name="PlayerStatusPanel" class="panel player">
                     <ui:VisualElement class="player-head">
-                        <ui:Button name="ClanButton" class="clan-btn" tooltip="hud.tooltip.clan" picking-mode="Position">
+                        <ui:Button name="ClanButton" class="clan-btn" tooltip="hud.tooltip.upgrade" picking-mode="Position">
                             <ui:VisualElement name="ClanIcon" class="clan-btn__icon" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Label name="PlayerIdLabel" class="pid" text="" />
                         <ui:Label name="NicknameLabel" class="nick" text="---" />
+                        <!-- Тотальный уровень робота (LevelPacket) — моно у ника -->
+                        <ui:Label name="LevelLabel" class="lvl-tag" text="" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <!-- Прочность: 20 точек по 5 % и крупное число, единица мелко сверху -->
                     <ui:VisualElement class="hp" tooltip="hud.tooltip.hp">

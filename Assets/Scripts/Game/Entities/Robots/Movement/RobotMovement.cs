@@ -10,21 +10,21 @@ public sealed class RobotMovement
     // Original RobotController constructor (0x1A926D8), Update (0x1A8F6A4).
     // These are visual response coefficients in 1/seconds, not step speed
     // or an angular velocity limit. Logical movement remains server-owned.
+    //
+    // Ответ позиции — нижняя граница; при высоком каденсе шага (ускорение,
+    // 20–26 мс на шаг) фиксированные 5/с оставляли тело на полклетки позади,
+    // и скин лежал внутри породы. Робот поднимает ответ по своему MoveSpeed
+    // (шагов в секунду из кулдауна карты), но не выше потолка.
+    private const float BasePositionResponsePerSecond = 5f;
+    private const float MaxPositionResponsePerSecond = 18f;
+
     // Поворот — 12/с как в Mines Original (RobotScript.PositionUpdate:
     // num4 = 12f * unscaledDeltaTime). У нас поднят до 30/с: шаг каденции
     // ждёт подтверждения сервера и идёт чаще, чем раз в 0,25 с, — при 12/с
     // спрайт не успевал доворачиваться до следующего шага и вечно смотрел
     // в сторону ПРЕДЫДУЩЕЙ оси змейки, что читалось как «езда задом».
     // 30/с доводит 90° за ~0,1 с, 180° за ~0,2 с — внутри одного шага.
-    private const float PositionResponsePerSecond = 5f;
     private const float RotationResponsePerSecond = 30f;
-
-    // Диагностика разворотов (F4 в отладочном оверлее): мгновенный доворот
-    // без дуги. Отделяет «дугу разворота, недоведённую до цели следующим
-    // нажатием» от реальных ошибок угла: если с мгновенным поворотом
-    // «заднего хода» нет — углы и текстура в порядке, вопрос только в
-    // динамике дуги.
-    public static bool InstantRotationDiagnostics { get; set; }
 
     private Vector3 _targetPosition;
     private Vector3 _serverPosition;
@@ -33,6 +33,10 @@ public sealed class RobotMovement
     private float _targetAngle;
     private Quaternion _smoothRotation = Quaternion.identity;
     private bool _hasReceivedInitialPosition;
+
+    /// <summary>Отклик сглаживания позиции (1/с). База — как в референсе;
+    /// при быстром каденсе шага робот её поднимает, чтобы тело поспевало.</summary>
+    public float PositionResponsePerSecond { get; set; } = BasePositionResponsePerSecond;
 
     public Vector3 TargetPosition
     {
@@ -122,9 +126,7 @@ public sealed class RobotMovement
         // представление цели ни пришло (шаг, снапшот, SnapTo с euler-ридбеком),
         // доворот всегда короткий и одинаковый.
         float rotationDelta = Mathf.DeltaAngle(_smoothRotation.eulerAngles.z, _targetAngle);
-        float rotationResponse = InstantRotationDiagnostics
-            ? 1f
-            : Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
+        float rotationResponse = Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
         _smoothRotation = Quaternion.Euler(
             0f,
             0f,

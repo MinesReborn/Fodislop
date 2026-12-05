@@ -267,6 +267,20 @@ internal sealed class GlobalChatChannelPresenter
         (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 /
         System.Diagnostics.Stopwatch.Frequency;
 
+    // История активного канала тем же запросом, каким она грузится на входе;
+    // после отправки сверяет ленту с сервером, повторы лента отсеет.
+    public void RequestActiveHistory()
+    {
+        try
+        {
+            _networkService.Send(new QueryChatHistoryPacket(_activeTag, 0));
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"[GlobalChatUI] Не удалось запросить историю чата: {exception}");
+        }
+    }
+
     private void ChooseChat(string tag, string chatName)
     {
         if (string.IsNullOrEmpty(tag))
@@ -283,13 +297,6 @@ internal sealed class GlobalChatChannelPresenter
         _messages.Clear();
         UpdateChannelHeader();
         _refreshChatControls(_isMuted());
-        try
-        {
-            _networkService.Send(new QueryChatHistoryPacket(tag, 0));
-        }
-        catch (Exception exception)
-        {
-            Debug.LogWarning($"[GlobalChatUI] Не удалось переключить чат: {exception}");
-        }
+        RequestActiveHistory();
     }
 }
