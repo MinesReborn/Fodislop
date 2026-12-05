@@ -32,6 +32,9 @@ namespace Kern.Networking.Connection
         public bool IsConnected => Connection != null && Connection.ConnectionStatus == ConnectionStatus.Connected;
         public bool IsAutoReconnecting => _shouldAutoReconnect;
         public bool IsWorldStartupPending => _isWorldStartupPending;
+        // Активный транспорт принимает запросы регионов мира: Dummy-сервер тестового
+        // стриминга принимал, реальный — нет (чанки приходят сами вокруг игрока).
+        public bool CanRequestWorldRegion => IsConnected && Connection is IWorldRegionRequester;
 
         public void RequestWorldRegion(string worldCodeName, RectInt serverRegion)
         {
