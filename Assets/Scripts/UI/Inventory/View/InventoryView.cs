@@ -101,7 +101,8 @@ namespace Kern.UI.Inventory
             }
 
             // TAB отдан глобальному чату (GlobalChatUI); инвентарь открывается на I.
-            if (Keyboard.current.iKey.wasPressedThisFrame && !_uiInput.IsChatFocused)
+            // Буква I в другом текстовом поле HUD (имя метки карты) — печать, не переключение.
+            if (Keyboard.current.iKey.wasPressedThisFrame && !_uiInput.IsChatFocused && !_uiInput.IsTextInputFocused)
             {
                 ToggleInventory();
             }

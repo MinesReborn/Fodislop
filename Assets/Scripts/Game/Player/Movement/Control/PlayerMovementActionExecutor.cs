@@ -93,11 +93,13 @@ internal sealed class PlayerMovementActionExecutor
                 PlayerStepSelector.Release(context.StepState);
             }
 
-            // Визуальный «взгляд» при диагональной змейке — по биссектрисе
-            // намерения: робот стабильно смотрит туда, куда едет, без моргания
-            // кардиналами и разворотов на 180° между шагами. Логическое
-            // направление шага (packetDirection) не трогается.
-            Vector2Int facing = intent.IsDiagonal ? intent.Primary + intent.Secondary : direction;
+            // Тайловый мир: спрайт смотрит только прямыми сторонами, по
+            // направлению фактического шага или бура — диагональная
+            // биссектриса намерения убрана, она разворачивала спрайт и
+            // эффект копания мимо кардинальной клетки. Покачивание между
+            // двумя осями при змейке — прямые 90°; развороты на 180° между
+            // шагами лечатся не биссектрисой, а короткой дугой поворота в
+            // RobotMovement (DeltaAngle вместо Slerp).
 
             // Поворот шлём только как явное действие на месте (Shift, грань
             // мира, сплошная клетка). Сам шаг направления не требует: клетка
@@ -215,7 +217,7 @@ internal sealed class PlayerMovementActionExecutor
                 {
                     context.NextMoveTime = Time.time + cooldown;
                     context.LastSentDirection = packetDirection;
-                    context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(facing);
+                    context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(direction);
                     context.AwaitingMoveConfirmation = true;
                     PlayerStepSelector.NoteStep(context.StepState, direction);
                     context.NetworkService?.SendAction(new MovePacket((ushort)targetPosition.x, (ushort)targetPosition.y));
@@ -229,7 +231,7 @@ internal sealed class PlayerMovementActionExecutor
 
             if (isPassable || context.IgnoreCollision)
             {
-                context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(facing);
+                context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(direction);
                 context.Robot.TargetPosition = WorldCoordinateConverter.ServerToUnityPos(
                     targetServerX,
                     targetServerY,
@@ -258,7 +260,7 @@ internal sealed class PlayerMovementActionExecutor
                 // локальный коммит нужен визуалу и HandleDig, чтобы направление
                 // соответствовало отправленному действию.
                 context.LastSentDirection = packetDirection;
-                context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(facing);
+                context.Robot.TargetAngle = PlayerDirectionMapping.DirectionToAngle(direction);
                 context.ActionDispatcher?.NotifyDug(targetPosition, packetDirection);
                 context.NetworkService?.Send(new ActionClientPacket(targetServerX, targetServerY, new BzPacket()));
                 // Темп задаёт откат бура, а не шаг: множитель «медленного

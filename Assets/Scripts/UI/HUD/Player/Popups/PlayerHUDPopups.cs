@@ -55,9 +55,9 @@ public sealed class PlayerHUDPopups
         // Кланы — серверная страница: кнопка шлёт OpenClanClickPacket; окно списка
         // кланов (вступление) собирает сервер и рендерит ServerWindowPresenter.
         // Кнопок две: иконка клана у ника (.clan-btn) и «КЛАНЫ» в верхнем ряду —
-        // привязываем все с этим именем.
+        // привязываем все с этим именем. ToList: сам построитель запроса не перечисляется.
         int clanButtons = 0;
-        foreach (Button clanButton in root.Query<Button>("ClanButton"))
+        foreach (Button clanButton in root.Query<Button>("ClanButton").ToList())
         {
             clanButton.clicked += () =>
             {

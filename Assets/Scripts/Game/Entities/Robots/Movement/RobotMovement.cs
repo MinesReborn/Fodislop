@@ -10,8 +10,21 @@ public sealed class RobotMovement
     // Original RobotController constructor (0x1A926D8), Update (0x1A8F6A4).
     // These are visual response coefficients in 1/seconds, not step speed
     // or an angular velocity limit. Logical movement remains server-owned.
+    // Поворот — 12/с как в Mines Original (RobotScript.PositionUpdate:
+    // num4 = 12f * unscaledDeltaTime). У нас поднят до 30/с: шаг каденции
+    // ждёт подтверждения сервера и идёт чаще, чем раз в 0,25 с, — при 12/с
+    // спрайт не успевал доворачиваться до следующего шага и вечно смотрел
+    // в сторону ПРЕДЫДУЩЕЙ оси змейки, что читалось как «езда задом».
+    // 30/с доводит 90° за ~0,1 с, 180° за ~0,2 с — внутри одного шага.
     private const float PositionResponsePerSecond = 5f;
-    private const float RotationResponsePerSecond = 10f;
+    private const float RotationResponsePerSecond = 30f;
+
+    // Диагностика разворотов (F4 в отладочном оверлее): мгновенный доворот
+    // без дуги. Отделяет «дугу разворота, недоведённую до цели следующим
+    // нажатием» от реальных ошибок угла: если с мгновенным поворотом
+    // «заднего хода» нет — углы и текстура в порядке, вопрос только в
+    // динамике дуги.
+    public static bool InstantRotationDiagnostics { get; set; }
 
     private Vector3 _targetPosition;
     private Vector3 _serverPosition;
@@ -109,7 +122,9 @@ public sealed class RobotMovement
         // представление цели ни пришло (шаг, снапшот, SnapTo с euler-ридбеком),
         // доворот всегда короткий и одинаковый.
         float rotationDelta = Mathf.DeltaAngle(_smoothRotation.eulerAngles.z, _targetAngle);
-        float rotationResponse = Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
+        float rotationResponse = InstantRotationDiagnostics
+            ? 1f
+            : Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
         _smoothRotation = Quaternion.Euler(
             0f,
             0f,

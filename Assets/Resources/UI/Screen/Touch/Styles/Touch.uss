@@ -638,6 +638,45 @@
     width: var(--touch-target);
 }
 
+/* Окно карты — отступ от краёв панели (макет .frame.compact .map-win: во весь экран);
+   инструменты поля — цель касания (макет .frame.in-touch .map-tools .icon-btn) */
+.pointer--touch .dialog-layer.map-layer {
+    padding: var(--sp-4);
+}
+
+.pointer--touch .map-tool {
+    width: var(--touch-target);
+    height: var(--touch-target);
+}
+
+/* Пин на пальце: цель касания вокруг точки, сама точка остаётся на клетке */
+.pointer--touch .hud .map-pin {
+    padding: 12px 8px;
+    translate: -14px -50%;
+}
+
+/* Боковая панель карты (макет .frame.size-s .map-side): 190 px с плотнее отступами;
+   строки «Места», галочки слоёв, цвета и клавиши редактора — не меньше цели касания */
+.pointer--touch .map-side {
+    width: 190px;
+    padding: var(--sp-5);
+}
+
+.pointer--touch .map-place,
+.pointer--touch .map-filters > .check {
+    min-height: var(--touch-target);
+}
+
+.pointer--touch .map-mark-color {
+    width: var(--touch-target);
+    height: var(--touch-target);
+}
+
+.pointer--touch .map-mark-name,
+.pointer--touch .map-mark-action {
+    height: var(--touch-target);
+}
+
 /* ─── Пауза ─────────────────────────────────────────────────────── */
 
 .pointer--touch .pause-btn {
