@@ -190,4 +190,19 @@ internal sealed class PlayerActionDispatcher
             _networkService?.SendAction(new BuildWhitePacket());
         }
     }
+
+    /// <summary>
+    /// Хоткеи, разрешённые при работающей программе: движение и остальные
+    /// действия заблокированы контроллером (_movementLockedByProgram), но
+    /// переключение автокопания сервер принимает в любом состоянии —
+    /// программа сама его читает и меняет. Раньше клавиша E была мертва
+    /// на весь запуск программы.
+    /// </summary>
+    public void DispatchProgramAllowedHotkeys()
+    {
+        if (_input.WantsToToggleAutoDig)
+        {
+            _networkService?.SendAction(new ToggleAutoDigPacket());
+        }
+    }
 }

@@ -34,6 +34,11 @@ namespace Kern.UI.HUD
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "Kern.UI.HUD.Player.View", sourceAssembly: null, sourceClassName: "PlayerHUDView")]
     public class PlayerHUDView : MonoBehaviour, ILocalizableUI
     {
+        // Корневой тег окна умений на сервере (UpScreen.RootTag): HUD-квадратик
+        // шлёт ElementClickPacket с ним — сервер отличает запрос окна от клика
+        // по элементу (тег рендера несёт счётчик, «w12up»).
+        private const string UpScreenRootTag = "up";
+
         private readonly PlayerHUDStatusPanel _statusPanel = new();
         private readonly PlayerHUDSkillGrid _skillGrid = new();
         private readonly PlayerHUDBasketView _basketView = new();
@@ -44,6 +49,7 @@ namespace Kern.UI.HUD
         private UIDocument _doc = null!;
         private Tooltip? _tooltip;
         private PlayerHUDStatsPresenter _statsPresenter = null!;
+        private PlayerHUDDepthOverlay? _depthOverlay;
         [Inject]
         private Kern.Core.Interfaces.IInputBlocker _inputBlocker = null!;
         [Inject]
@@ -56,6 +62,9 @@ namespace Kern.UI.HUD
         private VisualElement? _clanIcon;
         private int _clanIconId;
         private VisualElement? _skillContainer;
+        private Label? _timeLabel;
+        private string _timeText = "";
+        private Label? _levelLabel;
 
         private ProgrammatorGrid? _programmatorGrid;
         private readonly PlayerHUDProgramControls _programControls = new();
@@ -134,6 +143,39 @@ namespace Kern.UI.HUD
             }
 
             _programmatorGrid?.Tick();
+
+            _depthOverlay?.Tick(Time.deltaTime);
+
+            UpdateClock();
+        }
+
+        // Часы в верхней диагностической строке — как в старом клиенте:
+        // местное время «ЧЧ:ММ», обновление раз в минуту (строка кэшируется).
+        private void UpdateClock()
+        {
+            if (_timeLabel == null)
+            {
+                return;
+            }
+
+            string now = DateTime.Now.ToString("HH:mm");
+            if (now == _timeText)
+            {
+                return;
+            }
+
+            _timeText = now;
+            _timeLabel.text = now;
+        }
+
+        // Тотальный уровень робота (LevelPacket) — моно у ника; OnLevelChanged
+        // приходит при смене состава умений, OnStatsChanged — при появлении.
+        private void RefreshLevel()
+        {
+            if (_levelLabel != null && _model != null)
+            {
+                _levelLabel.text = $"{_model.Level} LVL";
+            }
         }
 
         private void TryStartInitialization()
@@ -237,6 +279,7 @@ namespace Kern.UI.HUD
                 _model.OnSkillProgress -= OnSkillProgress;
                 _model.OnStatusLinesChanged -= OnStatusLinesChanged;
                 _model.OnMissionChanged -= OnMissionChanged;
+                _model.OnLevelChanged -= RefreshLevel;
             }
 
             if (_globalChatUI != null)
@@ -251,6 +294,7 @@ namespace Kern.UI.HUD
         {
             _statsPresenter.Refresh();
             RefreshClanIcon();
+            RefreshLevel();
         }
 
         // Знак клана — картинка Visual/Clan/{id}.png, как над роботами (RobotAssetLoader.ClanPath); без клана рамка пустая
@@ -303,9 +347,11 @@ namespace Kern.UI.HUD
                 _model.OnStatusLinesChanged += OnStatusLinesChanged;
                 _model.OnMissionChanged += OnMissionChanged;
                 _model.OnStatsChanged += OnStatsChanged;
+                _model.OnLevelChanged += RefreshLevel;
             }
 
             OnStatsChanged();
+            UpdateClock();
 
             var root = _doc.rootVisualElement;
 
@@ -344,11 +390,18 @@ namespace Kern.UI.HUD
 
             UILocalizer.Apply(tree, _loc);
 
+            // Квадратик у #ID NAME (знак клана) открывает окно умений робота:
+            // корневой клик с тегом «up», сервер открывает просмотр без действий
+            // здания UP. Сам знак клана остаётся картинкой; кланы — из консоли.
             Button clanButton = tree.Q<Button>("ClanButton") ??
                 throw new InvalidOperationException("[PlayerHUD] ClanButton is missing from PlayerHUD.uxml.");
-            clanButton.clicked += () => _networkService?.Send(new OpenClanClickPacket());
+            clanButton.clicked += () => _networkService?.Send(
+                new ElementClickPacket(UpScreenRootTag, 0, Array.Empty<StringPairPacket>()));
             _clanIcon = tree.Q<VisualElement>("ClanIcon") ??
                 throw new InvalidOperationException("[PlayerHUD] ClanIcon is missing from PlayerHUD.uxml.");
+
+            _timeLabel = tree.Q<Label>("TimeLabel");
+            _levelLabel = tree.Q<Label>("LevelLabel");
 
             Button dropBoxButton = tree.Q<Button>("DropBoxButton") ??
                 throw new InvalidOperationException("[PlayerHUD] DropBoxButton is missing from PlayerHUD.uxml.");
@@ -400,6 +453,9 @@ namespace Kern.UI.HUD
             _missionPanel.Initialize(tree);
 
             _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree, _tooltip);
+
+            _depthOverlay = new PlayerHUDDepthOverlay(_model, _localPlayer);
+            _depthOverlay.Initialize(tree);
 
             _programControls.Initialize(tree, _programmatorGrid, _programmatorProtocol, _loc, _tooltip!);
         }
