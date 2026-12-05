@@ -56,6 +56,18 @@ namespace Kern.UI.Diagnostics
         private RenderBypassWindow? _bypassWindow;
         private bool _registered;
 
+        // Диагностика движения (F3): замедление времени, чтобы увидеть, как
+        // робот поворачивается между клетками. Сеть живёт в реальном темпе,
+        // замедляется только локальная симуляция и визуал.
+        private const float SlowMotionScale = 0.1f;
+        private bool _slowMotion;
+        private float _normalFixedDeltaTime = -1f;
+        private GUIStyle? _slowMotionStyle;
+        private GUIStyle? _facingStyle;
+        // F4: мгновенный доворот спрайта (RobotMovement.InstantRotationDiagnostics)
+        private bool _instantRotation;
+        private GUIStyle? _instantRotationStyle;
+
         public bool IsEnabled
         {
             get => ToolWindows.Enabled;
@@ -90,6 +102,7 @@ namespace Kern.UI.Diagnostics
         {
             ToolWindows.SaveLayout(immediate: true);
             SetToolsEnabled(false);
+            SetSlowMotion(false);
             _telemetry?.SetAllocationTrackingEnabled(false);
         }
 
@@ -97,6 +110,7 @@ namespace Kern.UI.Diagnostics
         {
             ToolWindows.SaveLayout(immediate: true);
             SetToolsEnabled(false);
+            SetSlowMotion(false);
             _telemetry?.SetAllocationTrackingEnabled(false);
             foreach (ToolWindow? window in _ownedWindows)
             {
@@ -206,6 +220,23 @@ namespace Kern.UI.Diagnostics
                     _debugSettings.TailMotionDebugMode);
             }
 
+            if (keyboard != null &&
+                Debug.isDebugBuild &&
+                !ToolWindows.HasKeyboardCapture &&
+                keyboard.f3Key.wasPressedThisFrame)
+            {
+                SetSlowMotion(!_slowMotion);
+            }
+
+            if (keyboard != null &&
+                Debug.isDebugBuild &&
+                !ToolWindows.HasKeyboardCapture &&
+                keyboard.f4Key.wasPressedThisFrame)
+            {
+                _instantRotation = !_instantRotation;
+                Kern.Game.Entities.Robots.RobotMovement.InstantRotationDiagnostics = _instantRotation;
+            }
+
             // Раскладка сверяется с реестром каждый кадр: инструменты могут
             // включиться не только отсюда.
             useGUILayout = ToolWindows.Enabled;
@@ -231,6 +262,30 @@ namespace Kern.UI.Diagnostics
             TailMotionDebugMode.Medium => TailMotionDebugMode.Maximum,
             _ => TailMotionDebugMode.Normal,
         };
+
+        private void SetSlowMotion(bool enabled)
+        {
+            if (_slowMotion == enabled)
+            {
+                return;
+            }
+
+            _slowMotion = enabled;
+            if (enabled)
+            {
+                _normalFixedDeltaTime = Time.fixedDeltaTime;
+                Time.fixedDeltaTime = _normalFixedDeltaTime * SlowMotionScale;
+                Time.timeScale = SlowMotionScale;
+            }
+            else
+            {
+                Time.timeScale = 1f;
+                if (_normalFixedDeltaTime > 0f)
+                {
+                    Time.fixedDeltaTime = _normalFixedDeltaTime;
+                }
+            }
+        }
 
         private static void ReleaseCaptureOnEscape(Keyboard? keyboard)
         {
@@ -276,6 +331,50 @@ namespace Kern.UI.Diagnostics
             {
                 useGUILayout = true;
                 return;
+            }
+
+            if (_slowMotion)
+            {
+                _slowMotionStyle ??= new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 16,
+                    fontStyle = FontStyle.Bold,
+                    normal = { textColor = new Color(1f, 0.82f, 0.25f) },
+                };
+                GUI.Label(new Rect(14f, 8f, 340f, 24f), "ЗАМЕДЛЕНИЕ ×0,1 · F3 — обычная скорость");
+            }
+
+            if (_instantRotation)
+            {
+                _instantRotationStyle ??= new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 16,
+                    fontStyle = FontStyle.Bold,
+                    normal = { textColor = new Color(0.55f, 1f, 0.55f) },
+                };
+                GUI.Label(new Rect(360f, 8f, 380f, 24f), "МГНОВЕННЫЙ ПОВОРОТ · F4 — вернуть дугу");
+            }
+
+            // Диагностика разворотов: живой угол спрайта рядом с замедлением.
+            // Показывает, где врёт картина: угол правильный, а смотрит не туда —
+            // вопрос к отрисовке скина; угол совпадает с «не туда» — вопрос к
+            // источнику угла (предсказание/снимки).
+            if (_slowMotion || ToolWindows.Enabled)
+            {
+                var local = _localPlayer != null ? _localPlayer.Current : null;
+                if (local != null &&
+                    local.gameObject.TryGetComponent<Kern.Game.Entities.Robots.Robot>(out var robot))
+                {
+                    _facingStyle ??= new GUIStyle(GUI.skin.label)
+                    {
+                        fontSize = 14,
+                        fontStyle = FontStyle.Bold,
+                        normal = { textColor = new Color(0.7f, 0.9f, 1f) },
+                    };
+                    GUI.Label(
+                        new Rect(14f, 32f, 560f, 22f),
+                        $"Угол робота: {robot.TargetAngle:0}° (внутр. {robot.LogicalFacingAngle:0}°) · 0=вправо 90=вверх 180=влево 270=вниз");
+                }
             }
 
             ToolWindows.Draw();

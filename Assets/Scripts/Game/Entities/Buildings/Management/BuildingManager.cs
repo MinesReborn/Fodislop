@@ -12,12 +12,18 @@ namespace Kern.Game.Entities.Buildings;
 
 // Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): здания создаются фабрикой
 // под Runtime/Buildings, сам сервис объекта на сцене не имеет.
-public sealed class BuildingManager : IBuildingService
+// Кроме сущностей сервис хранит снимок данных каждого известного здания:
+// карта читает его (IKnownBuildingsReader), не трогая объекты сцены.
+public sealed class BuildingManager : IBuildingService, IKnownBuildingsReader, IKnownBuildingsChanges
 {
     private const string TAG = "[BuildingManager]";
     private readonly IMapDataProvider _mapDataProvider;
     private readonly ISceneObjectFactory _sceneObjects;
     private readonly Dictionary<Vector2Int, Building> _buildings = new();
+    private readonly Dictionary<Vector2Int, KnownBuilding> _known = new();
+
+    // System.Action полностью: с using System имя Object в этом файле стало бы неоднозначным с UnityEngine.Object
+    public event System.Action? Changed;
 
     public BuildingManager(IMapDataProvider mapDataProvider, ISceneObjectFactory sceneObjects)
     {
@@ -25,9 +31,23 @@ public sealed class BuildingManager : IBuildingService
         _sceneObjects = sceneObjects;
     }
 
+    public IReadOnlyCollection<KnownBuilding> Snapshot() => _known.Values;
+
     public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan)
     {
         var pos = new Vector2Int(x, y);
+        var info = new KnownBuilding(pos, buildingType, variant, linkedClan);
+        // Пакеты района приходят пачками на каждый шаг робота и почти всегда повторяют
+        // уже известное здание без изменений. Событие — только на фактическом изменении
+        // (новое здание, снятое, новые данные), иначе карта и миникарта перестраиваются
+        // без причины.
+        bool knownChanged = !_known.TryGetValue(pos, out KnownBuilding previous) || previous != info;
+        _known[pos] = info;
+        if (knownChanged)
+        {
+            Changed?.Invoke();
+        }
+
         if (_buildings.TryGetValue(pos, out Building? building))
         {
             building.Initialize(buildingType, variant, linkedClan);
@@ -43,6 +63,7 @@ public sealed class BuildingManager : IBuildingService
     public void RemoveBuilding(ushort x, ushort y)
     {
         var pos = new Vector2Int(x, y);
+        bool wasKnown = _known.Remove(pos);
         if (_buildings.TryGetValue(pos, out Building? building))
         {
             Object.Destroy(building.gameObject);
@@ -51,6 +72,11 @@ public sealed class BuildingManager : IBuildingService
         else
         {
             Debug.LogWarning($"{TAG} RemoveBuilding: no building at ({x},{y})");
+        }
+
+        if (wasKnown)
+        {
+            Changed?.Invoke();
         }
     }
 
@@ -66,6 +92,12 @@ public sealed class BuildingManager : IBuildingService
         }
 
         _buildings.Clear();
+        bool hadKnown = _known.Count > 0;
+        _known.Clear();
         Debug.Log($"{TAG} Cleared {count} buildings");
+        if (hadKnown)
+        {
+            Changed?.Invoke();
+        }
     }
 }

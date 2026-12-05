@@ -25,6 +25,8 @@
     --cargo-danger-fill: rgb(230, 89, 89);
     --skill-preview: rgb(88, 206, 211);
     --mark-own: rgb(79, 230, 240);
+    --mark-build: var(--cobalt);
+    --mark-spawn: rgb(226, 212, 255);
 }
 
 .hud-root,
@@ -1223,14 +1225,23 @@
 }
 
 /* Метка на карте (hud.css .pin, events.css .pin-dot--mark): точка в обводке колодца, подпись на ярлыке.
-   Левый край точки — 6 px левее клетки, по высоте — середина (transform: translate(-6px, -50%)) */
-.map-pin {
+   Левый край точки — 6 px левее клетки, по высоте — середина (transform: translate(-6px, -50%)).
+   Пинов сколько, сколько меток; клик по пину выбирает метку в панели «Места».
+   Пин — кнопка без фона, рамки и отступов (включая наведение): кликают точка и подпись, размер — по содержимому. */
+.hud .map-pin {
     position: absolute;
     left: 0;
     top: 0;
     flex-direction: row;
     align-items: center;
     translate: -6px -50%;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    width: auto;
+    height: auto;
 }
 
 .map-pin__dot {
@@ -1242,7 +1253,7 @@
     border-radius: 50%;
 }
 
-/* Своя метка — капля: острый верхний левый угол */
+/* Своя метка — капля: острый верхний левый угол; цвет — из палитры (класс .map-color--cN) */
 .map-pin__dot--mark {
     border-top-left-radius: 0;
     background-color: var(--mark-own);
@@ -1257,6 +1268,18 @@
     font-size: var(--t-3);
     -unity-font-style: bold;
     white-space: nowrap;
+}
+
+/* Выбранная метка — рамка кости вокруг подписи */
+.map-pin.is-selected .map-pin__name {
+    border-width: 1px;
+    border-color: var(--bone);
+}
+
+/* Пин — кнопка без рамки и поля (в том числе под курсором): видны точка и подпись, размер — по содержимому */
+.map-pin:hover .map-pin__name {
+    color: var(--bone);
+    background-color: var(--plate-hover);
 }
 
 /* Масштаб карты слева внизу (hud.css .map-scale): «×8» — пикселей экрана на клетку, моно на ярлыке */
@@ -1301,6 +1324,263 @@
     border-color: var(--bone);
     background-color: rgba(216, 213, 238, 0.08);
 }
+
+/* ── Боковая панель карты (hud.css .map-body / .map-side): поле карты | 240 px ── */
+.map-body {
+    flex-grow: 1;
+    min-height: 0;
+    flex-direction: row;
+}
+
+/* Слой меток поверх поля: сам не ловит указатель, ловят только пины */
+.map-pins {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Уведомление у поля («Скопировано 120:340»): непрозрачный моно-ярлык над масштабом */
+.map-notice,
+.hud .map-notice {
+    position: absolute;
+    left: 12px;
+    bottom: 40px;
+    padding: 2px 8px;
+    background-color: var(--well-solid);
+    border-width: 1px;
+    border-color: var(--seam-strong);
+    color: var(--bone);
+    -unity-font-definition: var(--face-mono);
+    font-size: var(--t-3);
+}
+
+.map-side {
+    width: 240px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: column;
+    min-height: 0;
+    border-left-width: 1px;
+    border-left-color: var(--seam);
+    padding: 14px;
+}
+
+.map-side__section {
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 10px;
+}
+
+/* Табличка раздела — по длине подписи (макет: h3 > b.sec-plate), не на всю панель */
+.map-side__section > .sec-plate {
+    align-self: flex-start;
+    margin-bottom: 8px;
+}
+
+/* «Места» занимают остаток высоты панели, список внутри прокручивается */
+.map-side__section--grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+/* Галочки слоёв: как макет .map-filters .check — знак слоя, подпись костью, шаг 4 px */
+.map-filters {
+    flex-direction: column;
+}
+
+.map-filters > .check {
+    margin-bottom: 4px;
+}
+
+.map-filters > .check .unity-toggle__text,
+.map-filters > .check .unity-label {
+    color: var(--bone);
+}
+
+/* «Места»: список занимает остаток высоты панели; строка — значок | имя ···· координаты.
+   Строка — кнопка без рамки и поля кнопки по умолчанию (и под курсором) */
+.map-places-scroll {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.map-places {
+    flex-direction: column;
+}
+
+.hud .map-place {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 8px;
+    margin: 0;
+    border-width: 1px;
+    border-color: transparent;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.hud .map-place:hover {
+    border-color: var(--seam-strong);
+}
+
+.hud .map-place.is-selected {
+    border-color: var(--bone);
+    background-color: rgba(216, 213, 238, 0.08);
+}
+
+/* Значок строки «Места» и значок слоя в «Показывать» (hud.css .pin-dot; макет: label.check > i.pin-dot) */
+.map-place__dot,
+.map-filter-dot {
+    width: 12px;
+    height: 12px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-right: 8px;
+    border-width: 2px;
+    border-color: var(--well-solid);
+    border-radius: 50%;
+}
+
+/* Здание — квадрат кобальта; респаун — ромб (hud.css .pin-dot--build / --spawn) */
+.map-place__dot--build,
+.map-filter-dot--build {
+    border-radius: 0;
+    background-color: var(--mark-build);
+}
+
+.map-place__dot--spawn {
+    border-radius: 0;
+    rotate: 45deg;
+    background-color: var(--mark-spawn);
+}
+
+/* Цвет значка — по типу здания (задан пользователем; те же цвета рисуют Painter2D
+   и миникарта — MapPlaceColors). Поздние правила перекрывают фон --build/--spawn */
+.map-kind--respawn { background-color: var(--cry-b); }
+.map-kind--teleport { background-color: var(--cobalt); }
+.map-kind--market { background-color: var(--signal); }
+.map-kind--bomb_shop { background-color: var(--creds); }
+.map-kind--craft,
+.map-kind--gun { background-color: var(--danger); }
+.map-kind--upgrade,
+.map-kind--work_center { background-color: var(--live); }
+.map-kind--science { background-color: var(--mark-own); }
+.map-kind--clan { background-color: var(--cry-v); }
+.map-kind--beacon,
+.map-kind--observatory { background-color: var(--bone); }
+.map-kind--storage,
+.map-kind--other { background-color: var(--ash); }
+
+.map-place__name {
+    flex-grow: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--bone);
+    -unity-font-style: bold;
+    font-size: var(--t-small);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.map-place__coords {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin: 0 0 0 6px;
+    padding: 0;
+    color: var(--ash);
+    -unity-font-definition: var(--face-mono);
+    font-size: var(--t-3);
+}
+
+/* Строка метки и слой меток — капля своего цвета (класс палитры ставит C#) */
+.map-place__dot--mark,
+.map-filter-dot--mark {
+    border-top-left-radius: 0;
+    background-color: var(--mark-own);
+}
+
+/* Слой «Линии ТП» — та же полоса кобальта, что между телепортами; «Радиусы пушек» — кольцо опасности */
+.map-filter-dot--line {
+    height: 2px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--cobalt);
+}
+
+.map-filter-dot--ring {
+    border-color: var(--danger);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* Редактор выбранной метки: поле ввода (.input), ряд цветов, клавиши (.btn) */
+.map-mark-editor {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding-top: 10px;
+    border-top-width: 1px;
+    border-top-color: var(--seam);
+}
+
+.map-mark-name {
+    margin: 0 0 8px;
+    height: 36px;
+}
+
+.map-mark-colors {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.hud .map-mark-color {
+    width: 20px;
+    height: 20px;
+    margin: 0 6px 4px 0;
+    padding: 0;
+    border-width: 2px;
+    border-color: transparent;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.hud .map-mark-color.is-selected {
+    border-color: var(--bone);
+}
+
+.map-mark-actions {
+    flex-direction: row;
+}
+
+.map-mark-action {
+    flex-grow: 1;
+    min-width: 0;
+    height: 36px;
+    margin: 0 3px;
+    padding: 0 6px;
+    font-size: var(--t-small);
+}
+
+/* Разрушительное — опасностью, как выход из настроек (screens.css .settings-exit) */
+.btn.map-mark-action--danger,
+.btn.map-mark-action--danger:hover {
+    color: var(--danger);
+}
+
+/* Палитра меток и значков — из токенов темы (8 цветов). Два класса: перекрывает
+   прозрачное поле .hud .map-mark-color у цветов редактора (равная специфичность —
+   позднее правило побеждает) */
+.hud .map-color--c0 { background-color: var(--mark-own); }
+.hud .map-color--c1 { background-color: var(--bone); }
+.hud .map-color--c2 { background-color: var(--signal); }
+.hud .map-color--c3 { background-color: var(--cobalt); }
+.hud .map-color--c4 { background-color: var(--live); }
+.hud .map-color--c5 { background-color: var(--danger); }
+.hud .map-color--c6 { background-color: var(--creds); }
+.hud .map-color--c7 { background-color: var(--cry-v); }
 
 /* ── Сенсорное управление (раскладка — Touch.uss) ── */
 /* Native touch targets: keep the movement surface separate from the world

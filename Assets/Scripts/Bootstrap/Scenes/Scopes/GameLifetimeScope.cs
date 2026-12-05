@@ -178,6 +178,7 @@ namespace Kern.Bootstrap.Scenes
                 .AsSelf();
             builder.Register<GraphicsSettingsController>(Lifetime.Singleton);
             builder.Register<MapModeState>(Lifetime.Singleton);
+            builder.Register<MapPlacesState>(Lifetime.Singleton);
             builder.Register<ChatEventGateway>(Lifetime.Singleton);
             builder.RegisterEntryPoint<WorldLabels>().As<IWorldLabels>();
         builder.Register<ServerWindowPresenter>(Lifetime.Singleton);
