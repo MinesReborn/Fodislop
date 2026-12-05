@@ -53,7 +53,13 @@ public sealed class TerrainCellEquivalenceHarnessTests
             slot => world.Sources.Atlases[slot].Size,
             TerrainCellData.PackTileDescriptors(),
             (uint)BlockRegistry.UnderlayType,
-            WorldHeight);
+            WorldHeight,
+            // Кольцо клеток шейдера — окно и кайма, как кэш у FillQuad: за ним
+            // открытого грунта нет.
+            OriginX - 1,
+            OriginY - 1,
+            Width + 2,
+            Height + 2);
         int anchored = 0;
         int decals = 0;
         foreach (Quad quad in world.Quads)
@@ -96,8 +102,8 @@ public sealed class TerrainCellEquivalenceHarnessTests
     }
 
     // Раскладка файла читается в scenario.cpp (loadWorld): заголовок, таблица
-    // автотайла, строки типов, кольцо клеток, затем квады с ожидаемыми
-    // атрибутами вершин, уже переведёнными из half во float.
+    // автотайла, строки типов, кольцо клеток, маска открытого грунта, затем
+    // квады с ожидаемыми атрибутами вершин, уже переведёнными из half во float.
     private static void WriteWorld(BinaryWriter writer, World world)
     {
         int ringWidth = Width + 2;
@@ -139,12 +145,35 @@ public sealed class TerrainCellEquivalenceHarnessTests
         writer.Write((int)BlockRegistry.UnderlayType);
 
         var ring = new byte[ringWidth * ringHeight];
+        var ringCells = new TerrainCell[ringWidth * ringHeight];
         foreach (((int gx, int uy), TerrainCell cell) in world.Cells)
         {
-            ring[(Ring(uy, ringHeight) * ringWidth) + Ring(gx, ringWidth)] = cell.Bits;
+            int index = (Ring(uy, ringHeight) * ringWidth) + Ring(gx, ringWidth);
+            ring[index] = cell.Bits;
+            ringCells[index] = cell;
         }
 
         writer.Write(ring);
+
+        // Маска открытого грунта — как её собирает TerrainCellBuffers: блоки
+        // строк и столбцов окна от начала меша, элемент за элементом по строкам
+        // блоков.
+        int blockColumns = (ringWidth + TerrainCellFormat.OpenBlockColumns - 1) / TerrainCellFormat.OpenBlockColumns;
+        int blockRows = (ringHeight + TerrainCellFormat.OpenBlockRows - 1) / TerrainCellFormat.OpenBlockRows;
+        writer.Write(blockColumns);
+        writer.Write(blockRows);
+        for (int blockRow = 0; blockRow < blockRows; blockRow++)
+        {
+            for (int blockColumn = 0; blockColumn < blockColumns; blockColumn++)
+            {
+                TerrainOpenBlock block = TerrainCellData.PackOpenBlock(
+                    ringCells, ringWidth, ringHeight, OriginX, OriginY, blockColumn, blockRow);
+                writer.Write(block.Rows01);
+                writer.Write(block.Rows23);
+                writer.Write(block.Rows45);
+                writer.Write(block.Rows67);
+            }
+        }
 
         writer.Write(world.Quads.Count);
         foreach (Quad quad in world.Quads)

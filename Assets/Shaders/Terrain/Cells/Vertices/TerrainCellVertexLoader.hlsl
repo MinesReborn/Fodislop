@@ -1,5 +1,104 @@
 #ifndef KERN_TERRAIN_CELL_VERTEX_LOADER_INCLUDED
 #define KERN_TERRAIN_CELL_VERTEX_LOADER_INCLUDED
+
+// Считает ли проход слово тумана, он решает сам — до включения: #if в теле
+// LoadTerrainCellVertex читает макрос в точке включения файла. Не решивший
+// проход не компилируется: молча получить слово тумана нулём он не может.
+#ifndef KERN_TERRAIN_RESOLVE_ROCK_FOG
+#error Define KERN_TERRAIN_RESOLVE_ROCK_FOG (0 or 1) before including TerrainCellData.hlsl
+#endif
+
+// Расстояние от угла клетки до ближайшего открытого грунта — поле distance
+// слова FogData (TerrainCellFormat.hlsl): в 1/16 клетки, не дальше
+// KERN_TERRAIN_FOG_FAR_CELLS. Грунт берётся из маски _TerrainOpenBlocks по
+// квадрату KERN_TERRAIN_FOG_REACH_CELLS клеток в каждую сторону от угла.
+//
+// window — клетка в координатах окна маски: кольцо без шва, столбец и строка 0
+// — кайма слева и снизу. За краем окна данных нет — клетка за ним не грунт.
+//
+// Зазор до клетки грунта — по осям: ноль, когда квадрат грунта перекрывает
+// угол по этой оси, иначе расстояние между краями. Строка, чей вертикальный
+// зазор уже не меньше лучшего найденного, пропускается; в строке обходятся
+// только биты грунта — от младшего установленного, без перебора нулей.
+uint TerrainFogGroundDistance(int2 window, int2 corner)
+{
+    int width = (int)round(_TerrainCellGridSize.x);
+    int height = (int)round(_TerrainCellGridSize.y);
+    int rowFirst = window.y + corner.y - KERN_TERRAIN_FOG_REACH_CELLS;
+    int rowLast = rowFirst + KERN_TERRAIN_FOG_REACH_CELLS * 2 - 1;
+    int columnFirst = window.x + corner.x - KERN_TERRAIN_FOG_REACH_CELLS;
+    int columnLast = columnFirst + KERN_TERRAIN_FOG_REACH_CELLS * 2 - 1;
+    rowFirst = rowFirst < 0 ? 0 : rowFirst;
+    columnFirst = columnFirst < 0 ? 0 : columnFirst;
+    rowLast = rowLast > height - 1 ? height - 1 : rowLast;
+    columnLast = columnLast > width - 1 ? width - 1 : columnLast;
+
+    // Лучший зазор по осям; его квадрат длины сравнивается без корня.
+    float2 bestGap = float2(KERN_TERRAIN_FOG_FAR_CELLS, 0.0);
+    // Индексы блоков беззнаковые: после усечения квадратом окна они неотрицательны,
+    // и деление на степень двойки обходится без медленного целочисленного деления.
+    uint blockColumns = ((uint)width + KERN_TERRAIN_OPEN_BLOCK_COLUMNS - 1) / KERN_TERRAIN_OPEN_BLOCK_COLUMNS;
+    uint rowBlockFirst = (uint)rowFirst / KERN_TERRAIN_OPEN_BLOCK_ROWS;
+    uint rowBlockLast = (uint)rowLast / KERN_TERRAIN_OPEN_BLOCK_ROWS;
+    uint columnBlockFirst = (uint)columnFirst / KERN_TERRAIN_OPEN_BLOCK_COLUMNS;
+    uint columnBlockLast = (uint)columnLast / KERN_TERRAIN_OPEN_BLOCK_COLUMNS;
+    [loop]
+    for (uint rowBlock = rowBlockFirst; rowBlock <= rowBlockLast; rowBlock++)
+    {
+        [loop]
+        for (uint columnBlock = columnBlockFirst; columnBlock <= columnBlockLast; columnBlock++)
+        {
+            uint4 block = _TerrainOpenBlocks[rowBlock * blockColumns + columnBlock];
+            uint lanes[4] = { block.x, block.y, block.z, block.w };
+            // Столбцы квадрата поиска внутри этого блока — маска его битов.
+            int columnBase = (int)(columnBlock * KERN_TERRAIN_OPEN_BLOCK_COLUMNS);
+            int blockFirst = columnFirst > columnBase ? columnFirst : columnBase;
+            int blockLast = columnLast < columnBase + KERN_TERRAIN_OPEN_BLOCK_COLUMNS
+                ? columnLast
+                : columnBase + KERN_TERRAIN_OPEN_BLOCK_COLUMNS - 1;
+            uint bitFirst = (uint)(blockFirst - columnBase);
+            uint bitLast = (uint)(blockLast - columnBase);
+            uint columnMask = (((1u << bitLast) << 1u) - 1u) & ~((1u << bitFirst) - 1u);
+            [unroll]
+            for (int lane = 0; lane < 4; lane++)
+            {
+                [unroll]
+                for (int tier = 0; tier < 2; tier++)
+                {
+                    int row = (int)(rowBlock * KERN_TERRAIN_OPEN_BLOCK_ROWS) + lane * 2 + tier;
+                    if (row < rowFirst || row > rowLast)
+                    {
+                        continue;
+                    }
+
+                    float gapY = (float)(row - window.y) + 0.5 - (float)corner.y;
+                    gapY = max(gapY < 0.0 ? -gapY : gapY, 0.5) - 0.5;
+                    if (gapY * gapY >= dot(bestGap, bestGap))
+                    {
+                        continue;
+                    }
+
+                    uint bits = (lanes[lane] >> (tier * 16)) & columnMask;
+                    [loop]
+                    while (bits != 0u)
+                    {
+                        float gapX = (float)(columnBase + (int)firstbitlow(bits) - window.x) + 0.5 - (float)corner.x;
+                        bits &= bits - 1u;
+                        gapX = max(gapX < 0.0 ? -gapX : gapX, 0.5) - 0.5;
+                        float2 gap = float2(gapX, gapY);
+                        if (dot(gap, gap) < dot(bestGap, bestGap))
+                        {
+                            bestGap = gap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return round(length(bestGap) * KERN_TERRAIN_FOG_DISTANCE_SCALE);
+}
+
 TerrainCellVertex LoadTerrainCellVertex(
     float3 address,
     float2 cornerBase,
@@ -24,7 +123,10 @@ TerrainCellVertex LoadTerrainCellVertex(
     v.layer = layer;
     v.atlasIndex = -1.0;
 
-    // Незагруженная клетка рисуется как заглушка Unloaded.
+    // Незагруженная клетка идёт квадом-носителем строки Unloaded: экранному
+    // проходу нужно закрыть её чёрным (слово тумана ниже), диагностическим
+    // видам поверхности — показать заглушку. Носитель доходит и до кромки
+    // волнистого соседа (смещение геометрии ниже): темнота не оставляет щелей.
     uint cell = TerrainLoadCell(gridX, unityY);
     uint foregroundType = TerrainCellType(cell);
 
@@ -55,11 +157,13 @@ TerrainCellVertex LoadTerrainCellVertex(
     TerrainTypeRow foregroundRow = TerrainTypeRowOf(foregroundType);
     bool foregroundIsBackground = TerrainTypeIsBackground(foregroundRow);
     bool foregroundCause = TerrainTypeWavy(foregroundRow);
-    // Фон рисуется собственным типом клетки; под передним планом всегда лежит
-    // глобальная подложка, чтобы соседние дороги и полы не проступали под ним.
+    // Фон рисуется собственным типом клетки; под передним планом лежит
+    // голос фоновых соседей (TerrainTypeUnderVoted): окружающий пол — дорога,
+    // грунт, песок — продолжается по краям и углам блока, как до чистки
+    // BackgroundFloodFill. Без фоновых соседей — глобальная подложка.
     uint layerType = foreground
         ? (foregroundIsBackground ? 0u : foregroundType)
-        : TerrainTypeUnder(foregroundType, foregroundRow);
+        : TerrainTypeUnderVoted(foregroundType, foregroundRow, neighbours, neighbourRows);
 
     bool unloaded = foreground && foregroundType == 0u;
     if (layerType == 0u && !unloaded)
@@ -75,30 +179,63 @@ TerrainCellVertex LoadTerrainCellVertex(
     float4 geometryX = float4(0.0, 1.0, 1.0, 0.0);
     float4 geometryY = float4(0.0, 0.0, 1.0, 1.0);
     bool foregroundAnchored = false;
-    if (foregroundCause)
+    // Узел — левый нижний угол клетки; клетки вокруг него: tl, tr, bl, br.
+    TerrainTypeRow leftRow = neighbourRows[KERN_TERRAIN_LEFT];
+    TerrainTypeRow rightRow = neighbourRows[KERN_TERRAIN_RIGHT];
+    bool leftWavy = TerrainTypeWavy(leftRow);
+    bool rightWavy = TerrainTypeWavy(rightRow);
+    // Носитель темноты идёт за узлами, только когда с боку волнистый сосед:
+    // иначе его углы на месте, и узлы считать незачем.
+    bool carrierFollows = unloaded && (leftWavy || rightWavy);
+    if (foregroundCause || carrierFollows)
     {
-        // Узел — левый нижний угол клетки; клетки вокруг него: tl, tr, bl, br.
-        TerrainTypeRow left = neighbourRows[KERN_TERRAIN_LEFT];
-        TerrainTypeRow right = neighbourRows[KERN_TERRAIN_RIGHT];
         TerrainTypeRow top = neighbourRows[KERN_TERRAIN_TOP];
         TerrainTypeRow bottom = neighbourRows[KERN_TERRAIN_BOTTOM];
         float2 node00 = TerrainNodeCells(TerrainNode(gridX, unityY,
-            left, foregroundRow, neighbourRows[KERN_TERRAIN_BOTTOM_LEFT], bottom));
+            leftRow, foregroundRow, neighbourRows[KERN_TERRAIN_BOTTOM_LEFT], bottom));
         float2 node10 = TerrainNodeCells(TerrainNode(gridX + 1, unityY,
-            foregroundRow, right, bottom, neighbourRows[KERN_TERRAIN_BOTTOM_RIGHT]));
+            foregroundRow, rightRow, bottom, neighbourRows[KERN_TERRAIN_BOTTOM_RIGHT]));
         float2 node11 = TerrainNodeCells(TerrainNode(gridX + 1, unityY + 1,
-            top, neighbourRows[KERN_TERRAIN_TOP_RIGHT], foregroundRow, right));
+            top, neighbourRows[KERN_TERRAIN_TOP_RIGHT], foregroundRow, rightRow));
         float2 node01 = TerrainNodeCells(TerrainNode(gridX, unityY + 1,
-            neighbourRows[KERN_TERRAIN_TOP_LEFT], top, left, foregroundRow));
+            neighbourRows[KERN_TERRAIN_TOP_LEFT], top, leftRow, foregroundRow));
         foregroundAnchored =
             any(node00 != float2(0.0, 0.0)) ||
             any(node10 != float2(0.0, 0.0)) ||
             any(node11 != float2(0.0, 0.0)) ||
             any(node01 != float2(0.0, 0.0));
-        if (foreground)
+        if (foreground && foregroundCause)
         {
             geometryX += float4(node00.x, node10.x, node11.x, node01.x);
             geometryY += float4(node00.y, node10.y, node11.y, node01.y);
+        }
+        else if (carrierFollows)
+        {
+            // Темнота — сама эта клетка, и носитель закрывает всю полосу до
+            // кромки волнистого соседа. Его кромка отступает от податливой
+            // (Pliant) клетки в свою сторону (TerrainNode: ctl && cbl,
+            // ctr && cbr и одиночные) — до четверти клетки, — и в полосе под
+            // ней открывалась подложка без тумана: светлая линия вдоль края
+            // прогруза. Своих узлов у носителя нет: углы с боку волнистого
+            // соседа — общие с его кромкой узлы, обе координаты. У торца стены
+            // узел уходит и по высоте, и кромка соседа наклонена иначе, чем у
+            // носителя с углами на своих строках, — между ними оставалась бы
+            // щель. Общие углы квантуются (1/32) одинаково, рёбра совпадают.
+            // Носитель выходит за свою строку на тот же сдвиг, что и угол
+            // соседа.
+            geometryX += float4(
+                leftWavy ? node00.x : 0.0,
+                rightWavy ? node10.x : 0.0,
+                rightWavy ? node11.x : 0.0,
+                leftWavy ? node01.x : 0.0);
+            geometryY += float4(
+                leftWavy ? node00.y : 0.0,
+                rightWavy ? node10.y : 0.0,
+                rightWavy ? node11.y : 0.0,
+                leftWavy ? node01.y : 0.0);
+            foregroundAnchored =
+                (leftWavy && (any(node00 != float2(0.0, 0.0)) || any(node01 != float2(0.0, 0.0)))) ||
+                (rightWavy && (any(node10 != float2(0.0, 0.0)) || any(node11 != float2(0.0, 0.0))));
         }
     }
 
@@ -196,11 +333,38 @@ TerrainCellVertex LoadTerrainCellVertex(
         serverY,
         (float)((descriptor & KERN_TERRAIN_COLUMN_MASK) | (TerrainTypeTextureAnchor(row) == KERN_TERRAIN_TEXTURE_ANCHOR_WORLD ? KERN_TERRAIN_COLUMN_WORLD_TEXTURE_ANCHOR : 0u)),
         tiling ? 1.0 : 0.0);
+    // Туман скалы — слово FogData в animData.w (TerrainCellFormat.hlsl): квад
+    // переднего плана клетки с флагом отдаёт расстояние своего угла до
+    // открытого грунта и признаки строки типа. Считает только экранный проход
+    // (KERN_TERRAIN_RESOLVE_ROCK_FOG): поля света эту презентацию не знают.
+    float fogData = 0.0;
+#if KERN_TERRAIN_RESOLVE_ROCK_FOG
+    [branch]
+    if (unloaded)
+    {
+        // Темнота — это непрогруженное: незагруженная клетка закрывается чёрным
+        // тем же ранним выходом, что и порода под сплошным туманом. Грунтом она
+        // не считается и в маске (TerrainCellData.IsOpenGround), поэтому кромка
+        // тумана у края прогруза не рвётся.
+        fogData = (float)(
+            KERN_TERRAIN_FOG_OWN |
+            KERN_TERRAIN_FOG_OPAQUE |
+            (uint)round(KERN_TERRAIN_FOG_FAR_CELLS * KERN_TERRAIN_FOG_DISTANCE_SCALE));
+    }
+    else if (foreground && TerrainTypeFog(row))
+    {
+        fogData = (float)(
+            KERN_TERRAIN_FOG_OWN |
+            (TerrainTypeOpaqueOwn(row) ? KERN_TERRAIN_FOG_OPAQUE : 0u) |
+            (TerrainTypeFogKeep(row) << KERN_TERRAIN_FOG_KEEP_SHIFT) |
+            (uint)TerrainFogGroundDistance(int2(x + 1, y + 1), cornerStep));
+    }
+#endif
     v.animData = float4(
         (float)TerrainTypeAnimationType(row),
         TerrainTypeFrameSpeed(row),
         TerrainAnimationPhase(row, TerrainTypeHasAtlasRect(row), gridX, serverY),
-        0.0);
+        fogData);
 
     // Соседи-блоки — общие для слоёв (TerrainCellMaskRules): сверху,
     // слева, снизу, справа.

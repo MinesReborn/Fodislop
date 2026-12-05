@@ -86,7 +86,13 @@ public sealed class TerrainCellEquivalenceTests
             slot => sources.Atlases[slot].Size,
             TerrainCellData.PackTileDescriptors(),
             (uint)BlockRegistry.UnderlayType,
-            TerrainTestWorld.WorldHeight);
+            TerrainTestWorld.WorldHeight,
+            // Кольцо клеток шейдера — окно и кайма, как кэш у FillQuad: за ним
+            // открытого грунта нет.
+            OriginX - 1,
+            OriginY - 1,
+            Width + 2,
+            Height + 2);
         int anchored = 0;
         foreach ((int x, int y, int layer, TerrainVertex[] vertices, TerrainQuadResult result) in quads)
         {

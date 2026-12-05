@@ -54,8 +54,17 @@ public class DummyConnection : IServerConnection, IDummyConnection, IWorldRegion
 
     public void RequestWorldRegion(string worldCodeName, RectInt serverRegion)
     {
-        _worldState.QueueTerrainRegion(worldCodeName, serverRegion, SendPacket);
+        _worldState.QueueTerrainRegion(
+            worldCodeName,
+            serverRegion,
+            new Vector2Int(_playerState.X, _playerState.Y),
+            SendPacket);
     }
+
+    // Копка открывает кромке тумана породу, что была навсегда чёрной: эти
+    // клетки клиенту нужны. Сама изменённая клетка уезжает ответом на действие.
+    private void HandleWorldCellChanged(ushort serverX, ushort serverY) =>
+        _worldState.QueueFogReveal(serverX, serverY, SendPacket);
 
     [Inject]
     public DummyConnection(
@@ -99,6 +108,7 @@ public class DummyConnection : IServerConnection, IDummyConnection, IWorldRegion
         _scenario = new DummyScenarioController(scenarioSettings);
         _programmatorResponder = new DummyProgrammatorResponder(SendPacket);
         _worldState = new DummyWorldSimulationState(operations, worldMaps);
+        _worldState.WorldCellChanged += HandleWorldCellChanged;
         _authSession = new DummyAuthSession(tokenStore, clock);
         _missionRunner = new DummyMissionRunner(SendPacket);
         _buffManager = new DummyBuffManager(
@@ -352,6 +362,7 @@ public class DummyConnection : IServerConnection, IDummyConnection, IWorldRegion
         _buffManager.ResetLoopGuard();
         _missionRunner.Reset();
 
+        _worldState.WorldCellChanged -= HandleWorldCellChanged;
         _worldState.Dispose();
         _movementResponder.Dispose();
     }
@@ -418,6 +429,13 @@ public class DummyConnection : IServerConnection, IDummyConnection, IWorldRegion
             case OpenBuildingsClickPacket:
                 break;
             case OpenSettingsClickPacket:
+                // Привязки горячих клавиш лежат на сервере: как «Донат»,
+                // офлайн-заглушка говорит об этом вместо молчаливого «ничего не произошло».
+                SendPacket(new ServerPacket(new ModalWindowPacket(
+                    "Горячие клавиши недоступны",
+                    "Привязки клавиш 1–9 и 0 хранятся на сервере и доступны только при подключении к нему.",
+                    "Понятно",
+                    string.Empty)));
                 break;
             case OpenProgramListClickPacket:
                 SendPacket(new ServerPacket(new OpenProgrammatorPacket()));

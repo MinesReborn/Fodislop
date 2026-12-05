@@ -29,6 +29,13 @@ public readonly record struct TerrainTypeRow(
     uint Look,
     uint SpeedGlowTile);
 
+/// <summary>Блок маски открытого грунта на GPU: строки 0–1, 2–3, 4–5 и 6–7 блока.</summary>
+///
+/// В каждой компоненте младшие 16 бит — чётная строка, старшие — нечётная;
+/// бит — столбец внутри блока (OpenBlock в TerrainCellFormat.hlsl).
+[StructLayout(LayoutKind.Sequential)]
+public readonly record struct TerrainOpenBlock(uint Rows01, uint Rows23, uint Rows45, uint Rows67);
+
 /// <summary>Строка типа в развёрнутом виде: тип из cells.json и факты его текстуры.</summary>
 ///
 /// Одно значение кормит строку таблицы и эталон вида в тестах: разойтись им
@@ -77,7 +84,11 @@ public static class TerrainCellData
 
     // Фон (drawLayer Background или Underlay) лежит сам на себе; под передним
     // планом — подложка
-    // (TerrainTypeIsBackground, TerrainTypeUnder в шейдере).
+    // (TerrainTypeIsBackground, TerrainTypeUnder в шейдере). Визуальный
+    // выбор подложки — голосование фоновых соседей
+    // (TerrainTypeUnderVoted); здесь тип-only прогрев достаточен: любой
+    // победитель голосования — тип соседней клетки, и он прогрет своим же
+    // попаданием в seenTypes.
     public static bool IsBackground(in BlockDefinition block) => block.DrawLayer != CellDrawLayer.Foreground;
 
     public static CellType UnderOf(CellType type) =>
@@ -116,6 +127,8 @@ public static class TerrainCellData
             (fields.OpaqueAny ? TerrainCellFormat.TypeOpaqueAny : 0u) |
             ((uint)block.TextureAnchor << TerrainCellFormat.TypeTextureAnchorShift) |
             ((uint)block.Outline << TerrainCellFormat.TypeOutlineShift) |
+            (block.ClientFog ? TerrainCellFormat.TypeFog : 0u) |
+            (FogKeep(block) << TerrainCellFormat.TypeFogKeepShift) |
             (AnimationCode(block) << TerrainCellFormat.TypeAnimationTypeShift) |
             ((uint)block.AnimationPalette << TerrainCellFormat.TypeAnimationPaletteShift) |
             ((uint)fields.DecalTextureIndex << TerrainCellFormat.TypeDecalTextureIndexShift);
@@ -127,6 +140,78 @@ public static class TerrainCellData
             HalfBits(block.FrameAnimationSpeed) |
                 ((block.Emission ? 255u : 0u) << TerrainCellFormat.TypeGlowShift) |
                 (tileGroup << TerrainCellFormat.TypeByteShift));
+    }
+
+    // Видимость клетки под сплошным туманом — четверти (BlockRegistry не пускает
+    // другие значения): их строка типа и хранит.
+    private static uint FogKeep(in BlockDefinition block) =>
+        block.ClientFog ? (uint)MathF.Round(block.ClientFogVisibility / TerrainCellFormat.FogKeepScale) : 0u;
+
+    // Открытый грунт для тумана скалы — всякая загруженная клетка без флага
+    // clientFog: выкопанный грунт, пол, дороги и любая другая порода. Туман
+    // считается только по породе с туманом (красноскал, черноскал), поэтому
+    // его кромка отстоит на заданное расстояние и от породы без тумана: туман
+    // к ней не подходит вплотную.
+    //
+    // Незагруженная клетка — не грунт: темнота и есть непрогруженное. Грунтом
+    // она рвала бы кромку у края прогруза, а рисуется чёрной (слово тумана
+    // незагруженной клетки — TerrainCellVertexLoader.hlsl).
+    internal static bool IsOpenGround(CellType type) =>
+        type != CellType.Unloaded && !BlockRegistry.Get(type).ClientFog;
+
+    internal static bool IsOpenGround(TerrainCell cell) => IsOpenGround((CellType)cell.Bits);
+
+    // Блок маски открытого грунта окна клеток: бит клетки — открытый грунт
+    // (IsOpenGround: загруженная клетка без clientFog).
+    // Окно — кольцо без шва, на клетку шире меша с каждой стороны: столбец 0
+    // лежит в мире на originX - 1, строка 0 — на originY - 1. Блок —
+    // OpenBlockRows строк × OpenBlockColumns столбцов окна с началом
+    // (blockColumn, blockRow); клеток за краем окна в нём нет, их биты нули.
+    // cells — само кольцо: клетка лежит по своей мировой координате по модулю
+    // его размера.
+    internal static TerrainOpenBlock PackOpenBlock(
+        ReadOnlySpan<TerrainCell> cells,
+        int ringWidth,
+        int ringHeight,
+        int originX,
+        int originY,
+        int blockColumn,
+        int blockRow)
+    {
+        Span<uint> lanes = stackalloc uint[4];
+        int columnFirst = blockColumn * TerrainCellFormat.OpenBlockColumns;
+        int rowFirst = blockRow * TerrainCellFormat.OpenBlockRows;
+        int columnEnd = Math.Min(columnFirst + TerrainCellFormat.OpenBlockColumns, ringWidth);
+        int rowEnd = Math.Min(rowFirst + TerrainCellFormat.OpenBlockRows, ringHeight);
+        for (int row = rowFirst; row < rowEnd; row++)
+        {
+            uint bits = 0u;
+            int line = Ring(originY - 1 + row, ringHeight) * ringWidth;
+            int slot = Ring(originX - 1 + columnFirst, ringWidth);
+            for (int column = columnFirst; column < columnEnd; column++)
+            {
+                if (IsOpenGround(cells[line + slot]))
+                {
+                    bits |= 1u << (column - columnFirst);
+                }
+
+                if (++slot == ringWidth)
+                {
+                    slot = 0;
+                }
+            }
+
+            int lane = (row - rowFirst) >> 1;
+            lanes[lane] |= bits << (((row - rowFirst) & 1) * 16);
+        }
+
+        return new TerrainOpenBlock(lanes[0], lanes[1], lanes[2], lanes[3]);
+    }
+
+    private static int Ring(int value, int size)
+    {
+        int remainder = value % size;
+        return remainder < 0 ? remainder + size : remainder;
     }
 
     // Код анимации строки типа: серверная анимация, а без неё — клиентская

@@ -70,6 +70,21 @@ public class PlayerStatsModelTests
     }
 
     [Test]
+    public void IsReady_WaitsForLevelPacket_AndAcceptsZeroLevel()
+    {
+        _statsModel.SetHealth(100, 100);
+        _statsModel.SetNickname("robot");
+        _statsModel.SetBasket(100, new long[1]);
+
+        Assert.IsFalse(_statsModel.IsReady, "уровень ещё не пришёл — статистика не готова");
+
+        // Робот без умений: сервер шлёт общий уровень 0.
+        _statsModel.SetLevel(0);
+
+        Assert.IsTrue(_statsModel.IsReady);
+    }
+
+    [Test]
     public void StatusLines_AddAndRemove_UpdatesDictionaryAndFiresEvents()
     {
         bool statusLinesChanged = false;

@@ -32,4 +32,13 @@ public sealed class PlayerStepSelectorState
     public int CachedFlags;
     public Vector2Int CachedLastStep;
     public Vector2Int CachedStep;
+
+    // Клетки (серверные координаты), из которых робот вышел обходом: обе
+    // клетки по осям удерживаемого намерения в них закрыты. Пока намерение то
+    // же, входить в них снова нельзя — прямого хода из них нет, и робот ходил
+    // бы туда-сюда между тупиком и клеткой рядом. Действуют до смены
+    // намерения; правка карты их перепроверяет.
+    public Vector2Int[]? DeadEndCells;
+    public int DeadEndCount;
+    public long DeadEndRevision;
 }

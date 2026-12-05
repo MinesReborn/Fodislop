@@ -277,6 +277,27 @@ World data uses 32×32 chunks (`WorldGridDefaults.ChunkSize`). `MapStorage` rais
 `WorldInitPacket`. `WorldLayer<T>` provides
 disk streaming, an LRU RAM cache, RLE, append-only writes, and compaction.
 
+The client is loaded by a circle, not a square chunk window: `WorldLoadPolicy`
+(radius 64 cells; the circle re-centres once the player is 8 cells from its
+centre). Chunk storage stays as it is for server logic such as physics. The
+real server (MinesServer: `MapStreamer` + `MapResidency` in
+`Game/World/Streaming`, fed from `Player.SendMap` / `SendMapCell`) and the
+offline dummy server (`DummyMapStreamer` + `DummyClientResidency`) follow one
+contract: exactly the circle's visible cells, once each. Rock with `clientFog`
+(red and black rock) farther than the fog reach from open ground is darkness.
+The real server sends it as `Unloaded`, which also overwrites the map the
+client keeps on disk between sessions (`MapStorage`); the dummy skips it and
+marks a circle chunk without a single sent cell by one `Unloaded` cell. The
+dummy path is not used for this feature and is kept as is: its
+`DummyMapStreamer.CollectRects` loses the column offset of the second and later
+runs of a chunk row, so such regions arrive shifted left.
+Darkness therefore is the unloaded cell — not open ground for the fog and
+closed black by the screen pass. `TerrainResidencyProbe` waits for and requests
+only the chunks that intersect its load circle. Beyond the circle the client
+keeps what it received earlier in this or past sessions (the map file is the
+player's map memory, not a cache the server can clear); cell edits keep such
+cells current.
+
 Terrain and lighting windows are separate caches. Terrain preserves the overlap
 when the streaming origin moves and builds only entered bands. Camera-dependent
 geometry uses quantized coverage caches; do not rebuild meshes for every smooth

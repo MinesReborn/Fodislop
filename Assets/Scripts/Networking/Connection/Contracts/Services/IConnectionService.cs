@@ -29,6 +29,9 @@ public interface IConnectionService
     bool IsAutoReconnecting { get; }
     bool IsWorldStartupPending { get; }
     bool IsDummy { get; }
+    // Активный транспорт принимает запросы регионов мира (IWorldRegionRequester).
+    // Реальный сервер их не принимает: чанки приходят сами и только вокруг игрока.
+    bool CanRequestWorldRegion { get; }
     void Connect();
     // Пока пакеты удержаны, транспорт подключается и принимает их в очередь, но обработчикам они не отдаются:
     // соединение стартует параллельно инициализации презентации и открывается, когда потребители готовы

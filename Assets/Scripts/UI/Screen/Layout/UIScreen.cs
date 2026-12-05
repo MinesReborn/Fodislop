@@ -10,11 +10,13 @@ using UnityEngine.UIElements;
 
 using Kern.Core.UserInterface;
 using Kern.Rendering.Diagnostics.Tools;
+using Kern.UI.Controls;
 
 namespace Kern.UI.Screens;
 
 // Единственная точка, где документ интерфейса привязывается к экрану:
-// масштаб панели, безопасная область и классы формы. Каждый экран вызывает
+// масштаб панели, безопасная область, классы формы и раскрытые меню списков.
+// Каждый экран вызывает
 // Bind после того, как положил своё дерево в документ; остальное — здесь.
 //
 // Экран меняется посреди сессии: поворот на 180°, раскрытие раскладушки,
@@ -133,6 +135,7 @@ public static class UIScreen
         {
             s_visualTrees.Add(visualTree);
             UILayoutTier.Attach(visualTree);
+            KernDropdownMenu.Attach(visualTree);
         }
 
         UILayoutTier.Apply(visualTree, shape);
@@ -172,6 +175,7 @@ public static class UIScreen
 
             VisualElement visualTree = panel.visualTree;
             UILayoutTier.Detach(visualTree);
+            KernDropdownMenu.Detach(visualTree);
             s_visualTrees.Remove(visualTree);
         }
 

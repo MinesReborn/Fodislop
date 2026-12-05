@@ -210,10 +210,11 @@ internal sealed class SettingsControlsPage
 
     private void AssignKey(Key assigned)
     {
-        // Клавиши, занятые окнами игры (чат, карта, инвентарь, пауза, быстрые слоты), не назначаются
+        // Клавиши окон игры (чат, карта, инвентарь, пауза) и цифры 0–9 — серверные
+        // горячие клавиши (привязки предметов и программ) — не назначаются
         if (assigned is Key.Enter or Key.NumpadEnter or Key.Tab or Key.M or Key.I or
             Key.P or Key.R or Key.T or Key.F1 or Key.F2 or
-            Key.Digit1 or Key.Digit2 or Key.Digit3 or Key.Digit4 or Key.Digit5 or
+            Key.Digit0 or Key.Digit1 or Key.Digit2 or Key.Digit3 or Key.Digit4 or Key.Digit5 or
             Key.Digit6 or Key.Digit7 or Key.Digit8 or Key.Digit9)
         {
             _capturedKey!.text = _loc.Get("settings.controls.reserved_key");

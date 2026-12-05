@@ -49,8 +49,11 @@ public sealed class DummyMovementResponderTests
         Assert.That(position.Y, Is.EqualTo(20));
     }
 
+    // Шаг не ждёт подкачки: круг прогруза шире экрана, и ход лишь просит
+    // перевезти его в фоне. Без слоя мира просить нечего — остаётся отложенный
+    // снимок позиции.
     [Test]
-    public void AdjacentMove_WithoutWorldLayer_SchedulesChunkPrefetch()
+    public void AdjacentMove_WithoutWorldLayer_CommitsWithoutWaitingForStreaming()
     {
         var sent = new List<ServerPacket>();
         var supervisor = new RecordingSupervisor();
@@ -72,9 +75,9 @@ public sealed class DummyMovementResponderTests
 
         movement.HandleMove(new MovePacket(11, 20));
 
-        Assert.That(player.X, Is.EqualTo(10));
+        Assert.That(player.X, Is.EqualTo(11));
         Assert.That(player.Y, Is.EqualTo(20));
-        Assert.That(supervisor.OperationNames, Is.EqualTo(new[] { "dummy_move_prefetch" }));
+        Assert.That(supervisor.OperationNames, Is.EqualTo(new[] { "dummy_position_snapshot" }));
     }
 
     [Test]

@@ -33,10 +33,11 @@ namespace Kern.Networking.Connection
         public bool IsAutoReconnecting => _shouldAutoReconnect;
         public bool IsWorldStartupPending => _isWorldStartupPending;
         public bool IsDummy => Connection is IDummyConnection;
+        public bool CanRequestWorldRegion => IsConnected && Connection is IWorldRegionRequester;
 
         public void RequestWorldRegion(string worldCodeName, RectInt serverRegion)
         {
-            if (IsConnected && Connection is IWorldRegionRequester requester)
+            if (CanRequestWorldRegion && Connection is IWorldRegionRequester requester)
             {
                 requester.RequestWorldRegion(worldCodeName, serverRegion);
             }

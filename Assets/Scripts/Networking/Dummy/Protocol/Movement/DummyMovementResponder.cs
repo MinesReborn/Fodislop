@@ -101,8 +101,13 @@ internal sealed class DummyMovementResponder : IDisposable
             return;
         }
 
+        // Шаг подтверждается сразу: круг прогруза шире экрана, клетка шага и
+        // всё видимое давно у клиента. Круг переезжает за игроком в фоне.
         CancelPath();
-        ScheduleMoveAfterPrefetch(packet.X, packet.Y, requestVersion);
+        CommitMove(packet.X, packet.Y);
+        SchedulePositionSnapshot();
+        _teleportManager.CheckTeleportEntry(_playerState.X, _playerState.Y);
+        _worldState.QueueChunksAround(packet.X, packet.Y, _sendPacket);
     }
 
     // Поворот подтверждается сразу. Отложенный снимок шага читает то же
@@ -203,11 +208,9 @@ internal sealed class DummyMovementResponder : IDisposable
                 return;
             }
 
-            await _worldState.SendChunksAroundAsync(
-                packet.X,
-                packet.Y,
-                _sendPacket,
-                linkedCancellation.Token);
+            // Круг прогруза переезжает в фоне: он шире экрана, клетка шага и
+            // всё видимое давно у клиента, и ходу нечего в нём ждать.
+            _worldState.QueueChunksAround(packet.X, packet.Y, _sendPacket);
             if (requestVersion != _moveRequestVersion ||
                 _teleportManager.WindowOpen ||
                 !IsAdjacent(packet.X, packet.Y))
@@ -239,68 +242,6 @@ internal sealed class DummyMovementResponder : IDisposable
     private void CancelPendingMoveLoad()
     {
         _pendingMoveLoadCancellation?.Cancel();
-    }
-
-    private void ScheduleMoveAfterPrefetch(
-        ushort targetX,
-        ushort targetY,
-        long requestVersion)
-    {
-        var pendingMoveLoadCancellation = new CancellationTokenSource();
-        _pendingMoveLoadCancellation = pendingMoveLoadCancellation;
-        _operations.Run(
-            "dummy_move_prefetch",
-            supervisorToken => PrefetchAndMoveAsync(
-                targetX,
-                targetY,
-                requestVersion,
-                pendingMoveLoadCancellation,
-                supervisorToken));
-    }
-
-    private async UniTask PrefetchAndMoveAsync(
-        ushort targetX,
-        ushort targetY,
-        long requestVersion,
-        CancellationTokenSource pendingMoveLoadCancellation,
-        CancellationToken supervisorToken)
-    {
-        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            pendingMoveLoadCancellation.Token,
-            supervisorToken);
-        try
-        {
-            await _worldState.SendChunksAroundAsync(
-                targetX,
-                targetY,
-                _sendPacket,
-                linkedCancellation.Token);
-            if (requestVersion != _moveRequestVersion ||
-                _teleportManager.WindowOpen ||
-                !IsAdjacent(targetX, targetY))
-            {
-                SendPositionSnapshot();
-                return;
-            }
-
-            CommitMove(targetX, targetY);
-            CancelPath();
-            SchedulePositionSnapshot();
-            _teleportManager.CheckTeleportEntry(_playerState.X, _playerState.Y);
-        }
-        catch (OperationCanceledException) when (linkedCancellation.IsCancellationRequested)
-        {
-            // A newer move request owns the prefetch.
-        }
-        finally
-        {
-            if (ReferenceEquals(_pendingMoveLoadCancellation, pendingMoveLoadCancellation))
-            {
-                _pendingMoveLoadCancellation = null;
-            }
-
-            pendingMoveLoadCancellation.Dispose();
-        }
     }
 
     private void CancelPositionSnapshot()
@@ -359,11 +300,7 @@ internal sealed class DummyMovementResponder : IDisposable
             await _clock.Delay(
                 GetMoveDelay(_playerState.X, _playerState.Y),
                 linkedCancellation.Token);
-            await _worldState.SendChunksAroundAsync(
-                _playerState.X,
-                _playerState.Y,
-                _sendPacket,
-                linkedCancellation.Token);
+            _worldState.QueueChunksAround(_playerState.X, _playerState.Y, _sendPacket);
             SendPositionSnapshot();
         }
         catch (OperationCanceledException) when (linkedCancellation.IsCancellationRequested)
@@ -421,11 +358,7 @@ internal sealed class DummyMovementResponder : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 (ushort nextX, ushort nextY) = path[index];
-                await _worldState.SendChunksAroundAsync(
-                    nextX,
-                    nextY,
-                    _sendPacket,
-                    cancellationToken);
+                _worldState.QueueChunksAround(nextX, nextY, _sendPacket);
                 CommitMove(nextX, nextY);
                 _sendPacket(new ServerPacket(new HBPacket(new IHBPacket[]
                 {

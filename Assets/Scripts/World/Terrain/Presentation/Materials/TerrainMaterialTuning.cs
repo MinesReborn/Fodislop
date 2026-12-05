@@ -66,6 +66,7 @@ internal static class TerrainMaterialTuning
         Shader.PropertyToID("_PremultiplyAlphaFloor");
     private static readonly int s_alphaCutoffPropertyId =
         Shader.PropertyToID("_AlphaCutoff");
+    private static readonly int s_rockFogEdgePropertyId = Shader.PropertyToID("_RockFogEdge");
 
     private static readonly int s_emissionBrightnessStartId = Shader.PropertyToID("_EmissionBrightnessStart");
     private static readonly int s_emissionBrightnessEndId = Shader.PropertyToID("_EmissionBrightnessEnd");
@@ -115,5 +116,6 @@ internal static class TerrainMaterialTuning
         material.SetColor(s_prismaticTintEPropertyId, TerrainConfigHolder.PrismaticTintE);
         material.SetFloat(s_premultiplyAlphaFloorPropertyId, TerrainConfigHolder.PremultiplyAlphaFloor);
         material.SetFloat(s_alphaCutoffPropertyId, TerrainConfigHolder.AlphaCutoff);
+        material.SetVector(s_rockFogEdgePropertyId, TerrainConfigHolder.RockFogEdge);
     }
 }

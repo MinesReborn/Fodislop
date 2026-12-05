@@ -56,6 +56,7 @@ bool TerrainTypeOpaqueOwn(TerrainTypeRow row) { return (row.look & KERN_TERRAIN_
 bool TerrainTypeOpaqueAny(TerrainTypeRow row) { return (row.look & KERN_TERRAIN_TYPE_OPAQUE_ANY) != 0u; }
 uint TerrainTypeTextureAnchor(TerrainTypeRow row) { return TerrainField(row.look, KERN_TERRAIN_TYPE_TEXTURE_ANCHOR_SHIFT, KERN_TERRAIN_TYPE_TEXTURE_ANCHOR_MASK); }
 uint TerrainTypeOutline(TerrainTypeRow row) { return TerrainField(row.look, KERN_TERRAIN_TYPE_OUTLINE_SHIFT, KERN_TERRAIN_TYPE_OUTLINE_MASK); }
+bool TerrainTypeFog(TerrainTypeRow row) { return (row.look & KERN_TERRAIN_TYPE_FOG) != 0u; }
 uint TerrainTypeAnimationType(TerrainTypeRow row) { return TerrainField(row.look, KERN_TERRAIN_TYPE_ANIMATION_TYPE_SHIFT, KERN_TERRAIN_TYPE_ANIMATION_TYPE_MASK); }
 uint TerrainTypeAnimationPalette(TerrainTypeRow row) { return TerrainField(row.look, KERN_TERRAIN_TYPE_ANIMATION_PALETTE_SHIFT, KERN_TERRAIN_TYPE_ANIMATION_PALETTE_MASK); }
 uint TerrainTypeDecalTextureIndex(TerrainTypeRow row) { return TerrainField(row.look, KERN_TERRAIN_TYPE_DECAL_TEXTURE_INDEX_SHIFT, KERN_TERRAIN_TYPE_DECAL_TEXTURE_INDEX_MASK); }
@@ -69,6 +70,58 @@ float TerrainTypeGlow(TerrainTypeRow row) { return (float)TerrainTypeGlowByte(ro
 // планом — подложка.
 bool TerrainTypeIsBackground(TerrainTypeRow row) { return (row.look & KERN_TERRAIN_TYPE_BACKGROUND) != 0u; }
 uint TerrainTypeUnder(uint type, TerrainTypeRow row) { return TerrainTypeIsBackground(row) ? type : (uint)_TerrainUnderlayType; }
+
+// Подложка переднего плана по голосованию фоновых соседей.
+//
+// ЗАЧЕМ. До чистки свойств клеток фон под блоком распространяла заливка
+// (BackgroundFloodFill): окружающий пол — дорога, грунт, песок — читался по
+// подложке блока, у краёв и углов. Замена заливки глобальной подложкой
+// оборвала это продолжение. Голосование восстанавливает его: среди фоновых
+// соседей блока побеждает тип, встретившийся чаще; при равенстве —
+// встреченный раньше в порядке обхода KERN_TERRAIN_NEIGHBOUR_X/Y; без
+// фоновых соседей и для незагруженной клетки — глобальная подложка.
+uint TerrainTypeUnderVoted(uint type, TerrainTypeRow row, uint neighbours[8], TerrainTypeRow neighbourRows[8])
+{
+    uint under = TerrainTypeUnder(type, row);
+    if (TerrainTypeIsBackground(row) || type == 0u)
+    {
+        return under;
+    }
+
+    uint bestType = 0u;
+    uint bestCount = 0u;
+    [unroll]
+    for (uint i = 0u; i < 8u; ++i)
+    {
+        uint candidate = neighbours[i];
+        if (candidate == 0u || !TerrainTypeIsBackground(neighbourRows[i]))
+        {
+            continue;
+        }
+
+        // Одинаковый тип — одна и та же строка, повторная проверка фона не
+        // нужна. Первый встречный кандидат получает полный счёт, дубликаты —
+        // строго меньший, поэтому при равенстве счётов побеждает первый по
+        // порядку обхода.
+        uint count = 0u;
+        [unroll]
+        for (uint j = 0u; j < 8u; ++j)
+        {
+            if (neighbours[j] == candidate)
+            {
+                ++count;
+            }
+        }
+
+        if (count > bestCount)
+        {
+            bestCount = count;
+            bestType = candidate;
+        }
+    }
+
+    return bestType != 0u ? bestType : under;
+}
 bool TerrainTypeGlows(TerrainTypeRow row) { return TerrainTypeGlowByte(row) != 0u; }
 // Только передний план может быть источником искажения.
 bool TerrainTypeWavy(TerrainTypeRow row)
@@ -86,6 +139,13 @@ bool TerrainTypeWall(TerrainTypeRow row) { return TerrainTypeOutline(row) == KER
 bool TerrainTypeCorner(TerrainTypeRow row)
 {
     return !TerrainTypeIsBackground(row) && TerrainTypeOutline(row) == KERN_TERRAIN_OUTLINE_CORNER;
+}
+
+// Туман скалы: доля цвета клетки, остающаяся под сплошным туманом, 0..3 —
+// умножается на KERN_TERRAIN_FOG_KEEP_SCALE.
+uint TerrainTypeFogKeep(TerrainTypeRow row)
+{
+    return TerrainField(row.look, KERN_TERRAIN_TYPE_FOG_KEEP_SHIFT, KERN_TERRAIN_TYPE_FOG_KEEP_MASK);
 }
 
 // Факты текстуры: прямоугольник, размер тайла, высота кадра.
