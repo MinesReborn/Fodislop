@@ -58,6 +58,54 @@ public static class KernVector
         root.schedule.Execute(() => Scan(root)).Every(RescanMs);
     }
 
+    /// <summary>
+    /// Заливка формы (--shape-color) из данных пакета, а не из USS: плоский
+    /// background-color срез угла не показывает, поэтому цвет Style кнопки
+    /// уходит в перекрытие чтения свойств. null — сбросить перекрытие,
+    /// остаётся цвет скина. Состояния наведения/нажатия красят USS-правила
+    /// (:hover/:active задают --shape-color): события указателя перечитывают
+    /// свойства и на время наведения делают перекрытие пакета неактивным.
+    /// </summary>
+    public static void SetShapeFill(VisualElement element, Color? fill)
+    {
+        Register(element);
+        if (!s_styles.TryGetValue(element, out KernVectorStyle? style))
+        {
+            return;
+        }
+
+        style.ShapeColorOverride = fill;
+        element.RegisterCallback<PointerEnterEvent>(_ =>
+        {
+            style.PointerOver = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerLeaveEvent>(_ =>
+        {
+            style.PointerOver = false;
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerDownEvent>(_ =>
+        {
+            style.PointerDownNow = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerUpEvent>(_ =>
+        {
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
+        if (element.customStyle != null)
+        {
+            Read(element, style);
+        }
+        else
+        {
+            element.MarkDirtyRepaint();
+        }
+    }
+
     private static void Scan(VisualElement root)
     {
         root.Query<VisualElement>().ForEach(Register);
@@ -149,6 +197,14 @@ public static class KernVector
         s.ShapeColor = TryGetColor(c, s_shapeColor, out Color shape) ? shape : null;
         s.ShapeNotch = c.TryGetValue(s_shapeNotch, out float shapeNotch) ? shapeNotch : 8f;
         s.ShapeBottomRight = c.TryGetValue(s_shapeCorner, out string corner) && corner == "bottom-right";
+        // Заливка из пакета (Style кнопки) сильнее USS: скин задаёт только силуэт (--shape-notch).
+        // Под курсором и при нажатии первичны USS-правила (:hover/:active) — перекрытие
+        // применяется только в покое, иначе ховер не пробивался бы сквозь цвет пакета.
+        bool pointerIdle = !s.PointerOver && !s.PointerDownNow;
+        if (pointerIdle && s.ShapeColorOverride is Color overrideFill)
+        {
+            s.ShapeColor = overrideFill;
+        }
         s.QuantColor = TryGetColor(c, s_quantColor, out Color quant) ? quant : null;
         s.QuantCell = c.TryGetValue(s_quantCell, out float cell) ? cell : 6f;
         s.QuantGap = c.TryGetValue(s_quantGap, out float gap) ? gap : 2f;

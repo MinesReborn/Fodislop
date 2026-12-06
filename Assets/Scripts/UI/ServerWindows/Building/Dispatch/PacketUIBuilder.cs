@@ -2,6 +2,7 @@
 
 using System;
 using Kern.Core.Interfaces;
+using Kern.UI.Screens;
 using MinesServer.Networking.Server.Packets.GUI;
 using MinesServer.Networking.Server.Packets.GUI.Components;
 using UnityEngine;
@@ -47,16 +48,26 @@ public class PacketUIBuilder
         ApplyCanvasGeometry(element, packet);
         element.userData = packet;
 
-        // Вариант кнопки (AttachedPropertyKeys.ButtonVariant = "primary"):
-        // скин назначает элементу вид главного действия — заливку со срезом
-        // угла и состояния наведения. Класс нейтрален к теме: без правила в
-        // скине он ничего не меняет.
+        // Форма кнопки (AttachedPropertyKeys.ButtonShape = "notched"): класс
+        // задаёт только силуэт со срезом правого верхнего угла. Заливка и
+        // рамка приходят из Style пакета: их цвет уходит в перекрытие
+        // KernVector (--shape-color мимо USS), потому что плоский
+        // background-color срез не показывает.
         if (string.Equals(
-                AttachedProperties.Find(packet, AttachedPropertyKeys.ButtonVariant),
-                "primary",
+                AttachedProperties.Find(packet, AttachedPropertyKeys.ButtonShape),
+                ButtonShapeValues.Notched,
                 StringComparison.Ordinal))
         {
-            element.AddToClassList("packet-window-action--primary");
+            element.AddToClassList("packet-window-button--notched");
+            if (packet.Style is { } style)
+            {
+                // Плоский фон из Style рисуется поверх формы и закрывает срез:
+                // цвет уходит в KernVector, инлайновый фон сбрасывается до USS
+                // (класс держит прозрачный фон, срез показывает то, что под кнопкой).
+                KernVector.SetShapeFill(element,
+                    new Color32(style.Background.R, style.Background.G, style.Background.B, style.Background.A));
+                element.style.backgroundColor = StyleKeyword.Undefined;
+            }
         }
 
         return element;

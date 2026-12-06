@@ -261,22 +261,23 @@
     display: none;
 }
 
-/* ── Главное действие (Button.Variant = "primary"): заливка сигналом со
-   срезом правого верхнего угла 8 px и состояния наведения — рисует
-   KernVector по --shape-* (systems.css .btn--primary). Фон не через
-   background-color: срез виден только когда заливку рисует форма. ── */
-.packet-window--kern .packet-window-action--primary {
+/* ── Форма кнопки (Button.Shape = "notched"): только силуэт со срезом
+   правого верхнего угла 8 px — --shape-notch читает KernVector. Базовая
+   заливка приходит из Style пакета (билдер уводит её цвет в перекрытие
+   KernVector: плоский background-color срез не показывает). Ховер и нажатие
+   — снова скин: правила :hover/:active перекрывают цвет пакета через
+   KernVector (псевдосостояния учитываются при чтении свойств). ── */
+.packet-window--kern .packet-window-button--notched {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
-    --shape-color: var(--signal);
     --shape-notch: 8;
 }
 
-.packet-window--kern .packet-window-action--primary:hover {
+.packet-window--kern .packet-window-button--notched:hover {
     --shape-color: var(--signal-hover);
 }
 
-.packet-window--kern .packet-window-action--primary:active {
+.packet-window--kern .packet-window-button--notched:active {
     --shape-color: rgb(209, 74, 25);
 }
 
