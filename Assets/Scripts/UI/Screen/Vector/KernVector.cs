@@ -15,6 +15,7 @@ public static class KernVector
 
     private static readonly ConditionalWeakTable<VisualElement, KernVectorStyle> s_styles = new();
     private static readonly ConditionalWeakTable<VisualElement, object> s_roots = new();
+    private static readonly ConditionalWeakTable<VisualElement, ShapeDecoration> s_shapeDecorations = new();
 
     private static readonly CustomStyleProperty<Color> s_hatchColor = new("--hatch-color");
     private static readonly CustomStyleProperty<float> s_hatchStep = new("--hatch-step");
@@ -56,6 +57,28 @@ public static class KernVector
         s_roots.Add(root, new object());
         Scan(root);
         root.schedule.Execute(() => Scan(root)).Every(RescanMs);
+    }
+
+    // Форма, цвет которой приходит из Style пакета, а не из USS: серверный
+    // Style остаётся источником заливки и рамки, а форма рисует силуэт.
+    private sealed record ShapeDecoration(Color Fill, Color Border, float BorderWidth);
+
+    internal static void SetShapeDecoration(VisualElement element, Color fill, Color border, float borderWidth)
+    {
+        s_shapeDecorations.Remove(element);
+        s_shapeDecorations.Add(element, new ShapeDecoration(fill, border, borderWidth));
+
+        if (!s_styles.TryGetValue(element, out KernVectorStyle? style) || style is null)
+        {
+            Register(element);
+            if (!s_styles.TryGetValue(element, out style) || style is null)
+            {
+                return;
+            }
+        }
+
+        ReadShapeDecoration(element, style);
+        RenderUnderlay(element, style);
     }
 
     private static void Scan(VisualElement root)
@@ -146,9 +169,14 @@ public static class KernVector
         s.PanelTick = c.TryGetValue(s_panelTick, out float tick) ? tick : 0f;
         s.PanelTickWidth = c.TryGetValue(s_panelTickWidth, out float tickWidth) ? tickWidth : 1f;
         s.PanelTickColor = TryGetColor(c, s_panelTickColor, out Color tickColor) ? tickColor : Color.clear;
-        s.ShapeColor = TryGetColor(c, s_shapeColor, out Color shape) ? shape : null;
-        s.ShapeNotch = c.TryGetValue(s_shapeNotch, out float shapeNotch) ? shapeNotch : 8f;
+        bool hasShapeNotch = c.TryGetValue(s_shapeNotch, out float shapeNotch);
+        s.ShapeNotch = hasShapeNotch ? shapeNotch : 8f;
         s.ShapeBottomRight = c.TryGetValue(s_shapeCorner, out string corner) && corner == "bottom-right";
+        s.ShapeColor = TryGetColor(c, s_shapeColor, out Color shape) ? shape : null;
+        s.ShapeEnabled = hasShapeNotch || s.ShapeColor.HasValue;
+        s.ShapeBorderColor = default;
+        s.ShapeBorderWidth = 0f;
+        ReadShapeDecoration(element, s);
         s.QuantColor = TryGetColor(c, s_quantColor, out Color quant) ? quant : null;
         s.QuantCell = c.TryGetValue(s_quantCell, out float cell) ? cell : 6f;
         s.QuantGap = c.TryGetValue(s_quantGap, out float gap) ? gap : 2f;
@@ -186,6 +214,19 @@ public static class KernVector
         element.MarkDirtyRepaint();
     }
 
+    private static void ReadShapeDecoration(VisualElement element, KernVectorStyle style)
+    {
+        if (!s_shapeDecorations.TryGetValue(element, out ShapeDecoration? decoration) || decoration is null)
+        {
+            return;
+        }
+
+        style.ShapeEnabled = true;
+        style.ShapeColor = decoration.Fill;
+        style.ShapeBorderColor = decoration.Border;
+        style.ShapeBorderWidth = decoration.BorderWidth;
+    }
+
     private static void OnGeometryChanged(GeometryChangedEvent evt)
     {
         var element = (VisualElement)evt.currentTarget;
@@ -201,7 +242,7 @@ public static class KernVector
     private static void RenderUnderlay(VisualElement element, KernVectorStyle s)
     {
         var r = new Rect(0, 0, element.layout.width, element.layout.height);
-        bool underlay = s.HatchColor.HasValue || s.DotsColor.HasValue || s.PanelFill.HasValue || s.ShapeColor.HasValue;
+        bool underlay = s.HatchColor.HasValue || s.DotsColor.HasValue || s.PanelFill.HasValue || s.ShapeEnabled;
         if (!underlay || float.IsNaN(r.width) || r.width <= 0 || r.height <= 0)
         {
             ReleaseUnderlay(element, s);
@@ -248,9 +289,14 @@ public static class KernVector
             KernShapes.Panel(p, r, new KernPanelStyle(fill, s.PanelGrain, s.PanelEdge, s.PanelHighlight, s.PanelNotch, s.PanelTick, s.PanelTickWidth, s.PanelTickColor), g);
         }
 
-        if (s.ShapeColor is Color shape)
+        if (s.ShapeEnabled)
         {
-            KernShapes.Notched(p, r, s.ShapeNotch, shape, s.ShapeBottomRight);
+            Color shapeFill = s.ShapeColor ?? element.resolvedStyle.backgroundColor;
+            if (shapeFill.a > 0f || (s.ShapeBorderWidth > 0f && s.ShapeBorderColor.a > 0f))
+            {
+                KernShapes.Notched(
+                    p, r, s.ShapeNotch, shapeFill, s.ShapeBottomRight, s.ShapeBorderColor, s.ShapeBorderWidth);
+            }
         }
     }
 

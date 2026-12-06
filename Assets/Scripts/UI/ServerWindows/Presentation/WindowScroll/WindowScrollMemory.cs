@@ -10,35 +10,36 @@ using UnityEngine.UIElements;
 namespace Kern.UI.ServerWindows;
 
 /// <summary>
-/// Прокрутка скроллеров одного рендера окна. Сервер перерисовывает окно на
-/// каждое действие парой CloseWindow + OpenWindow, и новый рендер начинался
-/// с начала: лента скинов после «Надеть» отматывалась к первой карточке.
-/// Память снимает положения скроллеров закрываемого окна и возвращает их
-/// рендеру, который его сменяет. Скроллер узнаётся по имени пакета, если
-/// сервер его назвал, иначе по порядку в окне; ось переносится, только пока
-/// полоса прокрутки этой оси открыта в обоих рендерах.
+/// Прокрутка скроллеров одной раскладки окна. Сервер присылает OpenWindow с
+/// новым тегом при смене вкладки/переходе, поэтому тег — стабильный ключ
+/// раскладки, а не идентификатор конкретной отрисовки. Память снимает
+/// положения скроллеров уходящей раскладки и возвращает их при повторном
+/// открытии того же тега. Скроллер узнаётся по имени пакета, если сервер его
+/// назвал, иначе по порядку в окне; ось переносится, только пока полоса
+/// прокрутки этой оси открыта в обоих рендерах.
 /// </summary>
 internal sealed class WindowScrollMemory
 {
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
-    private WindowScrollMemory(string family)
+    private WindowScrollMemory(string tag)
     {
-        Family = family;
+        Tag = tag;
     }
 
-    private string Family { get; }
+    private string Tag { get; }
 
     private readonly record struct Entry(Vector2 Offset, bool ScrollsHorizontally, bool ScrollsVertically);
 
     public static WindowScrollMemory Capture(string tag, VisualElement frame)
     {
-        var memory = new WindowScrollMemory(FamilyOf(tag));
+        var memory = new WindowScrollMemory(tag);
         List<(ScrollView ScrollView, ScrollViewerPacket Packet)> scrollViewers = CollectScrollViewers(frame);
         for (int index = 0; index < scrollViewers.Count; index++)
         {
             (_, ScrollViewerPacket packet) = scrollViewers[index];
-            memory._entries[Key(packet.Name, index)] = new Entry(
+            string key = Key(packet.Name, index);
+            memory._entries[key] = new Entry(
                 scrollViewers[index].ScrollView.scrollOffset,
                 packet.HorizontalScrollBar != ScrollbarVisibility.Hidden,
                 packet.VerticalScrollBar != ScrollbarVisibility.Hidden);
@@ -48,12 +49,12 @@ internal sealed class WindowScrollMemory
     }
 
     /// <summary>
-    /// Вернуть прокрутку окну, которое сменяет снятое: отрисовке того же
-    /// окна. Иному окну ничего не достаётся — оно начинается с начала.
+    /// Вернуть прокрутку той же раскладке: тег должен совпасть точно. Другой
+    /// раскладке ничего не достаётся — она начинается с начала.
     /// </summary>
     public void Restore(string tag, VisualElement frame)
     {
-        if (Family.Length == 0 || Family != FamilyOf(tag))
+        if (Tag.Length == 0 || Tag != tag)
         {
             return;
         }
@@ -101,18 +102,4 @@ internal sealed class WindowScrollMemory
     // достаётся. Без имени скроллер узнаётся по порядку в окне.
     private static string Key(string name, int index) =>
         name.Length > 0 ? name : FormattableString.Invariant($"#{index}");
-
-    // Тег выдаёт сервер: «w» + счётчик отрисовок + хинт окна («w12resp» →
-    // «w13resp», ProtocolWindow.MakeTag). Отрисовки одного окна отличаются
-    // только счётчиком, поэтому семейство — хвост тега после него.
-    private static string FamilyOf(string tag)
-    {
-        int index = tag.Length > 0 && tag[0] == 'w' ? 1 : 0;
-        while (index < tag.Length && char.IsDigit(tag[index]))
-        {
-            index++;
-        }
-
-        return tag[index..];
-    }
 }

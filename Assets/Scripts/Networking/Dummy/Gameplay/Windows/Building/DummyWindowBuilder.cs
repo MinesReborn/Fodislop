@@ -59,6 +59,7 @@ internal sealed class DummyWindowBuilder
             AttachedProperties = new StringPairPacket[]
             {
                 new("DockPanel.Dock", "Top"),
+                new(AttachedPropertyKeys.ButtonShape, ButtonShapeValues.Notched),
             },
         };
 

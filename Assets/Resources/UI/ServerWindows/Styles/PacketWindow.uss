@@ -39,51 +39,6 @@
     flex-grow: 1;
 }
 
-/* Белый крестик закрытия в правом верхнем углу окна: шлёт клик по индексу
-   закрывающей кнопки ряда (PacketUI.ExitAction) — то же действие, что у
-   видимой кнопки «ВЫЙТИ» и ESC. Крестик собран из двух повёрнутых полосок —
-   вид не зависит от глифов шрифта. */
-.packet-window-close {
-    position: absolute;
-    top: var(--radius-sharp);
-    right: var(--radius-sharp);
-    width: 22px;
-    height: 22px;
-    min-width: 0;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    border-width: 0;
-    border-radius: var(--radius-sm);
-    background-color: transparent;
-}
-
-.packet-window-close:hover {
-    background-color: var(--state-danger-wash);
-}
-
-.packet-window-close:active {
-    background-color: var(--state-danger-glow);
-}
-
-.packet-window-close-bar {
-    position: absolute;
-    left: var(--radius-sm);
-    top: var(--space-5);
-    width: var(--space-6);
-    height: var(--space-1);
-    border-radius: 1px;
-    background-color: var(--light-solid);
-}
-
-.packet-window-close-bar--a {
-    rotate: 45deg;
-}
-
-.packet-window-close-bar--b {
-    rotate: -45deg;
-}
-
 /* Кнопка действия — приём главного меню (mm-btn-outline): прозрачная,
    тонкая рамка, при наведении светлеет. Нижние кнопки окна («Продать всё»,
    «Продать») и кнопки списков выглядят как кнопки меню, а не дефолтные
@@ -101,6 +56,21 @@
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     white-space: normal;
+}
+
+/* Форма действия: срез правого верхнего угла. Заливку и рамку задаёт
+   Style пакета; класс добавляет только геометрию среза для KernVector.
+   Прямоугольные фон и рамку снимает PacketUIBuilder.ApplyButtonShape —
+   иначе они закрывают срез. */
+.packet-window-action--notched {
+    border-width: 0;
+    --shape-notch: 8;
+}
+
+/* Внутренняя рамка Unity Slider не должна проступать под серверной ручкой:
+   сам dragger не очищаем, чтобы не удалять элементы Unity. */
+.packet-slider .unity-base-slider__dragger-border {
+    display: none;
 }
 
 .packet-window-action:hover {

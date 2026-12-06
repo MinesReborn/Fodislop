@@ -8,6 +8,7 @@ using Kern.Core.Interfaces;
 using Kern.Networking.Processing;
 using Kern.UI.Controls;
 using MinesServer.Networking.Server.Packets.GUI;
+using MinesServer.Networking.Server.Packets.GUI.Components;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -139,5 +140,24 @@ public class PacketStyledElementTests
             "метка", "", PacketTestFactory.Pair(AttachedPropertyKeys.TextFont, "Mono")));
 
         Assert.That(label.ClassListContains("packet-font-mono"), Is.True);
+    }
+
+    [Test]
+    public void ButtonShape_Notched_TransfersStyleToShape()
+    {
+        GUIStylePacket style = PacketTestFactory.Style(
+            System.Drawing.Color.FromArgb(255, 10, 20, 30),
+            System.Drawing.Color.FromArgb(255, 40, 50, 60),
+            2);
+
+        var button = (Button)Builder().Build(PacketTestFactory.TextWithStyle(
+            "OK",
+            "ok",
+            style,
+            PacketTestFactory.Pair(AttachedPropertyKeys.ButtonShape, ButtonShapeValues.Notched)));
+
+        Assert.That(button.ClassListContains("packet-window-action--notched"), Is.True);
+        Assert.That(button.style.backgroundColor.value, Is.EqualTo(Color.clear));
+        Assert.That(button.style.borderTopWidth.value, Is.EqualTo(0f));
     }
 }

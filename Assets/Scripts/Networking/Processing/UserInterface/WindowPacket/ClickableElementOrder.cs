@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using MinesServer.Networking.Server.Packets.GUI.Components;
 
 namespace Kern.Networking;
@@ -21,6 +22,28 @@ public static class ClickableElementOrder
 
         var result = new List<IGUIComponentPacket>();
         Visit(root, result.Add);
+        return result;
+    }
+
+    /// <summary>
+    /// Builds a reference-keyed index for an already collected preorder list.
+    /// Packet records use value equality; two distinct but equal packets must
+    /// still map to their own visual elements.
+    /// </summary>
+    public static IReadOnlyDictionary<IGUIComponentPacket, int> Index(
+        IReadOnlyList<IGUIComponentPacket> clickable)
+    {
+        if (clickable is null)
+        {
+            throw new ArgumentNullException(nameof(clickable));
+        }
+
+        var result = new Dictionary<IGUIComponentPacket, int>(ReferenceComparer.Instance);
+        for (int index = 0; index < clickable.Count; index++)
+        {
+            result[clickable[index]] = index;
+        }
+
         return result;
     }
 
@@ -71,5 +94,16 @@ public static class ClickableElementOrder
         {
             Visit(child, visit);
         }
+    }
+
+    private sealed class ReferenceComparer : IEqualityComparer<IGUIComponentPacket>
+    {
+        public static readonly ReferenceComparer Instance = new();
+
+        public bool Equals(IGUIComponentPacket? x, IGUIComponentPacket? y) =>
+            ReferenceEquals(x, y);
+
+        public int GetHashCode(IGUIComponentPacket obj) =>
+            RuntimeHelpers.GetHashCode(obj);
     }
 }

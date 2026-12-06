@@ -30,7 +30,10 @@ internal sealed class KernVectorStyle
     public float PanelTickWidth { get; set; } = 1f;
     public Color PanelTickColor { get; set; }
 
+    public bool ShapeEnabled { get; set; }
     public Color? ShapeColor { get; set; }
+    public Color ShapeBorderColor { get; set; }
+    public float ShapeBorderWidth { get; set; }
     public float ShapeNotch { get; set; } = 8f;
     public bool ShapeBottomRight { get; set; }
 
@@ -59,6 +62,6 @@ internal sealed class KernVectorStyle
     public bool Edges { get; set; }
 
     public bool Any =>
-        Edges || HatchColor.HasValue || DotsColor.HasValue || PanelFill.HasValue || ShapeColor.HasValue || QuantColor.HasValue ||
+        Edges || HatchColor.HasValue || DotsColor.HasValue || PanelFill.HasValue || ShapeEnabled || QuantColor.HasValue ||
         RulesColor.HasValue || DashColor.HasValue || TickColor.HasValue || ChevronColor.HasValue || CheckColor.HasValue;
 }
