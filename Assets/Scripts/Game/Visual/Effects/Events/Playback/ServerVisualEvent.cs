@@ -48,11 +48,9 @@ public sealed class ServerVisualEvent : IServerWorldEffect
     // Масштаб старого варианта на отдельных ресурсах Crystals/{color}.png.
     private const float CrystalScale = 0.5f;
 
-    // VisualEffect.PlaceDeny — маркер «клетку занять нельзя» при неудачной установке
-    // пака. В клиентском пакете MinesServer.Data член не объявлен, сервер
-    // присылает сырой байт 19. Значение читает и ServerEventPlaybackManager,
-    // чтобы взять для маркера слот пула с оверлейной сортировкой.
-    public const byte PlaceDenyVisualEffectValue = 19;
+    // VisualEffect.PlaceDeny — маркер «клетку занять нельзя» при неудачной
+    // установке пака. Значение читает и ServerEventPlaybackManager, чтобы
+    // взять для маркера слот пула с оверлейной сортировкой.
 
     // Процедурный запрещающий маркер: 16px при PPU 16 = ровно одна клетка.
     private const int DenyMarkerSize = 16;
@@ -323,11 +321,10 @@ public sealed class ServerVisualEvent : IServerWorldEffect
                 return;
             }
 
-            // Маркер запрета установки пака (VisualEffect.PlaceDeny): значение приходит
-            // проводом сырым байтом — в клиентском пакете MinesServer.Data
-            // этот член enum не объявлен. Ассет берётся из серверного манифеста,
-            // иначе процедурный красный круг, как в легаси-клиенте.
-            if ((byte)_effectType == PlaceDenyVisualEffectValue)
+            // Маркер запрета установки пака (VisualEffect.PlaceDeny). Ассет
+            // берётся из серверного манифеста, иначе процедурный красный круг,
+            // как в легаси-клиенте.
+            if (_effectType == VisualEffect.PlaceDeny)
             {
                 await LoadPlaceDenyVisualAsync(token);
                 return;

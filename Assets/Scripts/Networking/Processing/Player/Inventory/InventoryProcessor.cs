@@ -3,6 +3,7 @@
 using System.Linq;
 using Kern.Core.Interfaces;
 using Kern.Core.Models;
+using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Inventory;
 
 namespace Kern.Networking.Processing;
@@ -14,7 +15,7 @@ namespace Kern.Networking.Processing;
 /// included); a smaller packet is a partial update and is merged instead.
 /// The server's metadata packet is keyed by <see cref="SelectItemPacket.Item"/>,
 /// not by a client slot, so it is applied directly to that type, and its
-/// placement geometry (DX/DY/Distance/Rotating/Highlight) is stored in
+/// placement geometry (DX/DY/Distance/anchor/CellTypes/effect) is stored in
 /// <see cref="IItemPlacementState"/> for the placement hologram.
 /// </summary>
 public sealed class InventoryProcessor :
@@ -63,19 +64,31 @@ public sealed class InventoryProcessor :
         _model.ClearSelection();
 
     /// <summary>
-    /// BitArray из пакета при кодировании дополняется до кратности 32 бит,
-    /// поэтому маску обрезаем до заявленной сетки DX*DY (индекс бита —
-    /// <c>row * DX + column</c>, конвенция сервера).
+    /// Словарь клеток приходит ровно на DX*DY клеток (контракт провода);
+    /// маска Highlight из пакета больше не нужна — занятость выводится
+    /// как CellTypes[i] != None. Радиус эффекта едет в полуклетках.
     /// </summary>
     private static ItemPlacement ToPlacement(SelectItemPacket packet)
     {
         int cellCount = packet.DX * packet.DY;
-        bool[] highlight = new bool[cellCount];
-        for (int i = 0; i < cellCount && i < packet.Highlight.Length; i++)
+        var cellTypes = new PlacementCellType[cellCount];
+        for (int i = 0; i < cellCount && i < packet.CellTypes.Length; i++)
         {
-            highlight[i] = packet.Highlight[i];
+            cellTypes[i] = packet.CellTypes[i];
         }
 
-        return new ItemPlacement(packet.DX, packet.DY, packet.Distance, packet.Rotating, highlight);
+        ItemEffect? effect = packet.HasEffect
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, packet.DiffCells, packet.CenterDistance)
+            : null;
+
+        return new ItemPlacement(
+            packet.DX,
+            packet.DY,
+            packet.Distance,
+            packet.AnchorX,
+            packet.AnchorY,
+            packet.Rotating,
+            cellTypes,
+            effect);
     }
 }

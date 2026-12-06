@@ -21,10 +21,11 @@ namespace Kern.Game.Entities.Buildings.Placement;
 /// устанавливаемый предмет: спрайт здания (или клеточный фолбэк, пока спрайта
 /// нет на сервере) и/или круг радиуса (бомбы, пушка) — следует за позицией и
 /// направлением игрока каждый тик.
-/// Данные футпринта — из SelectItemPacket (<see cref="IItemPlacementState"/>);
-/// позиция якоря внутри сетки для клеточного фолбэка — из зеркала
-/// <see cref="ServerPlacementCatalog"/> (пакет её не передаёт); радиусы —
-/// константы <see cref="PlacementHologramCatalog"/>.
+/// Все данные — из SelectItemPacket (<see cref="IItemPlacementState"/>):
+/// футпринт с якорем и словарём клеток (стены/двери/углы/дороги), эффект
+/// поражения (радиус в полуклетках, граница квадрата, дистанция центра).
+/// Вид превью выводится из этих данных; цвета и путь к спрайтам —
+/// <see cref="PlacementHologramCatalog"/>.
 /// </summary>
 public sealed class PlacementHologramController : ITickable, IDisposable
 {
@@ -37,11 +38,6 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     // клетка не менялась дольше порога и тело доехало до её центра.
     private const float MovementSettleSeconds = 0.3f;
     private const float VisualSnapThresholdUnits = 0.35f;
-
-    // Символ дороги пака в строках футпринта (конвенция ItemsSerializer):
-    // дорогу здания голограмма не подсвечивает — только стены/углы/двери и
-    // прочие клетки пака.
-    private const char BuildingRoadSymbol = 'R';
 
     private readonly IInventoryModel _inventoryModel;
     private readonly IItemPlacementState _placementState;
@@ -113,29 +109,19 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             return;
         }
 
-        PlacementHologramCatalog.HologramKind kind = PlacementHologramCatalog.GetKind(item);
-        if (kind == PlacementHologramCatalog.HologramKind.None)
+        // Вид превью и дистанция центра выводятся из данных пакета: геометрия
+        // и эффект приходят из SelectItemPacket. Нет ни того ни другого —
+        // сервер ещё не ответил на выбор или пометил предмет без превью.
+        if (!_placementState.TryGet(item, out ItemPlacement placement) ||
+            (!placement.IsPlaceable && placement.Effect is null))
         {
             HideAll();
             return;
         }
 
-        int anchorDistance;
-        if (kind == PlacementHologramCatalog.HologramKind.Radius)
-        {
-            // Бомбы кладутся в клетку перед игроком; геометрия установки у них нулевая.
-            anchorDistance = PlacementHologramCatalog.BombCenterDistanceCells;
-        }
-        else if (!_placementState.TryGet(item, out ItemPlacement placement) || !placement.IsPlaceable)
-        {
-            // Сервер ещё не ответил на выбор или пометил предмет неустанавливаемым.
-            HideAll();
-            return;
-        }
-        else
-        {
-            anchorDistance = placement.AnchorDistance;
-        }
+        PlacementHologramCatalog.HologramKind kind = PlacementHologramCatalog.GetKind(
+            placement.IsPlaceable, placement.Effect);
+        int anchorDistance = placement.EffectCenterDistance;
 
         Vector2Int anchorCell = player.Position +
             PlayerDirectionMapping.DirectionToDigOffset(player.LastDirection) * anchorDistance;
@@ -147,14 +133,14 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         {
             case PlacementHologramCatalog.HologramKind.Radius:
                 HideBuilding();
-                ShowCircle(item, anchorCell, z);
+                ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.BuildingWithRadius:
-                ShowBuilding(item, anchorPosition, anchorCell, z);
-                ShowCircle(item, anchorCell, z);
+                ShowBuilding(item, placement, anchorPosition, anchorCell, z);
+                ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.Building:
-                ShowBuilding(item, anchorPosition, anchorCell, z);
+                ShowBuilding(item, placement, anchorPosition, anchorCell, z);
                 HideCircle();
                 break;
         }
@@ -214,7 +200,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             VisualSnapThresholdUnits * VisualSnapThresholdUnits;
     }
 
-    private void ShowBuilding(ItemType item, Vector3 anchorPosition, Vector2Int anchorCell, float z)
+    private void ShowBuilding(ItemType item, ItemPlacement placement, Vector3 anchorPosition, Vector2Int anchorCell, float z)
     {
         EnsureSpriteLoaded(item);
         if (_spriteCache.TryGetValue(item, out Sprite? sprite) && sprite != null)
@@ -225,17 +211,17 @@ public sealed class PlacementHologramController : ITickable, IDisposable
                     "PlacementHologramSprite", RuntimeOwner.VisualEffects);
             }
 
-            _spriteView.Show(sprite, anchorPosition + (Vector3)GetArtOffset(item), PlacementHologramCatalog.SpriteAlpha);
+            _spriteView.Show(sprite, anchorPosition + (Vector3)GetArtOffset(item, placement), PlacementHologramCatalog.SpriteAlpha);
             HideCellFallback();
             return;
         }
 
         // Спрайта нет (не положен на сервер или ещё грузится) — клеточный фолбэк.
         _spriteView?.Hide();
-        ShowCellFallback(item, anchorCell, z);
+        ShowCellFallback(item, placement, anchorCell, z);
     }
 
-    private void ShowCellFallback(ItemType item, Vector2Int anchorCell, float z)
+    private void ShowCellFallback(ItemType item, ItemPlacement placement, Vector2Int anchorCell, float z)
     {
         if (_cellFallbackShown && _fallbackItem == item &&
             _fallbackAnchorCell == anchorCell && _fallbackZ == z)
@@ -243,15 +229,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             return;
         }
 
-        if (!ServerPlacementCatalog.TryGet(item, out ServerPlacementCatalog.Entry entry))
-        {
-            // В зеркале записи нет — позиционировать клетки нечем (и спрайт не
-            // загрузился): превью для такого предмета отсутствует.
-            HideCellFallback();
-            return;
-        }
-
-        CollectFallbackCellCenters(entry, anchorCell, z);
+        CollectFallbackCellCenters(placement, anchorCell, z);
         if (_cellView == null)
         {
             _cellView = _sceneObjects.Create<HologramCellFallbackView>(
@@ -265,37 +243,39 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         _fallbackZ = z;
     }
 
-    private void CollectFallbackCellCenters(ServerPlacementCatalog.Entry entry, Vector2Int anchorCell, float z)
+    private void CollectFallbackCellCenters(ItemPlacement placement, Vector2Int anchorCell, float z)
     {
         _fallbackCellCenters.Clear();
         int worldHeight = _mapDataProvider.WorldHeight;
-        for (int row = 0; row < entry.Rows.Length; row++)
+        int width = placement.GridWidth;
+        for (int i = 0; i < placement.CellTypes.Length; i++)
         {
-            string cells = entry.Rows[row];
-            for (int column = 0; column < cells.Length; column++)
+            // Дорогу пака голограмма не подсвечивает (конвенция арта и фолбэка):
+            // показываем стены, углы, двери и зачищаемые клетки; золотая дорога
+            // подсвечивается, как и в зеркале строк раньше.
+            PlacementCellType cell = placement.CellTypes[i];
+            if (cell is PlacementCellType.None or PlacementCellType.Road)
             {
-                char symbol = cells[column];
-                if (symbol is '.' or BuildingRoadSymbol)
-                {
-                    continue;
-                }
-
-                int serverX = anchorCell.x + column - entry.AnchorX;
-                int serverY = anchorCell.y + row - entry.AnchorY;
-                _fallbackCellCenters.Add(WorldCoordinateConverter.ServerToUnityPos(serverX, serverY, worldHeight, z));
+                continue;
             }
+
+            int row = i / width;
+            int column = i % width;
+            int serverX = anchorCell.x + column - placement.AnchorX;
+            int serverY = anchorCell.y + row - placement.AnchorY;
+            _fallbackCellCenters.Add(WorldCoordinateConverter.ServerToUnityPos(serverX, serverY, worldHeight, z));
         }
     }
 
     /// <summary>
     /// Смещение спрайта относительно центра якорной клетки (юниты Unity):
-    /// центр bbox клеток тела (из зеркала футпринтов, без дорог) минус центр
+    /// центр bbox клеток тела (словарь клеток пакета, без дорог) минус центр
     /// якорной клетки. У чётных по размеру зданий (Resp, Clans — полклетки
     /// вниз; Up, Storage — полклетки вверх) он отличен от нуля, у нечётных
-    /// симметричных равен нулю. Нет записи в зеркале — считаем арт
-    /// отцентрованным на якорь (смещение нулевое).
+    /// симметричных равен нулю. Пустой футпринт — считаем арт отцентрованным
+    /// на якорь (смещение нулевое).
     /// </summary>
-    private Vector2 GetArtOffset(ItemType item)
+    private Vector2 GetArtOffset(ItemType item, ItemPlacement placement)
     {
         if (_artOffsets.TryGetValue(item, out Vector2 offset))
         {
@@ -303,46 +283,43 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         }
 
         offset = Vector2.zero;
-        if (ServerPlacementCatalog.TryGet(item, out ServerPlacementCatalog.Entry entry))
+        int width = placement.GridWidth;
+        int minX = int.MaxValue;
+        int minY = int.MaxValue;
+        int maxX = int.MinValue;
+        int maxY = int.MinValue;
+        for (int i = 0; i < placement.CellTypes.Length; i++)
         {
-            int minX = int.MaxValue;
-            int minY = int.MaxValue;
-            int maxX = int.MinValue;
-            int maxY = int.MinValue;
-            for (int row = 0; row < entry.Rows.Length; row++)
+            PlacementCellType cell = placement.CellTypes[i];
+            if (cell is PlacementCellType.None or PlacementCellType.Road)
             {
-                string cells = entry.Rows[row];
-                for (int column = 0; column < cells.Length; column++)
-                {
-                    char symbol = cells[column];
-                    if (symbol is '.' or BuildingRoadSymbol)
-                    {
-                        continue;
-                    }
-
-                    minX = Math.Min(minX, column);
-                    maxX = Math.Max(maxX, column);
-                    minY = Math.Min(minY, row);
-                    maxY = Math.Max(maxY, row);
-                }
+                continue;
             }
 
-            if (minX <= maxX)
-            {
-                float offsetX = ((minX + maxX + 1) * 0.5f) - (entry.AnchorX + 0.5f);
-                float offsetY = ((minY + maxY + 1) * 0.5f) - (entry.AnchorY + 0.5f);
-                // Серверная Y растёт вниз, Unity Y — вверх: по Y инвертируем.
-                offset = new Vector2(offsetX, -offsetY);
-            }
+            int column = i % width;
+            int row = i / width;
+            minX = Math.Min(minX, column);
+            maxX = Math.Max(maxX, column);
+            minY = Math.Min(minY, row);
+            maxY = Math.Max(maxY, row);
+        }
+
+        if (minX <= maxX)
+        {
+            float offsetX = ((minX + maxX + 1) * 0.5f) - (placement.AnchorX + 0.5f);
+            float offsetY = ((minY + maxY + 1) * 0.5f) - (placement.AnchorY + 0.5f);
+            // Серверная Y растёт вниз, Unity Y — вверх: по Y инвертируем.
+            offset = new Vector2(offsetX, -offsetY);
         }
 
         _artOffsets[item] = offset;
         return offset;
     }
 
-    private void ShowCircle(ItemType item, Vector2Int anchorCell, float z)
+    private void ShowCircle(ItemType item, ItemEffect effect, Vector2Int anchorCell, float z)
     {
-        (int diffCells, float radiusCells) = PlacementHologramCatalog.GetRadiusGeometry(item);
+        int diffCells = effect.DiffCells;
+        float radiusCells = effect.RadiusCells;
         if (_circleShown && _radiusItem == item &&
             _radiusAnchorCell == anchorCell && _radiusZ == z)
         {

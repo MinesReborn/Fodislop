@@ -198,7 +198,7 @@ namespace Kern.Game.Events.Playback
             {
                 slot = _visualEffectService.Acquire(SourceCrystalSortingOrder);
             }
-            else if ((byte)packet.EffectType == ServerVisualEvent.PlaceDenyVisualEffectValue)
+            else if (packet.EffectType == global::MinesServer.Data.VisualEffect.PlaceDeny)
             {
                 // Маркер запрета установки рисуется в оверлей-полосе: хэндл с
                 // порядком >= 600 уходит в оверлей-батч и виден поверх пород
