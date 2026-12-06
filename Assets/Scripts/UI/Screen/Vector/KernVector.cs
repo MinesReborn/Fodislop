@@ -197,9 +197,6 @@ public static class KernVector
         bool hasShapeNotch = c.TryGetValue(s_shapeNotch, out float shapeNotch);
         s.ShapeNotch = hasShapeNotch ? shapeNotch : 8f;
         s.ShapeBottomRight = c.TryGetValue(s_shapeCorner, out string corner) && corner == "bottom-right";
-        bool hasShapeNotch = c.TryGetValue(s_shapeNotch, out float shapeNotch);
-        s.ShapeNotch = hasShapeNotch ? shapeNotch : 8f;
-        s.ShapeBottomRight = c.TryGetValue(s_shapeCorner, out string corner) && corner == "bottom-right";
         s.ShapeColor = TryGetColor(c, s_shapeColor, out Color shape) ? shape : null;
         s.ShapeEnabled = hasShapeNotch || s.ShapeColor.HasValue;
         s.ShapeBorderColor = default;
