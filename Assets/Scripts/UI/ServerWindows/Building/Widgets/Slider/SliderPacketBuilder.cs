@@ -64,7 +64,9 @@ public class SliderPacketBuilder : PacketUIBuilderBase<SliderPacket>
         track.pickingMode = PickingMode.Ignore;
         slider.Insert(0, track);
 
-        dragger.Clear();
+        // Не очищаем dragger: его внутренняя рамка принадлежит Unity Slider.
+        // Собственные визуалы гасятся USS-правилом для dragger-border, а
+        // серверная ручка добавляется поверх.
         VisualElement knob = builder.Build(packet.Knob);
         dragger.style.width = packet.Knob.Width;
         dragger.style.height = packet.Knob.Height;

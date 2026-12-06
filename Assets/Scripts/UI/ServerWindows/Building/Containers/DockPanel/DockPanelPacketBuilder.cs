@@ -24,9 +24,7 @@ public class DockPanelPacketBuilder : PacketUIBuilderBase<DockPanelPacket>
         // Раскладка — утилитарным классом, а не инлайном: инлайн выигрывает
         // у любого правила USS, и серверное окно выпадает из-под темы и тира.
         // Классы печатает генератор токенов в TokenUtilities.uss.
-        VisualElement element = Fill(packet.Children, builder);
-        element.AddToClassList("no-grow");
-        return element;
+        return Fill(packet.Children, builder);
     }
 
     private static VisualElement Fill(

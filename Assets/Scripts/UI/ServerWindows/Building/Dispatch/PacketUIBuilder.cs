@@ -48,29 +48,39 @@ public class PacketUIBuilder
         ApplyCanvasGeometry(element, packet);
         element.userData = packet;
 
-        // Форма кнопки (AttachedPropertyKeys.ButtonShape = "notched"): класс
-        // задаёт только силуэт со срезом правого верхнего угла. Заливка и
-        // рамка приходят из Style пакета: их цвет уходит в перекрытие
-        // KernVector (--shape-color мимо USS), потому что плоский
-        // background-color срез не показывает.
-        if (string.Equals(
+        ApplyButtonShape(element, packet);
+
+        return element;
+    }
+
+    // Форма кнопки (AttachedPropertyKeys.ButtonShape = "notched"): силуэт
+    // рисует KernVector, поэтому прямоугольные заливка и рамка снимаются —
+    // иначе они закрывают срез. Цвета и толщина рамки остаются из Style.
+    // Гейта «только Button» нет: сервер слитает фигурными и канвас-кнопки
+    // (маркет, «Войти»), свойство приходит только на главных кнопках.
+    private static void ApplyButtonShape(VisualElement element, IGUIComponentPacket packet)
+    {
+        if (!string.Equals(
                 AttachedProperties.Find(packet, AttachedPropertyKeys.ButtonShape),
                 ButtonShapeValues.Notched,
                 StringComparison.Ordinal))
         {
-            element.AddToClassList("packet-window-button--notched");
-            if (packet.Style is { } style)
-            {
-                // Плоский фон из Style рисуется поверх формы и закрывает срез:
-                // цвет уходит в KernVector, инлайновый фон сбрасывается до USS
-                // (класс держит прозрачный фон, срез показывает то, что под кнопкой).
-                KernVector.SetShapeFill(element,
-                    new Color32(style.Background.R, style.Background.G, style.Background.B, style.Background.A));
-                element.style.backgroundColor = StyleKeyword.Undefined;
-            }
+            return;
         }
 
-        return element;
+        GUIStylePacket? style = packet.Style;
+        Color fill = style.HasValue ? StyleApplicator.ToUnityColor(style.Value.Background) : Color.clear;
+        Color border = style.HasValue ? StyleApplicator.ToUnityColor(style.Value.Border) : Color.clear;
+        float borderWidth = style.HasValue ? style.Value.BorderWidth : 0f;
+
+        element.style.backgroundColor = Color.clear;
+        element.style.borderTopWidth = 0f;
+        element.style.borderRightWidth = 0f;
+        element.style.borderBottomWidth = 0f;
+        element.style.borderLeftWidth = 0f;
+
+        element.AddToClassList("packet-window-action--notched");
+        KernVector.SetShapeDecoration(element, fill, border, borderWidth);
     }
 
     public void AddChildren(VisualElement parent, IContainerComponentPacket packet)

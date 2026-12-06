@@ -120,8 +120,8 @@
 }
 
 /* Канвас-действия (вкладки, ячейки цен, «Продать всё») — по макету это
-   голый текст, не клавиша: коробка остаётся только у primary (ее рисует
-   форма --shape-*). Наведение — осветление текста, без плашки. */
+   голый текст, не клавиша: коробка остаётся только у фигурной кнопки (её
+   рисует форма --shape-*). Наведение — осветление текста, без плашки. */
 .packet-window--kern .packet-window-action--canvas {
     padding: 0;
     border-width: 0;
@@ -261,26 +261,19 @@
     display: none;
 }
 
-/* ── Форма кнопки (Button.Shape = "notched"): только силуэт со срезом
-   правого верхнего угла 8 px — --shape-notch читает KernVector. Базовая
-   заливка приходит из Style пакета (билдер уводит её цвет в перекрытие
-   KernVector: плоский background-color срез не показывает). Ховер и нажатие
-   — снова скин: правила :hover/:active перекрывают цвет пакета через
-   KernVector (псевдосостояния учитываются при чтении свойств). ── */
-.packet-window--kern .packet-window-button--notched {
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    --shape-notch: 8;
-}
-
-.packet-window--kern .packet-window-button--notched:hover {
+/* ── Форма кнопки (Button.Shape = "notched"): силуэт со срезом правого
+   верхнего угла рисует KernVector (дефолт среза 8 — в коде), заливка и
+   рамка приходят из Style пакета через SetShapeDecoration. Базового цвета
+   в USS нет — без Style форма остаётся без заливки, по контракту.
+   Наведение и нажатие — скин: --shape-color задают правила ниже, KernVector
+   в этих состояниях не перекрывает их заливкой пакета. ── */
+.packet-window--kern .packet-window-action--notched:hover {
     --shape-color: var(--signal-hover);
 }
 
-.packet-window--kern .packet-window-button--notched:active {
+.packet-window--kern .packet-window-action--notched:active {
     --shape-color: rgb(209, 74, 25);
 }
-
 /* ── Ползунок макета (таблица кристаллов маркета): дорожка 6 px по центру
    ячейки с костяной заливкой пройденной части, ручка — костяной прямоугольник
    8×14 без скруглений (visual/kern-ui micro.css .range). Размер и вертикальное

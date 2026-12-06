@@ -105,9 +105,40 @@ internal static class KernShapes
 
     // Форма со срезом угла: правого верхнего — главная клавиша (--notch-btn-clip), правого нижнего — табличка раздела
     // (.sec-plate: «Груз», «Геология»)
-    public static void Notched(Painter2D p, Rect r, float notch, Color fill, bool bottomRight = false)
+    public static void Notched(
+        Painter2D p,
+        Rect r,
+        float notch,
+        Color fill,
+        bool bottomRight = false,
+        Color border = default,
+        float borderWidth = 0f)
     {
         p.fillColor = fill;
+        NotchedPath(p, r, notch, bottomRight);
+        p.Fill();
+
+        if (borderWidth <= 0f || border.a <= 0f)
+        {
+            return;
+        }
+
+        // Штрих центрирован на пути: сдвигаем путь внутрь на полтолщины,
+        // чтобы рамка осталась в границах элемента.
+        float inset = Mathf.Min(borderWidth * 0.5f, Mathf.Min(r.width, r.height) * 0.5f);
+        var strokeRect = new Rect(
+            r.xMin + inset,
+            r.yMin + inset,
+            r.width - (inset * 2f),
+            r.height - (inset * 2f));
+        p.strokeColor = border;
+        p.lineWidth = borderWidth;
+        NotchedPath(p, strokeRect, Mathf.Max(0f, notch - inset), bottomRight);
+        p.Stroke();
+    }
+
+    private static void NotchedPath(Painter2D p, Rect r, float notch, bool bottomRight)
+    {
         p.BeginPath();
         p.MoveTo(new Vector2(r.xMin, r.yMin));
         if (bottomRight)
@@ -125,7 +156,6 @@ internal static class KernShapes
 
         p.LineTo(new Vector2(r.xMin, r.yMax));
         p.ClosePath();
-        p.Fill();
     }
 
     // Засечка клавиши: Г-риска size × size в правом нижнем углу с отступом inset

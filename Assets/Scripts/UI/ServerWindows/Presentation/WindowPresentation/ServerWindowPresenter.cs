@@ -2,11 +2,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using Kern.Core.Interfaces;
 using Kern.Core.Localization;
 using Kern.Networking;
-using Kern.Networking.Protocol;
 using MinesServer.Data;
 using MinesServer.Networking.Client.Packets.GUI;
 using MinesServer.Networking.Server.Packets.GUI;
@@ -29,7 +27,6 @@ namespace Kern.UI.ServerWindows;
 
 public sealed class ServerWindowPresenter : IDisposable
 {
-    private readonly ILocalizationService _localization;
     private readonly IAssetLoader _assetLoader;
     private readonly IAsyncOperationSupervisor _operations;
     private readonly IWebAssetLoader _webAssetLoader;
@@ -44,10 +41,10 @@ public sealed class ServerWindowPresenter : IDisposable
     private readonly Queue<Action> _pendingWindowCommands = new();
     private bool _isFlushingWindowCommands;
 
-    // Прокрутка скроллеров окна, снятого последним. Её получает только рендер,
-    // который сменяет это окно (сервер перерисовывает окно на каждое действие
-    // парой CloseWindow + OpenWindow); следующее окно память не застаёт.
-    private WindowScrollMemory? _scrollMemory;
+    // Прокрутка по тегу раскладки. OpenWindow с новым тегом — это другая
+    // раскладка (вкладка/переход), и её прежняя прокрутка должна пережить
+    // возврат. CloseWindow закрывает окно целиком, поэтому очищает весь store.
+    private readonly Dictionary<string, WindowScrollMemory> _scrollByTag = new(StringComparer.Ordinal);
 
     public ServerWindowPresenter(
         ILocalizationService localization,
@@ -60,7 +57,6 @@ public sealed class ServerWindowPresenter : IDisposable
         IWebAssetLoader webAssetLoader,
         IWorldPresentationState? presentationState = null)
     {
-        _localization = localization;
         _assetLoader = assetLoader;
         _operations = operations;
         _webAssetLoader = webAssetLoader;
@@ -88,12 +84,33 @@ public sealed class ServerWindowPresenter : IDisposable
 
     public string? TopWindowTag => _openWindows.Count > 0 ? _openWindows[^1].Tag : null;
 
+    private void CaptureScroll(ServerWindowState state)
+    {
+        if (string.IsNullOrEmpty(state.Tag))
+        {
+            return;
+        }
+
+        _scrollByTag[state.Tag] = WindowScrollMemory.Capture(state.Tag, state.Frame);
+    }
+
+    private void RestoreScroll(string tag, VisualElement frame)
+    {
+        if (string.IsNullOrEmpty(tag) ||
+            !_scrollByTag.TryGetValue(tag, out WindowScrollMemory? memory))
+        {
+            return;
+        }
+
+        memory.Restore(tag, frame);
+    }
+
     public bool IsModalShowing => _modalWindowHandler.IsShowing || _linkDialog.IsShowing;
 
     /// <summary>
     /// ESC отправляет обычный ElementClickPacket по элементу, явно помеченному
-    /// как действие закрытия. Если его нет, ESC поглощается: клик по случайному
-    /// элементу хуже бездействия.
+    /// как действие закрытия. Если доступного действия нет, возвращает false,
+    /// чтобы ESC не превращался в клик по случайному элементу.
     /// </summary>
     public bool TryRequestCloseTopWindow()
     {
@@ -103,16 +120,45 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         ServerWindowState state = _openWindows[^1];
-        for (int index = state.ClickableOrder.Count - 1; index >= 0; index--)
+        for (int index = 0; index < state.ClickableOrder.Count; index++)
         {
-            if (TextPacketBuilder.IsCloseAction(state.ClickableOrder[index]))
+            IGUIComponentPacket packet = state.ClickableOrder[index];
+            if (!TextPacketBuilder.IsCloseAction(packet))
             {
-                InvokeServerAction(state, index);
-                return true;
+                continue;
+            }
+
+            VisualElement? element = FindPacketElement(state.Frame, packet);
+            if (element == null || !IsActionAvailable(element))
+            {
+                continue;
+            }
+
+            InvokeServerAction(state, index);
+            return true;
+        }
+
+        // A window may have no close action, or only a disabled/hidden one.
+        // In that case ESC must stay available to the rest of the UI.
+        return false;
+    }
+
+    private static bool IsActionAvailable(VisualElement element)
+    {
+        if (element.panel == null || !element.enabledInHierarchy || !element.visible)
+        {
+            return false;
+        }
+
+        for (VisualElement? current = element; current != null; current = current.parent)
+        {
+            if (!current.visible || current.resolvedStyle.display == DisplayStyle.None)
+            {
+                return false;
             }
         }
 
-        return true;
+        return element.pickingMode != PickingMode.Ignore;
     }
 
     /// <summary>
@@ -150,7 +196,7 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         _openWindows.Clear();
-        _scrollMemory = null;
+        _scrollByTag.Clear();
         _commands.SetServerWindowVisibility(false);
     }
 
@@ -233,10 +279,9 @@ public sealed class ServerWindowPresenter : IDisposable
         // регистрация кликабельных.
         var openWatch = System.Diagnostics.Stopwatch.StartNew();
         BuildWindowContent(state);
-        // Клик по телу окна вне текстового поля забирает фокус себе: в UI
-        // Toolkit фокус не уходит при клике по некликабельному, и рамка
-        // сфокусированного поля авторизации висела бы постоянно.
-        frame.focusable = true;
+        // Клик по телу окна вне текстового поля снимает фокус только с
+        // текстового поля. Сам frame не становится фокусной целью: иначе
+        // клик по пустому месту перетягивал бы фокус с кнопок и слайдеров.
         frame.RegisterCallback<PointerDownEvent>(e =>
         {
             for (VisualElement? target = e.target as VisualElement; target != null; target = target.parent)
@@ -247,7 +292,10 @@ public sealed class ServerWindowPresenter : IDisposable
                 }
             }
 
-            frame.Focus();
+            if (frame.focusController.focusedElement is TextField focusedField)
+            {
+                focusedField.Blur();
+            }
         });
         long buildMs = openWatch.ElapsedMilliseconds;
         int elementCount = 0;
@@ -261,18 +309,17 @@ public sealed class ServerWindowPresenter : IDisposable
             }
         }
 
-        // Легаси-GUI — одно окно на игрока: сервер переотрисовывает его на
-        // КАЖДОЕ действие (вход, таб, кнопка), раздавая каждому рендеру новый
-        // уникальный тег (ProtocolWindow.MakeTag). Поэтому заменяем по тегу
-        // нельзя — новый рендер закрывает ВСЕ прежние окна. Без этого
-        // копии окон накапливаются в иерархии весь сеанс: каждая остаётся в
-        // layout и модальном стеке под новой, и лаги растут с каждым кликом
-        // (репорт: маркет сильно лагает при заходе).
+        // Легаси-GUI — одно окно на игрока: новое содержимое (действие, вкладка,
+        // переход) приходит отдельным OpenWindow, а тег описывает раскладку.
+        // Поэтому новый OpenWindow закрывает ВСЕ прежние окна, а не пытается
+        // заменить одно по тегу. Без этого копии окон накапливаются в иерархии
+        // весь сеанс: каждая остаётся в layout и модальном стеке под новой, и
+        // лаги растут с каждым кликом (репорт: маркет сильно лагает при заходе).
         foreach (ServerWindowState old in _openWindows)
         {
-            // Окно сменяется без CloseWindowPacket: его прокрутка уходит в
-            // память тем же правилом, что и закрытого.
-            _scrollMemory = WindowScrollMemory.Capture(old.Tag, old.Frame);
+            // OpenWindow с новым тегом — другая раскладка (вкладка/переход),
+            // а не закрытие окна: сохраняем прокрутку под её тегом.
+            CaptureScroll(old);
             old.Binding?.Dispose();
             _uiInputManager.PopModal(old.Overlay);
             old.Overlay.RemoveFromHierarchy();
@@ -280,9 +327,9 @@ public sealed class ServerWindowPresenter : IDisposable
 
         _openWindows.Clear();
         // До первой раскладки: новый рендер открывается уже прокрученным, без
-        // кадра с началом списка.
-        _scrollMemory?.Restore(packet.WindowTag, state.Frame);
-        _scrollMemory = null;
+        // кадра с началом списка. Прокрутка других раскладок остаётся в store
+        // до закрытия окна.
+        RestoreScroll(packet.WindowTag, state.Frame);
         _document.rootVisualElement.Add(element);
         RaiseDialogs();
         _uiInputManager.PushModal(element);
@@ -387,13 +434,14 @@ public sealed class ServerWindowPresenter : IDisposable
         packetRoot.AddToClassList("packet-window-content");
         state.Frame.Add(packetRoot);
         // Живые числа окна: именованные инпуты (слайдеры, поля) — источники,
-        // лейблы с {плейсхолдерами}/{:calc(...)} — потребители. Без биндинга
-        // шаблоны остаются в тексте буквально.
+        // текстовые элементы с {плейсхолдерами}/{:calc(...)} — потребители.
+        // Без биндинга шаблоны остаются в тексте буквально.
         state.Binding = new WindowBinding();
         state.Binding.Bind(packetRoot);
         state.ClickableOrder = ClickableElementOrder.Collect(state.Tree);
-        RegisterClickableElements(packetRoot, packetRoot, state);
-        AddExitCloseButton(state);
+        IReadOnlyDictionary<IGUIComponentPacket, int> clickableIndices =
+            ClickableElementOrder.Index(state.ClickableOrder);
+        RegisterClickableElements(packetRoot, packetRoot, state, clickableIndices);
     }
 
     private void Close(CloseWindowPacket packet)
@@ -410,9 +458,9 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         ServerWindowState state = _openWindows[^1];
-        // Перерисовка приходит парой CloseWindow + OpenWindow: прокрутка
-        // снятого окна ждёт рендер, который его сменит.
-        _scrollMemory = WindowScrollMemory.Capture(state.Tag, state.Frame);
+        // CloseWindow закрывает окно целиком; все раскладки этого окна
+        // теряют сохранённую прокрутку вместе с ним.
+        _scrollByTag.Clear();
         state.Binding?.Dispose();
         _uiInputManager.PopModal(state.Overlay);
         state.Overlay.RemoveFromHierarchy();
@@ -443,20 +491,20 @@ public sealed class ServerWindowPresenter : IDisposable
         _modalWindowHandler.Show(packet);
     }
 
-    private void RegisterClickableElements(VisualElement element, VisualElement windowRoot, ServerWindowState state)
+    private void RegisterClickableElements(
+        VisualElement element,
+        VisualElement windowRoot,
+        ServerWindowState state,
+        IReadOnlyDictionary<IGUIComponentPacket, int> clickableIndices)
     {
+        // Composite inputs (Selectable.Checked/Unchecked, Slider.Knob) build
+        // visual-only ImagePackets. They are not children in the packet tree,
+        // so they must not become independent click actions even if the server
+        // put OnClickContext on them: the composite control owns the pointer.
         if (element.userData is IGUIComponentPacket componentPacket &&
-            !string.IsNullOrEmpty(componentPacket.OnClickContext))
+            !string.IsNullOrEmpty(componentPacket.OnClickContext) &&
+            clickableIndices.TryGetValue(componentPacket, out int elementIndex))
         {
-            int elementIndex = ClickableElementOrder.IndexOf(state.Tree, componentPacket);
-            if (elementIndex < 0)
-            {
-                string message = $"[PacketUI] Clickable component {componentPacket.GetType().Name} " +
-                    $"is missing from packet tree for window '{state.Tag}'.";
-                Debug.LogError(message);
-                throw new InvalidOperationException(message);
-            }
-
             element.RegisterCallback<ClickEvent>(click =>
             {
                 click.StopPropagation();
@@ -466,44 +514,7 @@ public sealed class ServerWindowPresenter : IDisposable
 
         foreach (VisualElement child in element.Children())
         {
-            RegisterClickableElements(child, windowRoot, state);
-        }
-    }
-
-    /// <summary>
-    /// The frame close button sends an ElementClickPacket for the component
-    /// marked as the close action, using this window's tag and shared preorder index.
-    /// </summary>
-    private void AddExitCloseButton(ServerWindowState state)
-    {
-        VisualElement frame = state.Frame;
-        IReadOnlyList<IGUIComponentPacket> clickableOrder = state.ClickableOrder;
-        for (int elementIndex = 0; elementIndex < clickableOrder.Count; elementIndex++)
-        {
-            if (!TextPacketBuilder.IsCloseAction(clickableOrder[elementIndex]))
-            {
-                continue;
-            }
-
-            var closeButton = new Button { name = "PacketWindowClose", tooltip = _localization.Get("common.close") };
-            closeButton.AddToClassList("packet-window-close");
-            closeButton.focusable = false;
-
-            // VisualElement.classes в публичном API Unity 6000.6 нет, классы
-            // добавляются через AddToClassList.
-            var closeBarA = new VisualElement();
-            closeBarA.AddToClassList("packet-window-close-bar");
-            closeBarA.AddToClassList("packet-window-close-bar--a");
-            closeButton.Add(closeBarA);
-            var closeBarB = new VisualElement();
-            closeBarB.AddToClassList("packet-window-close-bar");
-            closeBarB.AddToClassList("packet-window-close-bar--b");
-            closeButton.Add(closeBarB);
-
-            int closeIndex = elementIndex;
-            closeButton.clicked += () => InvokeServerAction(state, closeIndex);
-            frame.Add(closeButton);
-            return;
+            RegisterClickableElements(child, windowRoot, state, clickableIndices);
         }
     }
 
@@ -611,7 +622,7 @@ public sealed class ServerWindowPresenter : IDisposable
         }
 
         _openWindows.Clear();
-        _scrollMemory = null;
+        _scrollByTag.Clear();
         _commands.SetServerWindowVisibility(false);
     }
 

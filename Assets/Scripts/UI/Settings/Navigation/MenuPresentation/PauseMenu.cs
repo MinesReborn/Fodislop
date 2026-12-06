@@ -338,8 +338,14 @@ namespace Kern.UI.Settings
                         return;
                     }
 
-                    _networkService.Send(new ElementClickPacket(topTag, 0, []));
-                    return;
+                    // A legacy window with no enabled close action must not turn
+                    // ESC into a click on arbitrary element 0. Only the v2 path
+                    // (no legacy window state) keeps the index-0 fallback.
+                    if (!_windows.HasOpenWindows)
+                    {
+                        _networkService.Send(new ElementClickPacket(topTag, 0, []));
+                        return;
+                    }
                 }
             }
 
