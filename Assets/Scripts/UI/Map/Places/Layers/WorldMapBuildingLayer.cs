@@ -141,14 +141,17 @@ internal sealed class WorldMapBuildingLayer
     {
         p.strokeColor = s_gunRing;
         p.lineWidth = 1f;
-        // Радиус пушки — из Effect каталога предметов; до каталога — константа макета.
-        float radiusCells = MapBuildingGeometry.GunRadiusCells;
-        if (_placements != null &&
-            _placements.TryGet(ItemType.Gun, out ItemPlacement placement) &&
-            placement.Effect is { } effect)
+        // Радиус пушки — из Effect каталога предметов. Записи нет, только если
+        // каталог ещё не дошёл, — тогда кольца не рисуются: радиус не
+        // дублируется константой.
+        if (_placements == null ||
+            !_placements.TryGet(ItemType.Gun, out ItemPlacement placement) ||
+            placement.Effect is not { } effect)
         {
-            radiusCells = effect.RadiusCells;
+            return;
         }
+
+        float radiusCells = effect.RadiusCells;
 
         foreach (KnownBuilding building in _buildings)
         {

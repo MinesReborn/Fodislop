@@ -40,11 +40,6 @@ namespace Kern.Game.Entities.Buildings
         // Кольцо радиуса установлено навсегда: статичный меш над клетками.
         private const float AttackRadiusZOffset = -0.05f;
 
-        // Радиус атаки установленной пушки приходит из каталога предметов
-        // (ItemCatalog/SelectItemPacket, Effect пушки). Константа — fallback:
-        // запись отсутствует, только если каталог ещё не дошёл.
-        private const int GunRadiusDiffCellsFallback = 20;
-        private const float GunRadiusCellsFallback = 20f;
         private readonly List<Vector2Int> _radiusCells = new();
 
         [Inject]
@@ -133,19 +128,20 @@ namespace Kern.Game.Entities.Buildings
                     PlacementHologramCatalog.GunRadiusOutlineColor);
             }
 
-            int diffCells = GunRadiusDiffCellsFallback;
-            float radiusCells = GunRadiusCellsFallback;
-            if (_placementState.TryGet(ItemType.Gun, out ItemPlacement placement) &&
-                placement.Effect is { } effect)
+            // Радиус атаки установленной пушки приходит из каталога предметов
+            // (Effect пушки). Записи нет, только если каталог ещё не дошёл, —
+            // тогда кольцо скрыто: радиус не дублируется константой.
+            if (!_placementState.TryGet(ItemType.Gun, out ItemPlacement placement) ||
+                placement.Effect is not { } effect)
             {
-                diffCells = effect.DiffCells;
-                radiusCells = effect.RadiusCells;
+                _attackRadius.gameObject.SetActive(false);
+                return;
             }
 
             PlacementHologramCatalog.CollectRadiusCells(
                 _cell,
-                diffCells,
-                radiusCells,
+                effect.DiffCells,
+                effect.RadiusCells,
                 _mapDataProvider.WorldWidth,
                 _mapDataProvider.WorldHeight,
                 _radiusCells);

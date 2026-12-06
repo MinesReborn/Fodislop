@@ -13,10 +13,10 @@ namespace Kern.Networking.Processing;
 /// A packet whose <c>Changes</c> contains at least one entry per known item
 /// type is an authoritative full snapshot (server sends every type, zeros
 /// included); a smaller packet is a partial update and is merged instead.
-/// The server's metadata packet is keyed by <see cref="SelectItemPacket.Item"/>,
-/// not by a client slot, so it is applied directly to that type, and its
-/// placement geometry (DX/DY/Distance/anchor/CellTypes/effect) is stored in
-/// <see cref="IItemPlacementState"/> for the placement hologram.
+/// The legacy <c>SelectItemPacket</c> carries selection metadata only (name,
+/// description); placement geometry and the effect block (anchor, radius)
+/// arrive once per world entry in <see cref="ItemCatalogPacket"/> and are
+/// stored in <see cref="IItemPlacementState"/> for the placement hologram.
 /// </summary>
 public sealed class InventoryProcessor :
     IPacketProcessor<InventoryPacket>,
@@ -57,14 +57,16 @@ public sealed class InventoryProcessor :
 
     public void Process(SelectItemPacket packet)
     {
+        // Legacy-формат: только метаданные выбора; якорь и радиус эффекта
+        // приходят каталогом при входе в мир.
         _model.ApplyItemMetadata(packet.Item, packet.Name, packet.Description);
-        _placements.Apply(packet.Item, ToPlacement(packet));
     }
 
     public void Process(ItemCatalogPacket packet)
     {
-        // Каталог при входе в мир: метаданные и геометрия всех типов сразу —
-        // радиусы голограмм и установленных пушек известны до всякого выбора.
+        // Каталог при входе в мир: метаданные, якорь установки и параметры
+        // круга поражения всех типов сразу — радиусы голограмм и установленных
+        // пушек известны до всякого выбора.
         foreach (ItemMetadataEntry entry in packet.Items)
         {
             _model.ApplyItemMetadata(entry.Item, entry.Name, entry.Description);
@@ -76,57 +78,17 @@ public sealed class InventoryProcessor :
         _model.ClearSelection();
 
     /// <summary>
-    /// Словарь клеток приходит ровно на DX*DY клеток (контракт провода);
-    /// маска Highlight из пакета больше не нужна — занятость выводится
-    /// как CellTypes[i] != None. Радиус эффекта едет в полуклетках.
+    /// Запись каталога в модель превью. Признак неустанавливаемого предмета —
+    /// нулевая геометрия; признак эффекта — ненулевой радиус (в полуклетках):
+    /// за нулём блок эффекта на проводе не пишется.
     /// </summary>
-    private static ItemPlacement ToPlacement(SelectItemPacket packet)
-    {
-        int cellCount = packet.DX * packet.DY;
-        var cellTypes = new PlacementCellType[cellCount];
-        for (int i = 0; i < cellCount && i < packet.CellTypes.Length; i++)
-        {
-            cellTypes[i] = packet.CellTypes[i];
-        }
-
-        ItemEffect? effect = packet.HasEffect
-            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, packet.DiffCells, packet.CenterDistance)
-            : null;
-
-        return new ItemPlacement(
-            packet.DX,
-            packet.DY,
-            packet.Distance,
-            packet.AnchorX,
-            packet.AnchorY,
-            packet.Rotating,
-            cellTypes,
-            effect);
-    }
-
-    /// <summary>Запись каталога в ту же модель: формат полей совпадает с
-    /// SelectItemPacket, побайтно компактнее (типы клеток вместо маски).</summary>
-    private static ItemPlacement ToPlacement(ItemMetadataEntry entry)
-    {
-        int cellCount = entry.DX * entry.DY;
-        var cellTypes = new PlacementCellType[cellCount];
-        for (int i = 0; i < cellCount && i < entry.CellTypes.Length; i++)
-        {
-            cellTypes[i] = entry.CellTypes[i];
-        }
-
-        ItemEffect? effect = entry.HasEffect
+    private static ItemPlacement ToPlacement(ItemMetadataEntry entry) => new(
+        entry.DX,
+        entry.DY,
+        entry.Distance,
+        entry.AnchorX,
+        entry.AnchorY,
+        entry.RadiusHalfCells > 0
             ? new ItemEffect(entry.RadiusHalfCells * 0.5f, entry.DiffCells, entry.CenterDistance)
-            : null;
-
-        return new ItemPlacement(
-            entry.DX,
-            entry.DY,
-            entry.Distance,
-            entry.AnchorX,
-            entry.AnchorY,
-            entry.Rotating,
-            cellTypes,
-            effect);
-    }
+            : null);
 }

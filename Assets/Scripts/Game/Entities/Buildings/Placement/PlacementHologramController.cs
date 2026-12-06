@@ -18,14 +18,13 @@ namespace Kern.Game.Entities.Buildings.Placement;
 
 /// <summary>
 /// Превью установки предмета (голограмма). Пока в инвентаре выбран
-/// устанавливаемый предмет: спрайт здания (или клеточный фолбэк, пока спрайта
-/// нет на сервере) и/или круг радиуса (бомбы, пушка) — следует за позицией и
-/// направлением игрока каждый тик.
-/// Все данные — из SelectItemPacket (<see cref="IItemPlacementState"/>):
-/// футпринт с якорем и словарём клеток (стены/двери/углы/дороги), эффект
-/// поражения (радиус в полуклетках, граница квадрата, дистанция центра).
-/// Вид превью выводится из этих данных; цвета и путь к спрайтам —
-/// <see cref="PlacementHologramCatalog"/>.
+/// устанавливаемый предмет: спрайт здания (канвас арта ровно DX×DY клеток
+/// с контентом на клетках футпринта) и/или круг радиуса (бомбы, пушка) —
+/// следует за позицией и направлением игрока каждый тик.
+/// Все данные — из каталога предметов (<see cref="IItemPlacementState"/>):
+/// сетка футпринта с якорем и эффект поражения (радиус в полуклетках,
+/// граница квадрата, дистанция центра). Вид превью выводится из этих данных;
+/// цвета и путь к спрайтам — <see cref="PlacementHologramCatalog"/>.
 /// </summary>
 public sealed class PlacementHologramController : ITickable, IDisposable
 {
@@ -49,21 +48,9 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     // ItemType → спрайт голограммы; null = загрузка выполнялась, спрайта на сервере нет.
     private readonly Dictionary<ItemType, Sprite?> _spriteCache = new();
 
-    // ItemType → смещение спрайта относительно якоря (в юнитах Unity): центр
-    // арт-контента совмещается с центром bbox клеток тела (стены/двери/углы).
-    // У зданий с чётным размером тела центр bbox лежит между клетками, поэтому
-    // спрайт сдвигается на полклетки от центра якорной клетки.
-    private readonly Dictionary<ItemType, Vector2> _artOffsets = new();
-    private readonly List<Vector3> _fallbackCellCenters = new();
-
     private HologramSpriteView? _spriteView;
     private HologramRadiusView? _circleView;
-    private HologramCellFallbackView? _cellView;
 
-    private ItemType? _fallbackItem;
-    private bool _cellFallbackShown;
-    private Vector2Int _fallbackAnchorCell;
-    private float _fallbackZ;
     private bool _circleShown;
     private ItemType? _radiusItem;
     private Vector2Int _radiusAnchorCell;
@@ -109,9 +96,9 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             return;
         }
 
-        // Вид превью и дистанция центра выводятся из данных пакета: геометрия
-        // и эффект приходят из SelectItemPacket. Нет ни того ни другого —
-        // сервер ещё не ответил на выбор или пометил предмет без превью.
+        // Вид превью и дистанция центра выводятся из данных каталога: геометрия
+        // и эффект приходят из ItemCatalogPacket при входе в мир. Нет ни того
+        // ни другого — сервер пометил предмет без превью.
         if (!_placementState.TryGet(item, out ItemPlacement placement) ||
             (!placement.IsPlaceable && placement.Effect is null))
         {
@@ -136,11 +123,11 @@ public sealed class PlacementHologramController : ITickable, IDisposable
                 ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.BuildingWithRadius:
-                ShowBuilding(item, placement, anchorPosition, anchorCell, z);
+                ShowBuilding(item, placement, anchorPosition);
                 ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.Building:
-                ShowBuilding(item, placement, anchorPosition, anchorCell, z);
+                ShowBuilding(item, placement, anchorPosition);
                 HideCircle();
                 break;
         }
@@ -158,12 +145,6 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         {
             UnityEngine.Object.Destroy(_circleView.gameObject);
             _circleView = null;
-        }
-
-        if (_cellView != null)
-        {
-            UnityEngine.Object.Destroy(_cellView.gameObject);
-            _cellView = null;
         }
 
         foreach (Sprite? sprite in _spriteCache.Values)
@@ -200,7 +181,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             VisualSnapThresholdUnits * VisualSnapThresholdUnits;
     }
 
-    private void ShowBuilding(ItemType item, ItemPlacement placement, Vector3 anchorPosition, Vector2Int anchorCell, float z)
+    private void ShowBuilding(ItemType item, ItemPlacement placement, Vector3 anchorPosition)
     {
         EnsureSpriteLoaded(item);
         if (_spriteCache.TryGetValue(item, out Sprite? sprite) && sprite != null)
@@ -211,109 +192,29 @@ public sealed class PlacementHologramController : ITickable, IDisposable
                     "PlacementHologramSprite", RuntimeOwner.VisualEffects);
             }
 
-            _spriteView.Show(sprite, anchorPosition + (Vector3)GetArtOffset(item, placement), PlacementHologramCatalog.SpriteAlpha);
-            HideCellFallback();
+            _spriteView.Show(sprite, CanvasPosition(placement, anchorPosition), PlacementHologramCatalog.SpriteAlpha);
             return;
         }
 
-        // Спрайта нет (не положен на сервер или ещё грузится) — клеточный фолбэк.
+        // Спрайта нет (не положен на сервер или ещё грузится) — превью здания
+        // не показывается: форму несёт только арт, клеточного фолбэка нет.
         _spriteView?.Hide();
-        ShowCellFallback(item, placement, anchorCell, z);
-    }
-
-    private void ShowCellFallback(ItemType item, ItemPlacement placement, Vector2Int anchorCell, float z)
-    {
-        if (_cellFallbackShown && _fallbackItem == item &&
-            _fallbackAnchorCell == anchorCell && _fallbackZ == z)
-        {
-            return;
-        }
-
-        CollectFallbackCellCenters(placement, anchorCell, z);
-        if (_cellView == null)
-        {
-            _cellView = _sceneObjects.Create<HologramCellFallbackView>(
-                "PlacementHologramCells", RuntimeOwner.VisualEffects);
-        }
-
-        _cellView.Show(_fallbackCellCenters);
-        _cellFallbackShown = true;
-        _fallbackItem = item;
-        _fallbackAnchorCell = anchorCell;
-        _fallbackZ = z;
-    }
-
-    private void CollectFallbackCellCenters(ItemPlacement placement, Vector2Int anchorCell, float z)
-    {
-        _fallbackCellCenters.Clear();
-        int worldHeight = _mapDataProvider.WorldHeight;
-        int width = placement.GridWidth;
-        for (int i = 0; i < placement.CellTypes.Length; i++)
-        {
-            // Дорогу пака голограмма не подсвечивает (конвенция арта и фолбэка):
-            // показываем стены, углы, двери и зачищаемые клетки; золотая дорога
-            // подсвечивается, как и в зеркале строк раньше.
-            PlacementCellType cell = placement.CellTypes[i];
-            if (cell is PlacementCellType.None or PlacementCellType.Road)
-            {
-                continue;
-            }
-
-            int row = i / width;
-            int column = i % width;
-            int serverX = anchorCell.x + column - placement.AnchorX;
-            int serverY = anchorCell.y + row - placement.AnchorY;
-            _fallbackCellCenters.Add(WorldCoordinateConverter.ServerToUnityPos(serverX, serverY, worldHeight, z));
-        }
     }
 
     /// <summary>
-    /// Смещение спрайта относительно центра якорной клетки (юниты Unity):
-    /// центр bbox клеток тела (словарь клеток пакета, без дорог) минус центр
-    /// якорной клетки. У чётных по размеру зданий (Resp, Clans — полклетки
-    /// вниз; Up, Storage — полклетки вверх) он отличен от нуля, у нечётных
-    /// симметричных равен нулю. Пустой футпринт — считаем арт отцентрованным
-    /// на якорь (смещение нулевое).
+    /// Позиция канваса голограммы: центр сетки футпринта DX×DY относительно
+    /// центра якорной клетки. Мир работает в юнитах «1 юнит = 1 клетка»
+    /// (см. ServerToUnityPos), поэтому смещение добавляется в клетках без
+    /// умножения. Канвас арта — ровно DX×DY клеток с контентом на клетках
+    /// футпринта, поэтому выравнивание углом <c>якорь − (AnchorX, AnchorY)</c>
+    /// эквивалентно совмещению центра канваса с центром сетки. Серверная Y
+    /// растёт вниз, Unity Y — вверх: по Y инвертируем.
     /// </summary>
-    private Vector2 GetArtOffset(ItemType item, ItemPlacement placement)
+    private static Vector3 CanvasPosition(ItemPlacement placement, Vector3 anchorPosition)
     {
-        if (_artOffsets.TryGetValue(item, out Vector2 offset))
-        {
-            return offset;
-        }
-
-        offset = Vector2.zero;
-        int width = placement.GridWidth;
-        int minX = int.MaxValue;
-        int minY = int.MaxValue;
-        int maxX = int.MinValue;
-        int maxY = int.MinValue;
-        for (int i = 0; i < placement.CellTypes.Length; i++)
-        {
-            PlacementCellType cell = placement.CellTypes[i];
-            if (cell is PlacementCellType.None or PlacementCellType.Road)
-            {
-                continue;
-            }
-
-            int column = i % width;
-            int row = i / width;
-            minX = Math.Min(minX, column);
-            maxX = Math.Max(maxX, column);
-            minY = Math.Min(minY, row);
-            maxY = Math.Max(maxY, row);
-        }
-
-        if (minX <= maxX)
-        {
-            float offsetX = ((minX + maxX + 1) * 0.5f) - (placement.AnchorX + 0.5f);
-            float offsetY = ((minY + maxY + 1) * 0.5f) - (placement.AnchorY + 0.5f);
-            // Серверная Y растёт вниз, Unity Y — вверх: по Y инвертируем.
-            offset = new Vector2(offsetX, -offsetY);
-        }
-
-        _artOffsets[item] = offset;
-        return offset;
+        float columnOffset = (placement.GridWidth - 1) * 0.5f - placement.AnchorX;
+        float rowOffset = (placement.GridHeight - 1) * 0.5f - placement.AnchorY;
+        return anchorPosition + new Vector3(columnOffset, -rowOffset);
     }
 
     private void ShowCircle(ItemType item, ItemEffect effect, Vector2Int anchorCell, float z)
@@ -387,23 +288,19 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (FileNotFoundException)
+        catch (Exception exception)
         {
-            // Спрайта голограммы нет на сервере — превью остаётся клеточным (по плану).
+            // Спрайта голограммы нет на сервере (файла нет или он пуст) —
+            // превью здания скрыто; арт опционален, отсутствие — ожидаемое
+            // состояние (как TryLoadOptionalTextureAsync у Building).
+            Debug.LogWarning(
+                $"[PlacementHologram] Optional hologram '{filename}' was skipped: {exception.Message}");
         }
     }
 
     private void HideBuilding()
     {
         _spriteView?.Hide();
-        HideCellFallback();
-    }
-
-    private void HideCellFallback()
-    {
-        _cellView?.Hide();
-        _cellFallbackShown = false;
-        _fallbackItem = null;
     }
 
     private void HideCircle()

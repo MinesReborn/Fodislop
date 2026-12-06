@@ -189,10 +189,10 @@ public class InventoryProcessorTests
     }
 
     [Test]
-    public void Process_SelectItemPacket_StoresPlacementGeometryCellsAndEffect()
+    public void Process_SelectItemPacket_DoesNotTouchPlacements()
     {
-        // Сетка 2x2: якорь в (1, 0), словарь клеток едет ровно на DX*DY
-        // клетки, радиус эффекта — в полуклетках (7 → 3.5).
+        // Legacy-пакет выбора несёт только метаданные: якорь сетки и радиус
+        // эффекта приходят каталогом при входе в мир.
         _processor.Process(new SelectItemPacket(
             ItemType.Rem,
             "Resp",
@@ -201,108 +201,62 @@ public class InventoryProcessorTests
             2,
             1,
             false,
-            new BitArray(new[] { 0b1010 }),
-            AnchorX: 1,
-            AnchorY: 0,
-            CellTypes: new[]
-            {
-                PlacementCellType.None,
-                PlacementCellType.Wall,
-                PlacementCellType.Road,
-                PlacementCellType.Door,
-            },
-            HasEffect: true,
-            RadiusHalfCells: 7,
-            DiffCells: 3,
-            CenterDistance: 1));
+            new BitArray(new[] { 0b1010 })));
 
-        Assert.That(_placements.TryGet(ItemType.Rem, out ItemPlacement placement), Is.True);
-        Assert.AreEqual(2, placement.GridWidth);
-        Assert.AreEqual(2, placement.GridHeight);
-        Assert.AreEqual(1, placement.AnchorDistance);
-        Assert.AreEqual(1, placement.AnchorX);
-        Assert.AreEqual(0, placement.AnchorY);
-        Assert.IsFalse(placement.Rotating);
-        Assert.AreEqual(4, placement.CellTypes.Length);
-        Assert.AreEqual(PlacementCellType.None, placement.CellTypes[0]);
-        Assert.AreEqual(PlacementCellType.Wall, placement.CellTypes[1]);
-        Assert.AreEqual(PlacementCellType.Road, placement.CellTypes[2]);
-        Assert.AreEqual(PlacementCellType.Door, placement.CellTypes[3]);
-        Assert.That(placement.Effect, Is.Not.Null);
-        Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
-        Assert.AreEqual(3, placement.Effect.Value.DiffCells);
-        Assert.AreEqual(1, placement.Effect.Value.CenterDistance);
-        // У ставящегося предмета центр превью — якорная клетка.
-        Assert.AreEqual(1, placement.EffectCenterDistance);
-    }
-
-    [Test]
-    public void Process_SelectItemPacket_BombCarriesEffectWithoutGeometry()
-    {
-        // Бомбы приходят с нулевой геометрией и эффектом: превью — круг
-        // в клетке перед игроком (CenterDistance), без клеточного фолбэка.
-        _processor.Process(new SelectItemPacket(
-            ItemType.PlasmBomb,
-            "Плазменная бомба",
-            "desc",
-            0,
-            0,
-            0,
-            false,
-            new BitArray(0),
-            AnchorX: 0,
-            AnchorY: 0,
-            CellTypes: System.Array.Empty<PlacementCellType>(),
-            HasEffect: true,
-            RadiusHalfCells: 7,
-            DiffCells: 3,
-            CenterDistance: 1));
-
-        Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
-        Assert.IsFalse(placement.IsPlaceable);
-        Assert.IsEmpty(placement.CellTypes);
-        Assert.That(placement.Effect, Is.Not.Null);
-        Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
-        Assert.AreEqual(3, placement.Effect.Value.DiffCells);
-        Assert.AreEqual(1, placement.EffectCenterDistance);
+        Assert.That(_placements.TryGet(ItemType.Rem, out _), Is.False);
     }
 
     [Test]
     public void Process_ItemCatalogPacket_PrefillsMetadataAndPlacement()
     {
-        // Каталог при входе в мир префиллит метаданные и геометрию всех типов:
-        // радиус пушки известен без выбора предмета (Effect в полуклетках).
+        // Каталог при входе в мир префиллит метаданные, якорь и радиусы всех
+        // типов: радиус пушки известен без выбора предмета (Effect в
+        // полуклетках: 40 → 20).
         _processor.Process(new ItemCatalogPacket(
         [
-            new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc", Rotating: true,
-                HasPlacement: false, DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
-                CellTypes: System.Array.Empty<PlacementCellType>(),
-                HasEffect: false, RadiusHalfCells: 0, DiffCells: 0, CenterDistance: 0),
-            new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc", Rotating: false,
-                HasPlacement: true, DX: 3, DY: 3, Distance: 2, AnchorX: 1, AnchorY: 1,
-                CellTypes: new[]
-                {
-                    PlacementCellType.Road, PlacementCellType.Wall, PlacementCellType.Road,
-                    PlacementCellType.Wall, PlacementCellType.Door, PlacementCellType.Wall,
-                    PlacementCellType.Road, PlacementCellType.Wall, PlacementCellType.Road,
-                },
-                HasEffect: true, RadiusHalfCells: 40, DiffCells: 20, CenterDistance: 2),
+            new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc",
+                DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
+                RadiusHalfCells: 0, DiffCells: 0, CenterDistance: 0),
+            new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc",
+                DX: 3, DY: 3, Distance: 2, AnchorX: 1, AnchorY: 1,
+                RadiusHalfCells: 40, DiffCells: 20, CenterDistance: 2),
         ]));
 
         Assert.AreEqual("Ремонт", _model.GetItem(ItemType.Rem)?.Name);
         Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.AreEqual(3, gun.GridWidth);
-            Assert.AreEqual(2, gun.AnchorDistance);
-            Assert.AreEqual(1, gun.AnchorX);
-            Assert.AreEqual(1, gun.AnchorY);
-            Assert.AreEqual(9, gun.CellTypes.Length);
-            Assert.That(gun.Effect, Is.Not.Null);
-            Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
-            Assert.AreEqual(20, gun.Effect.Value.DiffCells);
-            Assert.AreEqual(2, gun.Effect.Value.CenterDistance);
-        });
+        Assert.IsTrue(gun.IsPlaceable);
+        Assert.AreEqual(3, gun.GridWidth);
+        Assert.AreEqual(2, gun.AnchorDistance);
+        Assert.AreEqual(1, gun.AnchorX);
+        Assert.AreEqual(1, gun.AnchorY);
+        Assert.That(gun.Effect, Is.Not.Null);
+        Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
+        Assert.AreEqual(20, gun.Effect.Value.DiffCells);
+        Assert.AreEqual(2, gun.Effect.Value.CenterDistance);
+        // У ставящегося предмета центр превью — якорная клетка.
+        Assert.AreEqual(2, gun.EffectCenterDistance);
+    }
+
+    [Test]
+    public void Process_ItemCatalogPacket_BombCarriesEffectWithoutGeometry()
+    {
+        // Бомбы едут с нулевой геометрией и эффектом: превью — круг в клетке
+        // перед игроком (CenterDistance).
+        _processor.Process(new ItemCatalogPacket(
+        [
+            new ItemMetadataEntry(ItemType.PlasmBomb, "Плазменная бомба", "desc",
+                DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
+                RadiusHalfCells: 7, DiffCells: 3, CenterDistance: 1),
+        ]));
+
+        Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
+        Assert.IsFalse(placement.IsPlaceable);
+        Assert.That(placement.Effect, Is.Not.Null);
+        Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
+        Assert.AreEqual(3, placement.Effect.Value.DiffCells);
+        Assert.AreEqual(1, placement.Effect.Value.CenterDistance);
+        // Центр превью бомбы — клетка перед игроком.
+        Assert.AreEqual(1, placement.EffectCenterDistance);
     }
 
     /// <summary>Метаданные без геометрии и эффекта — частый случай расходников.</summary>
@@ -314,14 +268,7 @@ public class InventoryProcessorTests
         DY: 0,
         Distance: 0,
         Rotating: false,
-        Highlight: new BitArray(0),
-        AnchorX: 0,
-        AnchorY: 0,
-        CellTypes: System.Array.Empty<PlacementCellType>(),
-        HasEffect: false,
-        RadiusHalfCells: 0,
-        DiffCells: 0,
-        CenterDistance: 0);
+        Highlight: new BitArray(0));
 
     private sealed class StubItemCatalog : IItemCatalog
     {

@@ -9,8 +9,8 @@ namespace Kern.Game.Entities.Buildings.Placement
     /// <summary>
     /// Спрайт-голограмма здания: зелёный полупрозрачный арт поверх всего мира.
     /// Спрайт создаётся из серверной текстуры с PPU = CELL_SIZE; позиция —
-    /// центр якорной клетки плюс смещение контента для чётных зданий
-    /// (<see cref="PlacementHologramController.GetArtOffset"/>).
+    /// центр сетки футпринта DX×DY относительно якорной клетки
+    /// (<see cref="PlacementHologramController.CanvasPosition"/>).
     /// </summary>
     public sealed class HologramSpriteView : MonoBehaviour
     {
