@@ -7,7 +7,8 @@
 /MinesServer.Utils
 /.kilo
 opencode.json
-/docs/lighting-research/*.pdf
+/docs
+/visual
 
 # Вывод сборки, кэши и служебные каталоги. Привязаны к корню намеренно:
 # непривязанные [Dd]ebug/ съедали Packages/.../Shaders/Debug и
