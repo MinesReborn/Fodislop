@@ -1,3 +1,6 @@
 [submodule "Packages/MinesServerNetworking"]
 	path = Packages/MinesServerNetworking
-	url = https://github.com/MinesReborn/MinesServerNetworking
+	# Форк: указатель сабмодуля (471fb3b) опережает MinesReborn, пока
+	# SelectItemPacket-расширение не влито в upstream. После вливания —
+	# вернуть MinesReborn и подвинуть указатель на upstream-коммит.
+	url = https://github.com/LexmarKKK/MinesServerNetworking
