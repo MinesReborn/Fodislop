@@ -21,8 +21,8 @@ public readonly record struct ItemEffect(
 /// игрока, смещение якоря внутри сетки (AnchorX/AnchorY) и словарь клеток
 /// сетки (<see cref="PlacementCellType"/>, индекс <c>row * GridWidth + column</c>,
 /// строка 0 — верхняя). Признак неустанавливаемого предмета — нулевая
-/// геометрия и пустой словарь (конвенция сервера, ProtocolInventory);
-/// эффект при этом может быть (бомбы ставятся в клетку перед игроком).
+/// геометрия и пустой словарь (серверная конвенция); эффект при этом может
+/// быть (бомбы ставятся в клетку перед игроком).
 /// </summary>
 public readonly record struct ItemPlacement(
     int GridWidth,

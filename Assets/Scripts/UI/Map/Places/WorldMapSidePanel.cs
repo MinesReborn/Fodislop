@@ -206,7 +206,7 @@ internal sealed class WorldMapSidePanel : IDisposable
 
     private void OnBuildingsChanged() => SchedulePlacesRebuild();
 
-    // Пакеты зданий приходят пачками (ResendPacks шлёт весь район): список перестраивается
+    // Пакеты зданий приходят пачками (сервер обновляет весь район): список перестраивается
     // один раз за кадр, а не на каждый пакет.
     private void SchedulePlacesRebuild()
     {

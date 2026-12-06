@@ -41,6 +41,13 @@ whole repository without a reason.
 
 ## Development and repository rules
 
+- This repository is public; the game server repository is private. Do not
+  place private-server information here — neither in code, comments, nor
+  Markdown: no server repository names or local paths, no server file paths,
+  class/method names, or storage layout. Client documentation describes
+  observable client behavior and shared protocol packets only (the protocol
+  submodule is public). Server internals belong in the server repository's
+  own agent documentation.
 - Server UI and its browser mockups must use the existing protocol as the source
   of truth. Do not hardcode behavior by window names, text, CSS roles, or example
   identifiers, and do not add undeclared component properties or packet fields.
