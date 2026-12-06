@@ -2,6 +2,8 @@
 
 using System.Collections.Generic;
 using Kern.Core.Interfaces;
+using Kern.Core.Models;
+using MinesServer.Data;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -27,6 +29,7 @@ internal sealed class WorldMapBuildingLayer
 
     private readonly List<(Vector2Int A, Vector2Int B)> _lines = new();
     private IReadOnlyList<KnownBuilding> _buildings = System.Array.Empty<KnownBuilding>();
+    private IItemPlacementState? _placements;
     private MapProjection.MapView _view;
     private MapLayers _layers = MapLayers.All;
     private bool _dirty = true;
@@ -43,6 +46,13 @@ internal sealed class WorldMapBuildingLayer
     }
 
     public VisualElement Element { get; }
+
+    /// <summary>Источник геометрии установки (радиус пушки из Effect каталога
+    /// предметов); до каталога — константа макета.</summary>
+    public void SetPlacements(IItemPlacementState placements)
+    {
+        _placements = placements;
+    }
 
     /// <summary>Новый снимок известных зданий: линии телепортов пересчитываются, слой перерисовывается.</summary>
     public void SetBuildings(IReadOnlyList<KnownBuilding> buildings)
@@ -131,16 +141,25 @@ internal sealed class WorldMapBuildingLayer
     {
         p.strokeColor = s_gunRing;
         p.lineWidth = 1f;
+        // Радиус пушки — из Effect каталога предметов; до каталога — константа макета.
+        float radiusCells = MapBuildingGeometry.GunRadiusCells;
+        if (_placements != null &&
+            _placements.TryGet(ItemType.Gun, out ItemPlacement placement) &&
+            placement.Effect is { } effect)
+        {
+            radiusCells = effect.RadiusCells;
+        }
+
         foreach (KnownBuilding building in _buildings)
         {
             if (MapBuildingGeometry.KindOf(building.Type) != BuildingMarkKind.Gun ||
-                !MapProjection.IsCircleVisibleOnPanel(building.Cell, MapBuildingGeometry.GunRadiusCells, _view, r.width, r.height))
+                !MapProjection.IsCircleVisibleOnPanel(building.Cell, radiusCells, _view, r.width, r.height))
             {
                 continue;
             }
 
             Vector2 center = MapProjection.ServerCellCenterToPanel(building.Cell.x, building.Cell.y, _view, r.width, r.height);
-            float radius = MapBuildingGeometry.GunRadiusCells * MapProjection.PanelPixelsPerCell(_view, r.width);
+            float radius = radiusCells * MapProjection.PanelPixelsPerCell(_view, r.width);
             p.BeginPath();
             p.Arc(center, radius, Angle.Degrees(0f), Angle.Degrees(360f), ArcDirection.Clockwise);
             p.Stroke();

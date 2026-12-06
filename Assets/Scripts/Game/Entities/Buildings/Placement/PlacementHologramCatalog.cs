@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using UnityEngine;
 using MinesServer.Data;
 using Kern.Core.Models;
@@ -25,6 +26,10 @@ namespace Kern.Game.Entities.Buildings.Placement;
 internal static class PlacementHologramCatalog
 {
     public const string HologramAssetFolder = "Visual/Holograms/";
+
+    /// <summary>Обводка радиуса установленной пушки: голубая, только край
+    /// клетки (ширина — <see cref="OutlineWidthUnits"/>, как у голограммы).</summary>
+    public static readonly Color GunRadiusOutlineColor = new(94, 183, 255, 235);
 
     public const float SpriteAlpha = 0.85f;
     public const float OutlineWidthUnits = 0.12f;
@@ -63,4 +68,31 @@ internal static class PlacementHologramCatalog
 
     public static string GetHologramAssetName(ItemType item) =>
         $"{HologramAssetFolder}{item}Holo.png";
+
+    /// <summary>
+    /// Клетки, затронутые предметом с центром в <paramref name="anchorCell"/> —
+    /// точная копия серверных циклов: квадрат ±diff клеток, внутри остаются
+    /// клетки с целым dx²+dy² ≤ radius². Клетки вне карты пропускаются.
+    /// Общий для голограммы установки и радиуса размещённой пушки.
+    /// </summary>
+    public static void CollectRadiusCells(Vector2Int anchorCell, int diffCells, float radiusCells,
+        int worldWidth, int worldHeight, List<Vector2Int> result)
+    {
+        result.Clear();
+        float radiusSquared = radiusCells * radiusCells;
+        for (int dx = -diffCells; dx <= diffCells; dx++)
+        {
+            for (int dy = -diffCells; dy <= diffCells; dy++)
+            {
+                if (dx * dx + dy * dy > radiusSquared ||
+                    anchorCell.x + dx < 0 || anchorCell.x + dx >= worldWidth ||
+                    anchorCell.y + dy < 0 || anchorCell.y + dy >= worldHeight)
+                {
+                    continue;
+                }
+
+                result.Add(new Vector2Int(anchorCell.x + dx, anchorCell.y + dy));
+            }
+        }
+    }
 }

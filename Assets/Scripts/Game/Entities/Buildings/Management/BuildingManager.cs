@@ -50,13 +50,13 @@ public sealed class BuildingManager : IBuildingService, IKnownBuildingsReader, I
 
         if (_buildings.TryGetValue(pos, out Building? building))
         {
-            building.Initialize(buildingType, variant, linkedClan);
+            building.Initialize(buildingType, variant, linkedClan, pos);
             return;
         }
 
         building = _sceneObjects.Create<Building>($"Building_{x}_{y}", RuntimeOwner.Buildings);
         building.transform.position = WorldCoordinateConverter.ServerToUnityPos(x, y, _mapDataProvider.WorldHeight);
-        building.Initialize(buildingType, variant, linkedClan);
+        building.Initialize(buildingType, variant, linkedClan, pos);
         _buildings[pos] = building;
     }
 

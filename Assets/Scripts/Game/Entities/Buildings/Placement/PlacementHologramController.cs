@@ -347,24 +347,13 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     /// </summary>
     private void CollectRadiusCells(Vector2Int anchorCell, int diffCells, float radiusCells)
     {
-        _radiusCells.Clear();
-        int worldWidth = _mapDataProvider.WorldWidth;
-        int worldHeight = _mapDataProvider.WorldHeight;
-        float radiusSquared = radiusCells * radiusCells;
-        for (int dx = -diffCells; dx <= diffCells; dx++)
-        {
-            for (int dy = -diffCells; dy <= diffCells; dy++)
-            {
-                if (dx * dx + dy * dy > radiusSquared ||
-                    anchorCell.x + dx < 0 || anchorCell.x + dx >= worldWidth ||
-                    anchorCell.y + dy < 0 || anchorCell.y + dy >= worldHeight)
-                {
-                    continue;
-                }
-
-                _radiusCells.Add(new Vector2Int(anchorCell.x + dx, anchorCell.y + dy));
-            }
-        }
+        PlacementHologramCatalog.CollectRadiusCells(
+            anchorCell,
+            diffCells,
+            radiusCells,
+            _mapDataProvider.WorldWidth,
+            _mapDataProvider.WorldHeight,
+            _radiusCells);
     }
 
     private void EnsureSpriteLoaded(ItemType item)

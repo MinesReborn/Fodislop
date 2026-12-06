@@ -27,6 +27,12 @@ namespace Kern.Game.Entities.Buildings.Placement
         private MeshRenderer? _renderer;
         private Material? _fillMaterial;
         private Material? _outlineMaterial;
+
+        // Презентация настраивается до Show (ConfigurePresentation): размещённая
+        // пушка использует этот же view как контур радиуса — без заливки, голубым.
+        private bool _fillEnabled = true;
+        private Color _fillColor = PlacementHologramCatalog.FillColor;
+        private Color _outlineColor = PlacementHologramCatalog.OutlineColor;
         private readonly HashSet<Vector2Int> _filledCells = new();
         private readonly List<Vector3> _vertices = new();
         private readonly List<int> _fillTriangles = new();
@@ -53,11 +59,11 @@ namespace Kern.Game.Entities.Buildings.Placement
             {
                 _fillMaterial = new Material(shader)
                 {
-                    color = PlacementHologramCatalog.FillColor,
+                    color = _fillColor,
                 };
                 _outlineMaterial = new Material(shader)
                 {
-                    color = PlacementHologramCatalog.OutlineColor,
+                    color = _outlineColor,
                 };
                 _renderer.sharedMaterials = new Material[] { _fillMaterial, _outlineMaterial };
             }
@@ -69,6 +75,19 @@ namespace Kern.Game.Entities.Buildings.Placement
             gameObject.SetActive(false);
         }
 
+        /// <summary>Презентация до Show: включить/убрать клеточную заливку и
+        /// перекрасить обводку. Вызывается до первого Show; Show перестраивает
+        /// меш с учётом режима. Живой материал обновляется сразу.</summary>
+        public void ConfigurePresentation(bool fillEnabled, Color outlineColor)
+        {
+            _fillEnabled = fillEnabled;
+            _outlineColor = outlineColor;
+            if (_outlineMaterial != null)
+            {
+                _outlineMaterial.color = outlineColor;
+            }
+        }
+
         public void Show(IReadOnlyList<Vector2Int> cells, int worldWidth, int worldHeight, float z)
         {
             EnsureView();
@@ -78,12 +97,19 @@ namespace Kern.Game.Entities.Buildings.Placement
             }
 
             _filledCells.Clear();
+            // Вершины тоже обнуляются: Show вызывается повторно (смена предмета
+            // в голограмме), и без очистки список рос, раздувая bounds меша.
+            _vertices.Clear();
             foreach (Vector2Int cell in cells)
             {
                 _filledCells.Add(cell);
             }
 
-            BuildFill(cells, worldHeight, z);
+            if (_fillEnabled)
+            {
+                BuildFill(cells, worldHeight, z);
+            }
+
             BuildOutline(cells, worldWidth, worldHeight, z);
             if (_vertices.Count == 0)
             {

@@ -21,6 +21,7 @@ namespace Kern.Networking.Processing;
 public sealed class InventoryProcessor :
     IPacketProcessor<InventoryPacket>,
     IPacketProcessor<SelectItemPacket>,
+    IPacketProcessor<ItemCatalogPacket>,
     IPacketProcessor<DeselectItemPacket>,
     IBatchAwareProcessor
 {
@@ -60,6 +61,17 @@ public sealed class InventoryProcessor :
         _placements.Apply(packet.Item, ToPlacement(packet));
     }
 
+    public void Process(ItemCatalogPacket packet)
+    {
+        // Каталог при входе в мир: метаданные и геометрия всех типов сразу —
+        // радиусы голограмм и установленных пушек известны до всякого выбора.
+        foreach (ItemMetadataEntry entry in packet.Items)
+        {
+            _model.ApplyItemMetadata(entry.Item, entry.Name, entry.Description);
+            _placements.Apply(entry.Item, ToPlacement(entry));
+        }
+    }
+
     public void Process(DeselectItemPacket packet) =>
         _model.ClearSelection();
 
@@ -88,6 +100,32 @@ public sealed class InventoryProcessor :
             packet.AnchorX,
             packet.AnchorY,
             packet.Rotating,
+            cellTypes,
+            effect);
+    }
+
+    /// <summary>Запись каталога в ту же модель: формат полей совпадает с
+    /// SelectItemPacket, побайтно компактнее (типы клеток вместо маски).</summary>
+    private static ItemPlacement ToPlacement(ItemMetadataEntry entry)
+    {
+        int cellCount = entry.DX * entry.DY;
+        var cellTypes = new PlacementCellType[cellCount];
+        for (int i = 0; i < cellCount && i < entry.CellTypes.Length; i++)
+        {
+            cellTypes[i] = entry.CellTypes[i];
+        }
+
+        ItemEffect? effect = entry.HasEffect
+            ? new ItemEffect(entry.RadiusHalfCells * 0.5f, entry.DiffCells, entry.CenterDistance)
+            : null;
+
+        return new ItemPlacement(
+            entry.DX,
+            entry.DY,
+            entry.Distance,
+            entry.AnchorX,
+            entry.AnchorY,
+            entry.Rotating,
             cellTypes,
             effect);
     }

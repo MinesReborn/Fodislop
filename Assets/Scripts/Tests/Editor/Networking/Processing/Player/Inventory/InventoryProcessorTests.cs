@@ -267,6 +267,44 @@ public class InventoryProcessorTests
         Assert.AreEqual(1, placement.EffectCenterDistance);
     }
 
+    [Test]
+    public void Process_ItemCatalogPacket_PrefillsMetadataAndPlacement()
+    {
+        // Каталог при входе в мир префиллит метаданные и геометрию всех типов:
+        // радиус пушки известен без выбора предмета (Effect в полуклетках).
+        _processor.Process(new ItemCatalogPacket(
+        [
+            new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc", Rotating: true,
+                HasPlacement: false, DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
+                CellTypes: System.Array.Empty<PlacementCellType>(),
+                HasEffect: false, RadiusHalfCells: 0, DiffCells: 0, CenterDistance: 0),
+            new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc", Rotating: false,
+                HasPlacement: true, DX: 3, DY: 3, Distance: 2, AnchorX: 1, AnchorY: 1,
+                CellTypes: new[]
+                {
+                    PlacementCellType.Road, PlacementCellType.Wall, PlacementCellType.Road,
+                    PlacementCellType.Wall, PlacementCellType.Door, PlacementCellType.Wall,
+                    PlacementCellType.Road, PlacementCellType.Wall, PlacementCellType.Road,
+                },
+                HasEffect: true, RadiusHalfCells: 40, DiffCells: 20, CenterDistance: 2),
+        ]));
+
+        Assert.AreEqual("Ремонт", _model.GetItem(ItemType.Rem)?.Name);
+        Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.AreEqual(3, gun.GridWidth);
+            Assert.AreEqual(2, gun.AnchorDistance);
+            Assert.AreEqual(1, gun.AnchorX);
+            Assert.AreEqual(1, gun.AnchorY);
+            Assert.AreEqual(9, gun.CellTypes.Length);
+            Assert.That(gun.Effect, Is.Not.Null);
+            Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
+            Assert.AreEqual(20, gun.Effect.Value.DiffCells);
+            Assert.AreEqual(2, gun.Effect.Value.CenterDistance);
+        });
+    }
+
     /// <summary>Метаданные без геометрии и эффекта — частый случай расходников.</summary>
     private static SelectItemPacket MetadataPacket(ItemType item, string name, string description) => new(
         item,
