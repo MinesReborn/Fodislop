@@ -2,7 +2,6 @@
 
 using System;
 using MinesServer.Networking.Client.Packets;
-using MinesServer.Networking.Connection;
 using MinesServer.Networking.Server.Packets;
 
 namespace Kern.Core.Interfaces;
@@ -28,7 +27,6 @@ public interface IConnectionService
     bool IsConnected { get; }
     bool IsAutoReconnecting { get; }
     bool IsWorldStartupPending { get; }
-    bool IsDummy { get; }
     // Активный транспорт принимает запросы регионов мира (IWorldRegionRequester).
     // Реальный сервер их не принимает: чанки приходят сами и только вокруг игрока.
     bool CanRequestWorldRegion { get; }
@@ -51,12 +49,6 @@ public interface IConnectionService
     event Action<string>? OnReconnectStatusChanged;
     event Action<string>? OnDisconnectReason;
     event Action? OnReconnectHidden;
-}
-
-public interface IDummyConnection : IServerConnection
-{
-    void TriggerDisconnect(string reason);
-    void TriggerReconnect(string reason);
 }
 
 // Optional transport capability; coordinates are server cells, Y down.

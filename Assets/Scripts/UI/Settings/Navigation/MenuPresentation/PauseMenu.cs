@@ -23,6 +23,7 @@ using VContainer;
 using Kern.Rendering.Display;
 using Kern.UI.Input;
 using Kern.UI.Localization;
+using Kern.UI.Map;
 using Kern.UI.Screens;
 using Kern.UI.ServerWindows;
 
@@ -72,6 +73,8 @@ namespace Kern.UI.Settings
         private IPlayerStats _playerStats = null!;
         [Inject]
         private TouchCommands _touchCommands = null!;
+        [Inject]
+        private MapModeState _mapModeState = null!;
         private bool _touchSubscribed;
 
         protected void Start()
@@ -87,8 +90,17 @@ namespace Kern.UI.Settings
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 // Escape в открытом чате принадлежит чату, даже если его
-                // Update в этом кадре ещё не выполнялся.
-                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsEscapeConsumedThisFrame))
+                // Update в этом кадре ещё не выполнялся. Печать в другом текстовом
+                // поле HUD (имя метки карты) — тоже не повод открывать паузу.
+                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsTextInputFocused || _uiInput.IsEscapeConsumedThisFrame))
+                {
+                    return;
+                }
+
+                // Открытая карта мира забирает Escape себе — гасит карту или её
+                // контекстное меню, — каким бы ни был порядок Update. Поверх карты
+                // может стоять серверное окно: его Escape по-прежнему закрывает.
+                if (!_isOpen && _mapModeState.IsOpen && !TryDismissServerModal())
                 {
                     return;
                 }

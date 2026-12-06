@@ -16,6 +16,8 @@ namespace Kern.UI.Map
         private readonly Action _clampViewCenter;
         private readonly Action _requestRender;
         private readonly MapPinchGesture _pinch = new();
+        private Action<Vector2Int>? _markPlaced;
+        private Action<Vector2, Vector2Int>? _contextMenu;
 
         public WorldMapInputDispatcher(
             MapInteractionController interaction,
@@ -101,7 +103,8 @@ namespace Kern.UI.Map
             IClickPathWalker? pathWalker)
         {
             Image? image = _panel.Image;
-            if (evt.button != 0 || _interaction.WasDragging || image == null)
+            if (evt.button != 0 || _interaction.WasDragging || image == null ||
+                _panel.IsPinTarget(evt.target as VisualElement))
             {
                 return;
             }
@@ -126,15 +129,45 @@ namespace Kern.UI.Map
             var cell = new Vector2Int(Mathf.FloorToInt(server.x), Mathf.FloorToInt(server.y));
             if (_panel.IsMarking)
             {
-                _panel.PlaceMark(cell);
+                _markPlaced?.Invoke(cell);
                 return;
             }
 
             pathWalker?.TryStartPath(cell);
         }
 
+        /// <summary>Клик по карте в режиме установки ставит метку на клетку (вместо приказа движения).</summary>
+        public void SetMarkPlacement(Action<Vector2Int>? markPlaced) => _markPlaced = markPlaced;
+
+        /// <summary>Правая кнопка по клетке: меню у курсора. Аргументы — точка корня окна карты и клетка.</summary>
+        public void SetContextMenu(Action<Vector2, Vector2Int>? contextMenu) => _contextMenu = contextMenu;
+
+        // Правая кнопка не начинает драг (HandlePointerDown принимает только левую). Нажатие и
+        // отпускание ловятся прямо полем карты, по захвату указателя, — без участия ClickEvent.
+        // Меню открывается, только если кнопка отпущена на месте: сдвиг курсора — не клик.
+        private const float RightClickSlop = 5f;
+        private bool _rightDown;
+        private int _rightPointerId;
+        // Позиция события — Vector3 (координаты панели); в Vector2 переводится при использовании
+        private Vector3 _rightDownPosition;
+
         public void HandlePointerDown(PointerDownEvent evt)
         {
+            if (evt.button == 1)
+            {
+                _rightDown = true;
+                _rightPointerId = evt.pointerId;
+                _rightDownPosition = evt.position;
+                _panel.Image?.CapturePointer(evt.pointerId);
+                return;
+            }
+
+            if (_panel.IsPinTarget(evt.target as VisualElement))
+            {
+                // Пин сам ловит нажатие и захват указателя; драг карты с пина не начинается.
+                return;
+            }
+
             if (_panel.Image != null && _pinch.Down(evt, _panel.Image))
             {
                 _interaction.CancelDragForPinch();
@@ -143,6 +176,56 @@ namespace Kern.UI.Map
             }
 
             _interaction.HandlePointerDown(evt, _panel.Image);
+        }
+
+        public void HandlePointerUp(PointerUpEvent evt)
+        {
+            if (evt.button == 1)
+            {
+                bool wasDown = _rightDown && evt.pointerId == _rightPointerId;
+                _rightDown = false;
+                Image? image = _panel.Image;
+                if (wasDown && image != null)
+                {
+                    if (image.HasPointerCapture(evt.pointerId))
+                    {
+                        image.ReleasePointer(evt.pointerId);
+                    }
+
+                    Vector2 released = evt.position;
+                    float travelled = (evt.position - _rightDownPosition).sqrMagnitude;
+                    if (travelled <= RightClickSlop * RightClickSlop && image.worldBound.Contains(released))
+                    {
+                        OpenContextMenu(image, released);
+                    }
+                }
+
+                return;
+            }
+
+            _pinch.Up(evt, _panel.Image);
+            _interaction.HandlePointerUp(evt, _panel.Image);
+        }
+
+        private void OpenContextMenu(Image image, Vector2 panelPosition)
+        {
+            // Клик мимо открытого меню закрывает его (ловушка меню); повторно не открываем.
+            VisualElement? overlay = _panel.Overlay;
+            if (_panel.IsMenuOpen || overlay == null)
+            {
+                return;
+            }
+
+            // Точка курсора в координатах поля карты; меню живёт в корне окна — якорь в его координатах.
+            Vector2 local = panelPosition - new Vector2(image.worldBound.xMin, image.worldBound.yMin);
+            Vector2Int? cell = _panel.CellAt(local);
+            if (cell == null)
+            {
+                return;
+            }
+
+            Vector2 menuAnchor = panelPosition - new Vector2(overlay.worldBound.xMin, overlay.worldBound.yMin);
+            _contextMenu?.Invoke(menuAnchor, cell.Value);
         }
 
         public void HandlePointerMove(
@@ -199,14 +282,14 @@ namespace Kern.UI.Map
             }
         }
 
-        public void HandlePointerUp(PointerUpEvent evt)
-        {
-            _pinch.Up(evt, _panel.Image);
-            _interaction.HandlePointerUp(evt, _panel.Image);
-        }
-
         public void Reset()
         {
+            if (_rightDown && _panel.Image is { } image && image.HasPointerCapture(_rightPointerId))
+            {
+                image.ReleasePointer(_rightPointerId);
+            }
+
+            _rightDown = false;
             _pinch.Reset(_panel.Image);
             _interaction.Reset(_panel.Image);
         }

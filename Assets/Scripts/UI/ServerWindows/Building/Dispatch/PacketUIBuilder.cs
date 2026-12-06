@@ -56,10 +56,11 @@ public class PacketUIBuilder
     // Форма кнопки (AttachedPropertyKeys.ButtonShape = "notched"): силуэт
     // рисует KernVector, поэтому прямоугольные заливка и рамка снимаются —
     // иначе они закрывают срез. Цвета и толщина рамки остаются из Style.
+    // Гейта «только Button» нет: сервер слитает фигурными и канвас-кнопки
+    // (маркет, «Войти»), свойство приходит только на главных кнопках.
     private static void ApplyButtonShape(VisualElement element, IGUIComponentPacket packet)
     {
-        if (element is not Button ||
-            !string.Equals(
+        if (!string.Equals(
                 AttachedProperties.Find(packet, AttachedPropertyKeys.ButtonShape),
                 ButtonShapeValues.Notched,
                 StringComparison.Ordinal))

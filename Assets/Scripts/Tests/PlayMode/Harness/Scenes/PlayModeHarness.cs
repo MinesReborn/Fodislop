@@ -19,30 +19,25 @@ using Object = UnityEngine.Object;
 
 using Kern.Bootstrap.Scenes;
 using Kern.Networking.Authentication;
-using Kern.Networking.Dummy;
 using Kern.UI.Menu;
 
 namespace Kern.Tests.PlayMode;
 
-// Общая обвязка PlayMode-тестов: запуск игры с Bootstrap на офлайн-сервере,
+// Общая обвязка PlayMode-тестов: запуск игры с Bootstrap,
 // ожидания с таймаутом и доступ к сервисам сцен через их контейнеры.
 internal static class PlayModeHarness
 {
     public const float UITimeoutSeconds = 20f;
     public const float WorldTimeoutSeconds = 45f;
-    private const string TestDummyToken = "kern-playmode-harness-dummy";
+    private const string TestToken = "kern-playmode-harness";
     private static string? s_originalClientToken;
-    private static HashSet<string>? s_originalDummyTokens;
 
     public static IEnumerator StartAtMainMenu()
     {
         yield return Shutdown();
         var gameTokens = new GameTokenStore();
-        var dummyTokens = new DummyTokenStore();
         s_originalClientToken = gameTokens.Load();
-        s_originalDummyTokens = dummyTokens.Load();
-        dummyTokens.Save(new HashSet<string>(s_originalDummyTokens) { TestDummyToken });
-        gameTokens.Save(TestDummyToken);
+        gameTokens.Save(TestToken);
         yield return SceneManager.LoadSceneAsync(SceneNames.Bootstrap, LoadSceneMode.Single);
         yield return WaitUntil(
             () => FindBootstrap() is { Container: not null },
@@ -109,9 +104,8 @@ internal static class PlayModeHarness
             }
         }
 
-        if (s_originalDummyTokens != null)
+        if (s_originalClientToken != null)
         {
-            new DummyTokenStore().Save(s_originalDummyTokens);
             var gameTokens = new GameTokenStore();
             if (string.IsNullOrEmpty(s_originalClientToken))
             {
@@ -122,7 +116,6 @@ internal static class PlayModeHarness
                 gameTokens.Save(s_originalClientToken);
             }
 
-            s_originalDummyTokens = null;
             s_originalClientToken = null;
         }
     }
@@ -268,43 +261,6 @@ internal static class PlayModeHarness
         for (int i = 0; i < count; i++)
         {
             yield return null;
-        }
-    }
-}
-
-// Токен офлайн-сервера на время теста; исходные токены игрока возвращаются.
-internal sealed class DummyAuthenticationScope
-{
-    private readonly string _originalClientToken;
-    private readonly HashSet<string> _originalDummyTokens;
-
-    private DummyAuthenticationScope(string originalClientToken, HashSet<string> originalDummyTokens)
-    {
-        _originalClientToken = originalClientToken;
-        _originalDummyTokens = originalDummyTokens;
-    }
-
-    public static DummyAuthenticationScope Seed(string testToken)
-    {
-        var gameTokenStore = new GameTokenStore();
-        var dummyTokenStore = new DummyTokenStore();
-        var scope = new DummyAuthenticationScope(gameTokenStore.Load(), dummyTokenStore.Load());
-        dummyTokenStore.Save(new HashSet<string>(scope._originalDummyTokens) { testToken });
-        gameTokenStore.Save(testToken);
-        return scope;
-    }
-
-    public void Restore()
-    {
-        var gameTokenStore = new GameTokenStore();
-        new DummyTokenStore().Save(_originalDummyTokens);
-        if (string.IsNullOrEmpty(_originalClientToken))
-        {
-            gameTokenStore.Clear();
-        }
-        else
-        {
-            gameTokenStore.Save(_originalClientToken);
         }
     }
 }

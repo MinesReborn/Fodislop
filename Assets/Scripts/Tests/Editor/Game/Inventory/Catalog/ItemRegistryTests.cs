@@ -21,15 +21,7 @@ public sealed class ItemRegistryTests
 
         public IReadOnlyList<string> GetEmbeddedTextureFilenames() => Array.Empty<string>();
 
-        public IReadOnlyList<string> GetDummyWorldTextureFilenames() => Array.Empty<string>();
-
         public byte[]? GetTextureBytes(string relativePath) => null;
-
-        public UniTask<IReadOnlyList<string>> GetAudioBankFilenamesAsync() =>
-            UniTask.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
-
-        public UniTask<byte[]?> GetAudioBankBytesAsync(string relativePath) =>
-            UniTask.FromResult<byte[]?>(null);
     }
 
     [Test]

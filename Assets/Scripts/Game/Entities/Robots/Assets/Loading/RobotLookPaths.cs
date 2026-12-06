@@ -6,12 +6,10 @@ using Kern.Core.Interfaces;
 
 namespace Kern.Game.Entities.Robots;
 
-// Надетый облик сервер называет путём своей старой раскладки: Skin/fatty.png, Tail/default.png. Такого
-// файла у него может и не быть (на Skin/fatty.png приходит пустой ответ), а превью в окнах и сам клиент
-// используют Visual/Skin/Fatty.png и Visual/Tail/Default.png. Поэтому путь сервера показывается локальным
-// файлом из той же папки с тем же именем без учёта регистра: то, что есть у клиента, с сервера не грузится.
-// Скины «пчелы» (Skin/bee.png) и «бот-спота» (Skin/spot.png) своих спрайтов не имеют — Bee.png и Spot.png
-// в Visual/Skin выложены копиями Standard.png.
+// Надетый облик сервер называет путём своей старой раскладки: Skin/fatty.png, Tail/default.png. Превью в
+// окнах и сам клиент используют Visual/Skin/Fatty.png и Visual/Tail/Default.png. Если такой файл есть среди
+// клиентских текстур (Embedded), путь сервера показывается локальным файлом из той же папки с тем же именем
+// без учёта регистра; иначе имя сервера уходит в загрузку с сервера как есть.
 internal sealed class RobotLookPaths
 {
     private const string LocalRoot = "Visual/";
@@ -36,7 +34,6 @@ internal sealed class RobotLookPaths
         string prefix = LocalRoot + folder;
         List<string> files = new();
         AddFrom(assetPaths.GetEmbeddedTextureFilenames());
-        AddFrom(assetPaths.GetDummyWorldTextureFilenames());
         return files.ToArray();
 
         void AddFrom(IReadOnlyList<string> names)
