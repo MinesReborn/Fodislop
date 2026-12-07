@@ -29,8 +29,11 @@ internal static class PlacementHologramCatalog
     public const string HologramAssetFolder = "Visual/Holograms/";
 
     /// <summary>Обводка радиуса установленной пушки: голубая, только край
-    /// клетки (ширина — <see cref="OutlineWidthUnits"/>, как у голограммы).</summary>
-    public static readonly Color GunRadiusOutlineColor = new(94, 183, 255, 235);
+    /// клетки (ширина — <see cref="OutlineWidthUnits"/>, как у голограммы).
+    /// Значения 0..1 (sRGB): конструктор <c>Color</c> принимает не байты —
+    /// записанные в 0..255 значения уезжали за бумажный белый и линии блумила
+    /// пирамида как источник света.</summary>
+    public static readonly Color GunRadiusOutlineColor = new(94f / 255f, 183f / 255f, 1f, 235f / 255f);
 
     public const float SpriteAlpha = 0.85f;
     public const float OutlineWidthUnits = 0.12f;

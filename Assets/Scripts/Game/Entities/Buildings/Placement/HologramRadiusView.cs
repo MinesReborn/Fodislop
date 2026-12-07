@@ -13,8 +13,11 @@ namespace Kern.Game.Entities.Buildings.Placement
     /// IterateCircle: целые dx²+dy² ≤ radius²), плюс обводка — рёбра по границам
     /// между закрашенной и пустой клеткой, повторяющие пиксельный контур заливки.
     /// Заливка и обводка — два сабмеша одного меша с двумя материалами (Unity
-    /// допускает только один MeshFilter на объекте). Все вершины в мировых
-    /// координатах с тем же Z, что и у остального превью, — над клетками.
+    /// допускает только один MeshFilter на объекте). Данные клеток приходят в
+    /// мировых координатах, но вершины пишутся в локальном пространстве объекта
+    /// (InverseTransformPoint): меш рендерится в локальных координатах, и без
+    /// перевода вершины объекта под трансформом здания сдвигались бы на его
+    /// позицию. У голограммы (корень визуальных эффектов) перевод тождественен.
     /// Меш перерисывается при смене якорной клетки.
     /// </summary>
     public sealed class HologramRadiusView : MonoBehaviour
@@ -133,12 +136,13 @@ namespace Kern.Game.Entities.Buildings.Placement
             _fillTriangles.Clear();
             foreach (Vector2Int cell in cells)
             {
-                Vector3 center = WorldCoordinateConverter.ServerToUnityPos(cell.x, cell.y, worldHeight, z);
+                Vector3 center = transform.InverseTransformPoint(
+                    WorldCoordinateConverter.ServerToUnityPos(cell.x, cell.y, worldHeight, z));
                 int baseIndex = _vertices.Count;
-                _vertices.Add(new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, z));
-                _vertices.Add(new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, z));
-                _vertices.Add(new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, z));
-                _vertices.Add(new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, z));
+                _vertices.Add(new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, center.z));
+                _vertices.Add(new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, center.z));
+                _vertices.Add(new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, center.z));
+                _vertices.Add(new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, center.z));
                 _fillTriangles.Add(baseIndex);
                 _fillTriangles.Add(baseIndex + 1);
                 _fillTriangles.Add(baseIndex + 2);
@@ -157,38 +161,39 @@ namespace Kern.Game.Entities.Buildings.Placement
             float halfWidth = PlacementHologramCatalog.OutlineWidthUnits * 0.5f;
             foreach (Vector2Int cell in cells)
             {
-                Vector3 center = WorldCoordinateConverter.ServerToUnityPos(cell.x, cell.y, worldHeight, z);
+                Vector3 center = transform.InverseTransformPoint(
+                    WorldCoordinateConverter.ServerToUnityPos(cell.x, cell.y, worldHeight, z));
                 // Серверная Y растёт вниз, Unity Y — вверх: сосед по серверу
                 // y+1 находится ПОД клеткой, его общая грань — на center.y - 0.5.
                 if (!IsFilled(cell.x, cell.y + 1, worldWidth, worldHeight))
                 {
                     AddEdgeSegment(
-                        new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, z),
-                        new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, z),
+                        new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, center.z),
+                        new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, center.z),
                         new Vector3(0f, -halfWidth, 0f));
                 }
 
                 if (!IsFilled(cell.x, cell.y - 1, worldWidth, worldHeight))
                 {
                     AddEdgeSegment(
-                        new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, z),
-                        new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, z),
+                        new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, center.z),
+                        new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, center.z),
                         new Vector3(0f, halfWidth, 0f));
                 }
 
                 if (!IsFilled(cell.x - 1, cell.y, worldWidth, worldHeight))
                 {
                     AddEdgeSegment(
-                        new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, z),
-                        new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, z),
+                        new Vector3(center.x - CellHalfSize, center.y - CellHalfSize, center.z),
+                        new Vector3(center.x - CellHalfSize, center.y + CellHalfSize, center.z),
                         new Vector3(-halfWidth, 0f, 0f));
                 }
 
                 if (!IsFilled(cell.x + 1, cell.y, worldWidth, worldHeight))
                 {
                     AddEdgeSegment(
-                        new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, z),
-                        new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, z),
+                        new Vector3(center.x + CellHalfSize, center.y - CellHalfSize, center.z),
+                        new Vector3(center.x + CellHalfSize, center.y + CellHalfSize, center.z),
                         new Vector3(halfWidth, 0f, 0f));
                 }
             }
