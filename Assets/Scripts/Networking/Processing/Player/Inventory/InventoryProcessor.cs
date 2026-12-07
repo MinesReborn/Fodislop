@@ -83,8 +83,6 @@ public sealed class InventoryProcessor :
     /// за нулём блок эффекта на проводе не пишется.
     /// </summary>
     private static ItemPlacement ToPlacement(ItemMetadataEntry entry) => new(
-        entry.DX,
-        entry.DY,
         entry.Distance,
         entry.AnchorX,
         entry.AnchorY,

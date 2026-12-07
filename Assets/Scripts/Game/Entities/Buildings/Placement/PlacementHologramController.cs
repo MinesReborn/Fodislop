@@ -18,13 +18,14 @@ namespace Kern.Game.Entities.Buildings.Placement;
 
 /// <summary>
 /// Превью установки предмета (голограмма). Пока в инвентаре выбран
-/// устанавливаемый предмет: спрайт здания (канвас арта ровно DX×DY клеток
-/// с контентом на клетках футпринта) и/или круг радиуса (бомбы, пушка) —
-/// следует за позицией и направлением игрока каждый тик.
+/// устанавливаемый предмет: спрайт здания (канвас арта размером сетки
+/// футпринта, контент на клетках футпринта) и/или круг радиуса (бомбы,
+/// пушка) — следует за позицией и направлением игрока каждый тик.
 /// Все данные — из каталога предметов (<see cref="IItemPlacementState"/>):
-/// сетка футпринта с якорем и эффект поражения (радиус в полуклетках,
-/// граница квадрата, дистанция центра). Вид превью выводится из этих данных;
-/// цвета и путь к спрайтам — <see cref="PlacementHologramCatalog"/>.
+/// якорь сетки и эффект поражения (радиус в полуклетках, граница квадрата,
+/// дистанция центра); размеры канваса — из самого арта. Вид превью выводится
+/// из наличия спрайта и эффекта; цвета и путь к спрайтам —
+/// <see cref="PlacementHologramCatalog"/>.
 /// </summary>
 public sealed class PlacementHologramController : ITickable, IDisposable
 {
@@ -96,18 +97,24 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             return;
         }
 
-        // Вид превью и дистанция центра выводятся из данных каталога: геометрия
-        // и эффект приходят из ItemCatalogPacket при входе в мир. Нет ни того
-        // ни другого — сервер пометил предмет без превью.
-        if (!_placementState.TryGet(item, out ItemPlacement placement) ||
-            (!placement.IsPlaceable && placement.Effect is null))
+        if (!_placementState.TryGet(item, out ItemPlacement placement))
+        {
+            HideAll();
+            return;
+        }
+
+        // Превью живёт на спрайте (ставится) и/или круге эффекта (бомбы,
+        // пушка): нет ни загруженного арта, ни эффекта — показывать нечего.
+        EnsureSpriteLoaded(item);
+        _spriteCache.TryGetValue(item, out Sprite? sprite);
+        if (sprite == null && placement.Effect is null)
         {
             HideAll();
             return;
         }
 
         PlacementHologramCatalog.HologramKind kind = PlacementHologramCatalog.GetKind(
-            placement.IsPlaceable, placement.Effect);
+            sprite != null, placement.Effect);
         int anchorDistance = placement.EffectCenterDistance;
 
         Vector2Int anchorCell = player.Position +
@@ -123,11 +130,11 @@ public sealed class PlacementHologramController : ITickable, IDisposable
                 ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.BuildingWithRadius:
-                ShowBuilding(item, placement, anchorPosition);
+                ShowBuilding(placement, anchorPosition, sprite!);
                 ShowCircle(item, placement.Effect!.Value, anchorCell, z);
                 break;
             case PlacementHologramCatalog.HologramKind.Building:
-                ShowBuilding(item, placement, anchorPosition);
+                ShowBuilding(placement, anchorPosition, sprite!);
                 HideCircle();
                 break;
         }
@@ -181,39 +188,31 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             VisualSnapThresholdUnits * VisualSnapThresholdUnits;
     }
 
-    private void ShowBuilding(ItemType item, ItemPlacement placement, Vector3 anchorPosition)
+    private void ShowBuilding(ItemPlacement placement, Vector3 anchorPosition, Sprite sprite)
     {
-        EnsureSpriteLoaded(item);
-        if (_spriteCache.TryGetValue(item, out Sprite? sprite) && sprite != null)
+        if (_spriteView == null)
         {
-            if (_spriteView == null)
-            {
-                _spriteView = _sceneObjects.Create<HologramSpriteView>(
-                    "PlacementHologramSprite", RuntimeOwner.VisualEffects);
-            }
-
-            _spriteView.Show(sprite, CanvasPosition(placement, anchorPosition), PlacementHologramCatalog.SpriteAlpha);
-            return;
+            _spriteView = _sceneObjects.Create<HologramSpriteView>(
+                "PlacementHologramSprite", RuntimeOwner.VisualEffects);
         }
 
-        // Спрайта нет (не положен на сервер или ещё грузится) — превью здания
-        // не показывается: форму несёт только арт, клеточного фолбэка нет.
-        _spriteView?.Hide();
+        _spriteView.Show(sprite, CanvasPosition(sprite, placement, anchorPosition), PlacementHologramCatalog.SpriteAlpha);
     }
 
     /// <summary>
-    /// Позиция канваса голограммы: центр сетки футпринта DX×DY относительно
-    /// центра якорной клетки. Мир работает в юнитах «1 юнит = 1 клетка»
-    /// (см. ServerToUnityPos), поэтому смещение добавляется в клетках без
-    /// умножения. Канвас арта — ровно DX×DY клеток с контентом на клетках
-    /// футпринта, поэтому выравнивание углом <c>якорь − (AnchorX, AnchorY)</c>
-    /// эквивалентно совмещению центра канваса с центром сетки. Серверная Y
-    /// растёт вниз, Unity Y — вверх: по Y инвертируем.
+    /// Позиция канваса голограммы: центр сетки футпринта относительно центра
+    /// якорной клетки. Размеры сетки — из канваса арта (ровно Width×Height
+    /// клеток, контент на клетках футпринта), поэтому выравнивание углом
+    /// <c>якорь − (AnchorX, AnchorY)</c> эквивалентно совмещению центра
+    /// канваса с центром сетки. Мир работает в юнитах «1 юнит = 1 клетка»;
+    /// серверная Y растёт вниз, Unity Y — вверх: по Y инвертируем.
     /// </summary>
-    private static Vector3 CanvasPosition(ItemPlacement placement, Vector3 anchorPosition)
+    private static Vector3 CanvasPosition(Sprite sprite, ItemPlacement placement, Vector3 anchorPosition)
     {
-        float columnOffset = (placement.GridWidth - 1) * 0.5f - placement.AnchorX;
-        float rowOffset = (placement.GridHeight - 1) * 0.5f - placement.AnchorY;
+        int columns = Mathf.Max(1, sprite.texture.width / RenderingConstants.CELL_SIZE);
+        int rows = Mathf.Max(1, sprite.texture.height / RenderingConstants.CELL_SIZE);
+        float columnOffset = (columns - 1) * 0.5f - placement.AnchorX;
+        float rowOffset = (rows - 1) * 0.5f - placement.AnchorY;
         return anchorPosition + new Vector3(columnOffset, -rowOffset);
     }
 

@@ -15,24 +15,19 @@ public readonly record struct ItemEffect(
 
 /// <summary>
 /// Данные превью установки предмета из каталога предметов
-/// (<c>ItemCatalogPacket</c>): размер сетки футпринта (DX = ширина,
-/// DY = высота), дистанция якорной клетки от игрока по взгляду и якорь
-/// внутри сетки (AnchorX/AnchorY). Голограмма — канвас арта ровно DX×DY
-/// клеток с контентом на клетках футпринта; клиент прикладывает его углом
-/// в <c>якорь − (AnchorX, AnchorY)</c>. Признак неустанавливаемого
-/// предмета — нулевая геометрия (серверная конвенция); эффект при этом
-/// может быть (бомбы ставятся в клетку перед игроком).
+/// (<c>ItemCatalogPacket</c>): дистанция якорной клетки от игрока по взгляду
+/// и якорь внутри сетки футпринта (AnchorX/AnchorY). Размеры сетки клиент
+/// берёт из канваса арта (ровно Width×Height клеток, контент на клетках
+/// футпринта), поэтому «предмет ставится» = спрайт-голограмма существует;
+/// признак по проводу — Distance = 0. Эффект при этом может быть у предметов
+/// и без спрайта (бомбы ставятся в клетку перед игроком).
 /// </summary>
 public readonly record struct ItemPlacement(
-    int GridWidth,
-    int GridHeight,
     int AnchorDistance,
     int AnchorX,
     int AnchorY,
     ItemEffect? Effect)
 {
-    public bool IsPlaceable => GridWidth > 0 && GridHeight > 0;
-
-    /// <summary>Дистанция центра превью от игрока: у ставящихся предметов это якорная клетка, у бомб — клетка перед игроком.</summary>
-    public int EffectCenterDistance => IsPlaceable ? AnchorDistance : Effect?.CenterDistance ?? 0;
+    /// <summary>Дистанция центра превью от игрока: у ставящихся предметов это якорная клетка (Distance &gt; 0), у бомб — CenterDistance эффекта.</summary>
+    public int EffectCenterDistance => AnchorDistance > 0 ? AnchorDistance : Effect?.CenterDistance ?? 0;
 }

@@ -47,7 +47,7 @@ internal static class PlacementHologramCatalog
         /// <summary>Превью не показывается.</summary>
         None,
 
-        /// <summary>Спрайт здания, пока спрайта нет — клеточный фолбэк.</summary>
+        /// <summary>Спрайт здания (канвас размером сетки футпринта).</summary>
         Building,
 
         /// <summary>Только круг радиуса (бомбы).</summary>
@@ -58,10 +58,10 @@ internal static class PlacementHologramCatalog
     }
 
     // Вид превью выводится из данных каталога, а не из перечня предметов:
-    // геометрия установки есть, эффекта нет — обычный пак; эффекта нет и
-    // геометрии нет — превью скрыто; эффект без геометрии — бомба (только
-    // круг); эффект вместе с геометрией — пак с кругом поражения (пушка).
-    public static HologramKind GetKind(bool isPlaceable, ItemEffect? effect) => (isPlaceable, effect is not null) switch
+    // спрайт загружен (предмет ставится), эффекта нет — обычный пак; эффекта
+    // нет и спрайта нет — превью скрыто; эффект без спрайта — бомба (только
+    // круг); эффект вместе со спрайтом — пак с кругом поражения (пушка).
+    public static HologramKind GetKind(bool spriteLoaded, ItemEffect? effect) => (spriteLoaded, effect is not null) switch
     {
         (true, true) => HologramKind.BuildingWithRadius,
         (false, true) => HologramKind.Radius,

@@ -215,17 +215,15 @@ public class InventoryProcessorTests
         _processor.Process(new ItemCatalogPacket(
         [
             new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc",
-                DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
+                Distance: 0, AnchorX: 0, AnchorY: 0,
                 RadiusHalfCells: 0, DiffCells: 0, CenterDistance: 0),
             new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc",
-                DX: 3, DY: 3, Distance: 2, AnchorX: 1, AnchorY: 1,
+                Distance: 2, AnchorX: 1, AnchorY: 1,
                 RadiusHalfCells: 40, DiffCells: 20, CenterDistance: 2),
         ]));
 
         Assert.AreEqual("Ремонт", _model.GetItem(ItemType.Rem)?.Name);
         Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
-        Assert.IsTrue(gun.IsPlaceable);
-        Assert.AreEqual(3, gun.GridWidth);
         Assert.AreEqual(2, gun.AnchorDistance);
         Assert.AreEqual(1, gun.AnchorX);
         Assert.AreEqual(1, gun.AnchorY);
@@ -245,12 +243,11 @@ public class InventoryProcessorTests
         _processor.Process(new ItemCatalogPacket(
         [
             new ItemMetadataEntry(ItemType.PlasmBomb, "Плазменная бомба", "desc",
-                DX: 0, DY: 0, Distance: 0, AnchorX: 0, AnchorY: 0,
+                Distance: 0, AnchorX: 0, AnchorY: 0,
                 RadiusHalfCells: 7, DiffCells: 3, CenterDistance: 1),
         ]));
 
         Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
-        Assert.IsFalse(placement.IsPlaceable);
         Assert.That(placement.Effect, Is.Not.Null);
         Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
         Assert.AreEqual(3, placement.Effect.Value.DiffCells);
