@@ -114,6 +114,14 @@
 
             <!-- Левый низ: автокопание, программатор -->
             <ui:VisualElement class="col-bottom" picking-mode="Ignore">
+                <!-- Дружественный огонь: свои пушки с «и своим» бьют игрока (клавиша L) — качаться под обстрелом -->
+                <ui:Button name="FriendlyFireButton" class="toggle" tooltip="hud.tooltip.friendly_fire" picking-mode="Position">
+                    <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
+                        <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="FriendlyFireLabel" class="toggle__label" text="hud.friendly_fire" picking-mode="Ignore" />
+                    <ui:Label name="FriendlyFireKey" class="kbd" text="L" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="AutoDigButton" class="toggle" tooltip="hud.tooltip.autodig" picking-mode="Position">
                     <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
                         <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />

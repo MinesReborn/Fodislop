@@ -40,6 +40,9 @@ public sealed class PlayerHUDPopups
     public void Initialize(VisualElement root)
     {
         Debug.Log("[PlayerHUD] Popups.Initialize: привязываю кнопки.");
+        // «Респаун» — серверный диалог возврата: кнопка шлёт SuicidePacket,
+        // сервер (Session.RespawnHandler) открывает окно «Возвращение на
+        // респаун» — смерть на привязанной точке или сброс до федеральной.
         Button respawnButton = root.Q<Button>("RespawnButton") ??
             throw new InvalidOperationException("[PlayerHUD] RespawnButton is missing from PlayerHUD.uxml.");
         respawnButton.clicked += () => _sendSuicide(new SuicidePacket());

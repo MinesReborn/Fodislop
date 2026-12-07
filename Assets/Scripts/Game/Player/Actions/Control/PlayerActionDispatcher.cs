@@ -160,6 +160,11 @@ internal sealed class PlayerActionDispatcher
             _networkService?.SendAction(new ToggleAutoDigPacket());
         }
 
+        if (_input.WantsToToggleFriendlyFire)
+        {
+            _networkService?.SendAction(new ToggleFriendlyFirePacket());
+        }
+
         if (_input.WantsToGeo)
         {
             _networkService?.SendAction(new GeoPacket());

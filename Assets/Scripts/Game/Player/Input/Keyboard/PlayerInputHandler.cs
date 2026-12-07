@@ -42,6 +42,11 @@ namespace Kern.Game.Player.Input
                 _clientConfig?.Config.Interface.KeyAutoDig, Key.E)) ||
              (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame));
 
+        public bool WantsToToggleFriendlyFire =>
+            !InputIntercepted &&
+            WasPressedThisFrame(ConfiguredKey(
+                _clientConfig?.Config.Interface.KeyFriendlyFire, Key.L));
+
         public bool WantsToGeo =>
             !InputIntercepted &&
             (ConsumeTouchAction(ref _touchGeo) || WasPressedThisFrame(ConfiguredKey(

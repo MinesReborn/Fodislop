@@ -307,7 +307,7 @@ namespace Kern.UI.Settings
                 throw new InvalidOperationException(
                     "[PauseMenu] Resources/UI/Settings/Pause/Templates/PauseMenu.uxml is required.");
             PauseMenuViewState view = new PauseMenuViewBuilder(_mainMenuNavigation, _loc)
-                .Build(template, root, CloseMenu, OpenSettings, OpenHotkeys);
+                .Build(template, root, CloseMenu, OpenSettings);
 
             _menuTree = view.MenuTree;
             _menuPanel = view.MenuPanel;
@@ -421,15 +421,6 @@ namespace Kern.UI.Settings
             }
 
             _settings?.Open();
-        }
-
-        // «Горячие клавиши» — серверное окно клавиш: привязки цифр 1–9 и 0 хранит
-        // и исполняет сервер, клиент только пересылает цифру.
-        // Пауза закрывается — окно сервера блокирует ввод, и Escape гасит уже его.
-        private void OpenHotkeys()
-        {
-            CloseMenu();
-            _networkService.Send(new OpenSettingsClickPacket());
         }
 
         private void OnSettingsClosed()

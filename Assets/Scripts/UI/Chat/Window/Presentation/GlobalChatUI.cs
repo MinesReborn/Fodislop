@@ -54,6 +54,8 @@ namespace Kern.UI.Chat
         // только по явному запросу (_chatListRequested), входное объявление его
         // не открывает.
         private GlobalChatChannelPresenter _channels = null!;
+        // Пикер цвета сообщений: поповер со свотчами у поля ввода
+        private GlobalChatColorPresenter? _colors;
 
         protected void Start()
         {
@@ -82,7 +84,7 @@ namespace Kern.UI.Chat
                 _messages,
                 () => _view,
                 () => _channels.ActiveTag,
-                () => _channels.CloseChatListPopup());
+                ClosePopups);
             _channels = new GlobalChatChannelPresenter(
                 _chatEvents,
                 _networkService,
@@ -91,6 +93,11 @@ namespace Kern.UI.Chat
                 () => _visibility.IsOpen,
                 muted => _mutePresenter.RefreshControls(muted),
                 () => _muteTracker.IsMuted);
+            _colors = new GlobalChatColorPresenter(
+                _networkService,
+                _loc,
+                _clientConfig,
+                _channels.CloseChatListPopup);
             _mutePresenter = new GlobalChatMutePresenter(
                 _muteTracker,
                 _loc,
@@ -262,7 +269,16 @@ namespace Kern.UI.Chat
             _view?.Tree.RemoveFromHierarchy();
             _messages.Detach();
             _mutePresenter.UnbindView();
+            _colors?.UnbindView();
             _view = null;
+        }
+
+        // Оба поповера закрываются вместе: при сворачивании чата (ClosePopups
+        // зовёт контроллер видимости) и при открытии соседнего
+        private void ClosePopups()
+        {
+            _channels.CloseChatListPopup();
+            _colors?.CloseColorPop();
         }
 
         private void ApplyChatConfig()
@@ -339,6 +355,7 @@ namespace Kern.UI.Chat
             UILocalizer.Apply(tree, _loc);
             _view = new ChatViewElements(tree, _loc);
             _channels.BindView(_view);
+            _colors?.BindView(_view);
             _mutePresenter.BindView(_view);
 
             if (_doc != null && _view.Panel != null)
@@ -371,7 +388,12 @@ namespace Kern.UI.Chat
             }
 
             _view.BindActions(
-                _channels.ToggleChatList,
+                () =>
+                {
+                    // Список каналов и пикер цвета взаимоисключающие
+                    _colors?.CloseColorPop();
+                    _channels.ToggleChatList();
+                },
                 () => _visibility.Set(GlobalChatVisibilityController.Mode.Peek),
                 () => _visibility.Set(GlobalChatVisibilityController.Mode.Open));
 

@@ -171,6 +171,7 @@ public sealed class PacketHandler : IStartable, IDisposable
         On<MaxDepthPacket>(_playerStats.Process);
 
         On<AutoMineStatePacket>(_playerInfo.Process);
+        On<FriendlyFireStatePacket>(_playerInfo.Process);
         On<SkillProgressPacket>(_playerStats.Process);
         On<TeleportPacket>(_playerInfo.Process);
         On<ChatMessageListPacket>(_chat.Process);

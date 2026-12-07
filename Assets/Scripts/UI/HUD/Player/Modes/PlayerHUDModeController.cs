@@ -17,6 +17,7 @@ internal sealed class PlayerHUDModeController : IDisposable
     private readonly INetworkService? _networkService;
 
     private Button? _autoDigButton;
+    private Button? _friendlyFireButton;
 
     public PlayerHUDModeController(ILocalPlayerState localPlayer, ILocalizationService loc, INetworkService? networkService = null)
     {
@@ -33,12 +34,20 @@ internal sealed class PlayerHUDModeController : IDisposable
 
         Tooltip.AttachTo(_autoDigButton, () => _loc.Get("hud.tooltip.autodig"), tooltip);
 
+        _friendlyFireButton = root.Q<Button>("FriendlyFireButton") ??
+            throw new InvalidOperationException("[PlayerHUD] FriendlyFireButton is missing from PlayerHUD.uxml.");
+        _friendlyFireButton.clicked += ToggleFriendlyFire;
+
+        Tooltip.AttachTo(_friendlyFireButton, () => _loc.Get("hud.tooltip.friendly_fire"), tooltip);
+
         var player = _localPlayer.Current;
         if (player != null)
         {
             player.OnAutoDigChanged += UpdateAutoDigButton;
             UpdateAutoDigButton(player.AutoDig);
 
+            player.OnFriendlyFireChanged += UpdateFriendlyFireButton;
+            UpdateFriendlyFireButton(player.FriendlyFire);
         }
     }
 
@@ -54,8 +63,21 @@ internal sealed class PlayerHUDModeController : IDisposable
         }
     }
 
+    // Дружественный огонь: сервер флипает PlayerOwnClanAgression и подтверждает
+    // FriendlyFireStatePacket — бегунок встаёт по факту, как у автокопания.
+    public void ToggleFriendlyFire()
+    {
+        var player = _localPlayer.Current;
+        if (player != null)
+        {
+            _networkService?.SendAction(new ToggleFriendlyFirePacket());
+        }
+    }
+
     // Подпись постоянная («Автокопание»), состояние — бегунок переключателя (макет: .toggle[aria-pressed])
     public void UpdateAutoDigButton(bool enabled) => _autoDigButton?.EnableInClassList("is-on", enabled);
+
+    public void UpdateFriendlyFireButton(bool enabled) => _friendlyFireButton?.EnableInClassList("is-on", enabled);
 
     public void Dispose()
     {
@@ -63,6 +85,7 @@ internal sealed class PlayerHUDModeController : IDisposable
         if (player != null)
         {
             player.OnAutoDigChanged -= UpdateAutoDigButton;
+            player.OnFriendlyFireChanged -= UpdateFriendlyFireButton;
         }
     }
 }

@@ -40,6 +40,7 @@ public sealed class PlayerHUDUxmlContractTests
         "GeologyCountLabel",
         "GeologyLabel",
         "StatusPanel",
+        "FriendlyFireButton",
         "AutoDigButton",
         "MobileControls",
         "MobileMovePad",
@@ -107,6 +108,7 @@ public sealed class PlayerHUDUxmlContractTests
         "FaqButton",
         "MConsoleButton",
         "SysMenuButton",
+        "FriendlyFireButton",
         "AutoDigButton",
 
     };

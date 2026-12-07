@@ -422,6 +422,25 @@ namespace Kern.Game.Player.Movement
             remove => _movementOptions.AutoDigChanged -= value;
         }
 
+        private bool _friendlyFire;
+
+        public bool FriendlyFire
+        {
+            get => _friendlyFire;
+            set
+            {
+                if (_friendlyFire == value)
+                {
+                    return;
+                }
+
+                _friendlyFire = value;
+                OnFriendlyFireChanged?.Invoke(value);
+            }
+        }
+
+        public event Action<bool>? OnFriendlyFireChanged;
+
         public bool IgnoreCollision
         {
             get => _movementOptions.IgnoreCollision;

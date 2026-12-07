@@ -201,8 +201,15 @@ if (new URLSearchParams(location.search).get('embed')) document.documentElement.
         <ul class="chat-list" id="chatList" hidden></ul>
         <form class="chat-form" id="chatForm" autocomplete="off">
           <input id="chatInput" class="chat-input" placeholder="Напишите сообщение…" maxlength="200">
+          <!-- Цвет сообщений: поповер со свотчами палитры (Account.ChatColor); выбор красит ник и текст -->
+          <button type="button" class="icon-btn chat-color-btn" id="chatColorBtn" title="Цвет сообщений" aria-expanded="false"><svg><use href="#i-palette"/></svg></button>
           <button type="submit" class="icon-btn chat-send compact-only" title="Отправить"><svg><use href="#i-send"/></svg></button>
         </form>
+        <div class="chat-color-pop" id="chatColorPop" hidden>
+          <div class="chat-color-pop__title">Цвет сообщений</div>
+          <div class="chat-color-pop__grid" id="chatColorGrid"></div>
+          <div class="chat-color-pop__preview" id="chatColorPreview" hidden></div>
+        </div>
       </aside>
 
       <div class="hud-body">
@@ -1025,6 +1032,7 @@ if (new URLSearchParams(location.search).get('embed')) document.documentElement.
     <symbol id="i-shift" viewBox="0 0 24 24"><path d="M12 4l7 8h-4v7H9v-7H5z"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a1.5 1.5 0 0 1 0-3h6a3 3 0 0 0 3-3c0-3.9-4-7-9-7Z"/><path d="M7.5 10.5h.01M12 7.5h.01M16.5 9.5h.01"/></symbol>
     <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6M20 6v12"/></symbol>
   </defs>
 </svg>
