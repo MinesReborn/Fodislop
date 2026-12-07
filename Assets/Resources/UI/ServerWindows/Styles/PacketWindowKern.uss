@@ -261,6 +261,19 @@
     display: none;
 }
 
+/* ── Форма кнопки (Button.Shape = "notched"): силуэт со срезом правого
+   верхнего угла рисует KernVector (дефолт среза 8 — в коде), заливка и
+   рамка приходят из Style пакета через SetShapeDecoration. Базового цвета
+   в USS нет — без Style форма остаётся без заливки, по контракту.
+   Наведение и нажатие — скин: --shape-color задают правила ниже, KernVector
+   в этих состояниях не перекрывает их заливкой пакета. ── */
+.packet-window--kern .packet-window-action--notched:hover {
+    --shape-color: var(--signal-hover);
+}
+
+.packet-window--kern .packet-window-action--notched:active {
+    --shape-color: rgb(209, 74, 25);
+}
 /* ── Ползунок макета (таблица кристаллов маркета): дорожка 6 px по центру
    ячейки с костяной заливкой пройденной части, ручка — костяной прямоугольник
    8×14 без скруглений (visual/kern-ui micro.css .range). Размер и вертикальное

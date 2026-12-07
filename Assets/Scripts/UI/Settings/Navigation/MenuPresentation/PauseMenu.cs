@@ -23,6 +23,7 @@ using VContainer;
 using Kern.Rendering.Display;
 using Kern.UI.Input;
 using Kern.UI.Localization;
+using Kern.UI.Map;
 using Kern.UI.Screens;
 using Kern.UI.ServerWindows;
 
@@ -72,6 +73,8 @@ namespace Kern.UI.Settings
         private IPlayerStats _playerStats = null!;
         [Inject]
         private TouchCommands _touchCommands = null!;
+        [Inject]
+        private MapModeState _mapModeState = null!;
         private bool _touchSubscribed;
 
         protected void Start()
@@ -87,8 +90,17 @@ namespace Kern.UI.Settings
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 // Escape в открытом чате принадлежит чату, даже если его
-                // Update в этом кадре ещё не выполнялся.
-                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsEscapeConsumedThisFrame))
+                // Update в этом кадре ещё не выполнялся. Печать в другом текстовом
+                // поле HUD (имя метки карты) — тоже не повод открывать паузу.
+                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsTextInputFocused || _uiInput.IsEscapeConsumedThisFrame))
+                {
+                    return;
+                }
+
+                // Открытая карта мира забирает Escape себе — гасит карту или её
+                // контекстное меню, — каким бы ни был порядок Update. Поверх карты
+                // может стоять серверное окно: его Escape по-прежнему закрывает.
+                if (!_isOpen && _mapModeState.IsOpen && !TryDismissServerModal())
                 {
                     return;
                 }
@@ -295,7 +307,7 @@ namespace Kern.UI.Settings
                 throw new InvalidOperationException(
                     "[PauseMenu] Resources/UI/Settings/Pause/Templates/PauseMenu.uxml is required.");
             PauseMenuViewState view = new PauseMenuViewBuilder(_mainMenuNavigation, _loc)
-                .Build(template, root, CloseMenu, OpenSettings, OpenHotkeys);
+                .Build(template, root, CloseMenu, OpenSettings);
 
             _menuTree = view.MenuTree;
             _menuPanel = view.MenuPanel;
@@ -409,15 +421,6 @@ namespace Kern.UI.Settings
             }
 
             _settings?.Open();
-        }
-
-        // «Горячие клавиши» — серверное окно клавиш: привязки цифр 1–9 и 0 хранит
-        // и исполняет сервер, клиент только пересылает цифру.
-        // Пауза закрывается — окно сервера блокирует ввод, и Escape гасит уже его.
-        private void OpenHotkeys()
-        {
-            CloseMenu();
-            _networkService.Send(new OpenSettingsClickPacket());
         }
 
         private void OnSettingsClosed()

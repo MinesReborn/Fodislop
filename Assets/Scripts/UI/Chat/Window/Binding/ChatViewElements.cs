@@ -38,6 +38,15 @@ internal sealed class ChatViewElements
 
     public ScrollView? ChatListScroll { get; }
 
+    // Цвет сообщений: кнопка у поля ввода и поповер со свотчами
+    public Button? ColorButton { get; }
+
+    public VisualElement? ColorPop { get; }
+
+    public VisualElement? ColorGrid { get; }
+
+    public Label? ColorPreview { get; }
+
     public ChatInputBlinker? Blinker { get; }
 
     public ChatViewElements(VisualElement tree, ILocalizationService? loc)
@@ -68,6 +77,10 @@ internal sealed class ChatViewElements
         ScrollView = tree.Q<ScrollView>("ChatScroll");
         InputField = tree.Q<TextField>("ChatInput");
         ChatListScroll = tree.Q<ScrollView>("ChatListScroll");
+        ColorButton = tree.Q<Button>("ChatColorButton");
+        ColorPop = tree.Q<VisualElement>("ChatColorPop");
+        ColorGrid = tree.Q<VisualElement>("ChatColorGrid");
+        ColorPreview = tree.Q<Label>("ChatColorPreview");
 
         var internalInput = InputField != null
             ? InputField.Q<VisualElement>(className: "unity-text-field__input")

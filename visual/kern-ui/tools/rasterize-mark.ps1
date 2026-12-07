@@ -1,3 +1,5 @@
+﻿param([string]$OutDir = "")
+
 Add-Type -AssemblyName System.Drawing
 
 # Растр знака Kern из visual/kern-ui/img/brand/mark.svg (viewBox 0 0 64 64).
@@ -50,7 +52,12 @@ foreach ($t in $ticks) {
 }
 
 $g.Dispose()
-$out = "C:\Users\Melon\Desktop\NewMinesServer\MinesServer\assets\UI\brand\mark.png"
+if ([string]::IsNullOrWhiteSpace($OutDir)) {
+    $OutDir = Join-Path $PSScriptRoot "out"
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    Write-Host "OutDir not set - writing to $OutDir"
+}
+$out = Join-Path $OutDir "mark.png"
 $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 Write-Host "saved $out"

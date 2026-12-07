@@ -180,7 +180,7 @@ public sealed class PacketUIWarmup : IStartable
                     OnClickContext = "warmup",
                     AttachedProperties =
                     [
-                        new StringPairPacket(AttachedPropertyKeys.ButtonVariant, "primary"),
+                        new StringPairPacket(AttachedPropertyKeys.ButtonShape, ButtonShapeValues.Notched),
                         new StringPairPacket(AttachedPropertyKeys.DockPanelDock, "Left"),
                     ],
                 },

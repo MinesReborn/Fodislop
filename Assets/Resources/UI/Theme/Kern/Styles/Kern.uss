@@ -425,3 +425,42 @@
 .unity-scroll-view .unity-scroller--vertical .unity-base-slider__dragger-border {
     display: none;
 }
+
+/* ── Контекстное меню у курсора (systems.css .kmenu): колодец, рамка вторичного, строки 32 px ── */
+.kmenu {
+    background-color: var(--well-solid);
+    border-width: 1px;
+    border-color: var(--ash);
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.kmenu-item {
+    min-height: 32px;
+    padding: 0 16px 0 24px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--mist);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+}
+
+.kmenu-item:hover {
+    background-color: var(--plate-hover);
+    color: var(--bone);
+}
+
+/* Разрушительное действие — опасностью, как кнопка «Удалить» */
+.kmenu-item.is-danger {
+    color: var(--danger);
+}
+
+.kmenu-item.is-danger:hover {
+    color: var(--danger-hover);
+}

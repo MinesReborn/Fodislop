@@ -7,7 +7,15 @@
 /MinesServer.Utils
 /.kilo
 opencode.json
-/docs/lighting-research/*.pdf
+/docs
+/visual
+
+# Заглушки Dummy-окон: классы удалены (66afc5ceb), но upstream их трекает,
+# и каждый синк приносит папки заново — Unity плодит для них .meta.
+# Игнор скрывает только неприкреплённый мусор; если синк принесёт
+# трекаемые .cs, они по-прежнему будут видны в статусе.
+Assets/Scripts/Networking/Dummy/
+Assets/Scripts/Networking/Dummy.meta
 
 # Вывод сборки, кэши и служебные каталоги. Привязаны к корню намеренно:
 # непривязанные [Dd]ebug/ съедали Packages/.../Shaders/Debug и

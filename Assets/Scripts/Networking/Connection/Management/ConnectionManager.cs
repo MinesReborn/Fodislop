@@ -32,7 +32,8 @@ namespace Kern.Networking.Connection
         public bool IsConnected => Connection != null && Connection.ConnectionStatus == ConnectionStatus.Connected;
         public bool IsAutoReconnecting => _shouldAutoReconnect;
         public bool IsWorldStartupPending => _isWorldStartupPending;
-        public bool IsDummy => Connection is IDummyConnection;
+        // Активный транспорт принимает запросы регионов мира: Dummy-сервер тестового
+        // стриминга принимал, реальный — нет (чанки приходят сами вокруг игрока).
         public bool CanRequestWorldRegion => IsConnected && Connection is IWorldRegionRequester;
 
         public void RequestWorldRegion(string worldCodeName, RectInt serverRegion)
@@ -67,8 +68,6 @@ namespace Kern.Networking.Connection
         [Inject]
         private IGameTokenStore _tokens = null!;
 
-        [Inject]
-        private IDummyConnection _dummyConnection = null!;
         [Inject]
         private ConnectionTransportFactory _transportFactory = null!;
 
@@ -173,13 +172,8 @@ namespace Kern.Networking.Connection
                 Connection.OnConnected -= OnConnected;
                 Connection.OnDisconnected -= OnDisconnected;
 
-                // DummyConnection — синглтон Bootstrap и переиспользуется на
-                // следующем подключении; Dispose закрыл бы его состояние мира
-                // навсегда. Освобождается только одноразовый сокетный транспорт.
-                if (!ReferenceEquals(Connection, _dummyConnection))
-                {
-                    (Connection as IDisposable)?.Dispose();
-                }
+                // Одноразовый сокетный транспорт освобождается перед новым подключением.
+                (Connection as IDisposable)?.Dispose();
 
                 Connection = null;
             }
@@ -261,23 +255,11 @@ namespace Kern.Networking.Connection
 
         public void TriggerDisconnect(string reason)
         {
-            if (Connection is IDummyConnection dummy)
-            {
-                dummy.TriggerDisconnect(reason);
-                return;
-            }
-
             HandleServerDisconnect(reason);
         }
 
         public void TriggerReconnect(string reason)
         {
-            if (Connection is IDummyConnection dummy)
-            {
-                dummy.TriggerReconnect(reason);
-                return;
-            }
-
             Disconnect();
         }
 
@@ -456,9 +438,9 @@ namespace Kern.Networking.Connection
 
             ClearPendingPackets();
 
-            // Detach before forgetting the transport. DummyConnection is reused
-            // on the next attempt; retaining these handlers delivers every
-            // packet and lifecycle event multiple times after reconnecting.
+            // Detach before forgetting the transport: retaining these handlers
+            // would deliver every packet and lifecycle event multiple times
+            // after reconnecting.
             if (Connection != null)
             {
                 Connection.OnReceived -= OnReceived;

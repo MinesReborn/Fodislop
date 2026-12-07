@@ -40,6 +40,7 @@ public sealed class PlayerHUDUxmlContractTests
         "GeologyCountLabel",
         "GeologyLabel",
         "StatusPanel",
+        "FriendlyFireButton",
         "AutoDigButton",
         "MobileControls",
         "MobileMovePad",
@@ -77,7 +78,17 @@ public sealed class PlayerHUDUxmlContractTests
         "WorldMapCoords",
         "WorldMapScale",
         "WorldMapMarkButton",
-        "WorldMapMarkPin",
+        "WorldMapNotice",
+        "WorldMapSide",
+        "WorldMapLayerMarks",
+        "WorldMapLayerBuildings",
+        "WorldMapLayerTeleportLines",
+        "WorldMapLayerGunRadii",
+        "WorldMapPlaces",
+        "WorldMapMarkEditor",
+        "WorldMapMarkName",
+        "WorldMapMarkConfirmButton",
+        "WorldMapMarkDeleteButton",
     };
 
     // Элементы, которые код HUD запрашивает как Q<Button> с throw при отсутствии:
@@ -97,6 +108,7 @@ public sealed class PlayerHUDUxmlContractTests
         "FaqButton",
         "MConsoleButton",
         "SysMenuButton",
+        "FriendlyFireButton",
         "AutoDigButton",
 
     };
@@ -163,6 +175,35 @@ public sealed class PlayerHUDUxmlContractTests
             Assert.That(typed, Is.Not.Null,
                 $"Element #{buttonName} must be a ui:Button in PlayerHUD.uxml: " +
                 "PlayerHUDView queries it as Q<Button> and throws on mismatch.");
+        }
+    }
+
+    // Боковая панель карты (WorldMapSidePanel) запрашивает эти элементы как Q<Toggle>,
+    // Q<TextField> и Q<Button> с throw при отсутствии — как HUD-кнопки выше.
+    private static readonly (string Name, System.Type Type)[] s_requiredMapControls =
+    {
+        ("WorldMapLayerMarks", typeof(Toggle)),
+        ("WorldMapLayerBuildings", typeof(Toggle)),
+        ("WorldMapLayerTeleportLines", typeof(Toggle)),
+        ("WorldMapLayerGunRadii", typeof(Toggle)),
+        ("WorldMapMarkName", typeof(TextField)),
+        ("WorldMapMarkConfirmButton", typeof(Button)),
+        ("WorldMapMarkDeleteButton", typeof(Button)),
+    };
+
+    [Test]
+    public void WorldMapSideControlsResolveAsTheirTypes()
+    {
+        VisualTreeAsset asset = Resources.Load<VisualTreeAsset>("UI/HUD/Player/Templates/PlayerHUD");
+        Assert.That(asset, Is.Not.Null);
+
+        TemplateContainer tree = asset.CloneTree();
+
+        foreach ((string name, System.Type type) in s_requiredMapControls)
+        {
+            VisualElement? typed = tree.Q(name);
+            Assert.That(typed, Is.Not.Null, $"Element #{name} must exist in PlayerHUD.uxml");
+            Assert.That(typed, Is.InstanceOf(type), $"Element #{name} must be a {type.Name}: the map side panel queries it as such and throws on mismatch.");
         }
     }
 

@@ -155,21 +155,18 @@ Physical ownership and asmdefs are listed in `repository-map.md`. Contracts
 are module-local neutral APIs with asmrefs to `Kern.Contracts`; diagnostics
 implementation lives in `Kern.Diagnostics`, not in the contract assembly.
 Authoring texture categories are independent of published identities: the
-texture delivery catalog maps them explicitly and separates client-embedded
-textures from the local DummyWorld asset set. Online world assets still come
-from the server manifest.
+texture delivery catalog maps them explicitly and marks client-embedded
+textures `Embedded`. Online world assets come from the server manifest.
 
 ### Networking and caching
 
-Fresh configuration selects dummy/offline transport. Real transport uses the
-configured `ServerHost`/`ServerPort`; development defaults are `127.0.0.1:8090`
-and HTTP API port `5460` (`ClientConfigurationDefaults`). A public endpoint and
-an automated production-endpoint build gate are not supplied by those defaults.
+Configuration always selects the real transport using the configured
+`ServerHost`/`ServerPort`; defaults are `test.mines3.firetype.ru:9090` and HTTP
+API port `5460` (`ClientConfigurationDefaults`). A public endpoint and an
+automated production-endpoint build gate are not supplied by those defaults.
 
 Authentication is a menu flow. `MenuGate` handles sign-in and first-run
 onboarding on top of the initialized menu; `GameTokenStore` retains credentials.
-The dummy connection models the game server and does not act as an external
-identity provider.
 
 `WorldInit` supplies the world asset manifest for textures, sprites, and FMOD
 banks. `AssetManifestSynchronizer` verifies persistent files against the
@@ -187,10 +184,42 @@ world manifest.
 must not contain UI, scene managers, or player state. Packet logic belongs in
 `Networking/Processing/*` and updates models, gateways, and domain services.
 
-`DummyConnection` is the dummy transport. On each `Connect()` lifecycle it
-samples `IDummyScenarioSettings` and applies one scenario to that connection
-attempt: the default happy path, authentication rejection, disconnect during
-handshake, handshake timeout, or world-init timeout.
+### Protocol submodule workflow
+
+`MinesServerNetworking` is a git submodule shared with the server repository;
+both submodule pointers must reference a protocol commit the other side
+compiles against. Protocol edits are authored in the standalone
+clone (repo `LexmarKKK/MinesServerNetworking`, fork of `MinesReborn`), tested
+there (`MinesServer.Networking.Tests`), committed, and then both pointers move
+to that commit — never by editing submodule files in place. Packet code order
+is pinned by code-table tests: a code shift is a wire break, not a test
+problem. The `.gitmodules` URL may temporarily point to the fork while a
+pointer outruns `MinesReborn` (see the comment in `.gitmodules`); revert it
+once the protocol commit lands upstream.
+
+### Server windows (packet-driven UI)
+
+Server windows are server-authoritative packet trees: the server sends
+containers (`Canvas`, `DockPanel`, `Grid`, `ScrollViewer`), controls (`Text`,
+`Image`, dropdowns, sliders), attached properties (`AttachedPropertyKeys`:
+`Canvas.X/Y/Width/Height`, `Button.Shape`, `Text.Font`, `DockPanel.Dock`,
+`ServerWindow.Action`), and optional per-component `GUIStylePacket` `Style`
+(background/border/margins/padding, applied inline by `StyleApplicator` — it
+overrides the stylesheet, so set `Margin`/`Padding` explicitly when layout
+depends on them).
+
+`PacketUIBuilder.Build` resolves a component builder, applies styles, canvas
+geometry, and `ApplyButtonShape`. Button contract: `Button.Shape = "notched"`
+(`ButtonShapeValues.Notched`) draws the silhouette with a cut top-right
+corner; fill and border come from the packet `Style`, handed to
+`KernVector.SetShapeDecoration`; USS `:hover`/`:active` rules
+(`.packet-window-action--notched` in PacketWindowKern.uss) override the packet
+fill while the pointer is over the element. There is no `element is Button`
+gate: the server notches canvas buttons too. The legacy
+`Button.Variant`/"primary" key was removed from the protocol upstream — do not
+reintroduce it. New windows from design mockups follow the design-to-window
+pipeline; `C190` has no visual; `PlaceDeny` renders in the overlay batch
+(`PLACE_DENY_SORTING_ORDER`) so it stays visible over foreground rock.
 
 ### UI Toolkit
 
@@ -277,26 +306,64 @@ World data uses 32×32 chunks (`WorldGridDefaults.ChunkSize`). `MapStorage` rais
 `WorldInitPacket`. `WorldLayer<T>` provides
 disk streaming, an LRU RAM cache, RLE, append-only writes, and compaction.
 
-The client is loaded by a circle, not a square chunk window: `WorldLoadPolicy`
-(radius 64 cells; the circle re-centres once the player is 8 cells from its
-centre). Chunk storage stays as it is for server logic such as physics. The
-real server (MinesServer: `MapStreamer` + `MapResidency` in
-`Game/World/Streaming`, fed from `Player.SendMap` / `SendMapCell`) and the
-offline dummy server (`DummyMapStreamer` + `DummyClientResidency`) follow one
-contract: exactly the circle's visible cells, once each. Rock with `clientFog`
-(red and black rock) farther than the fog reach from open ground is darkness.
-The real server sends it as `Unloaded`, which also overwrites the map the
-client keeps on disk between sessions (`MapStorage`); the dummy skips it and
-marks a circle chunk without a single sent cell by one `Unloaded` cell. The
-dummy path is not used for this feature and is kept as is: its
-`DummyMapStreamer.CollectRects` loses the column offset of the second and later
-runs of a chunk row, so such regions arrive shifted left.
-Darkness therefore is the unloaded cell — not open ground for the fog and
-closed black by the screen pass. `TerrainResidencyProbe` waits for and requests
-only the chunks that intersect its load circle. Beyond the circle the client
-keeps what it received earlier in this or past sessions (the map file is the
-player's map memory, not a cache the server can clear); cell edits keep such
-cells current.
+The client requests residency for a circle, not a square chunk window:
+`WorldLoadPolicy` (radius 64 cells; the circle re-centres once the player is 8
+cells from its centre) is what the terrain renderer waits for through
+`TerrainResidencyProbe` (`RequestWorldRegion`). The server streams by a square
+chunk window: on world entry, chunk change, respawn, and teleport it sends the
+full 5×5 chunk window around the player's chunk as whole 32×32
+`MapRegionPacket` regions — every cell as stored, including fogged rock — plus
+robots within 65 cells and every pack of each chunk. Incremental single-cell
+and batched cell updates target the same audience. Fogged rock arrives with
+its real type; the rock fog is client presentation only.
+
+Darkness is the unloaded cell (type 0) — it is not open ground for the fog and
+is closed black by the screen pass. `TerrainResidencyProbe` waits for and
+requests only the chunks that intersect its load circle. Beyond the circle the
+client keeps what it received earlier in this or past sessions (the map file is
+the player's map memory, not a cache the server can clear); cell edits keep
+such cells current.
+
+### World map and minimap
+
+`MapRegionPacket` regions land in `MapStorage` (`WorldLayer<CellType>`: a
+per-world `.map` file on disk plus an LRU RAM cache; dirty chunks flush every
+five seconds). Everything ever received persists between sessions — the map
+file is the player's map memory. `MapRegionProcessor` → `SetRegion` raises
+`ChunkLoaded`/`CellChanged`/`RegionChanged`; both map surfaces render on those
+invalidations, throttled by `MinimapRefreshPolicy` (0.1 s) on the minimap.
+
+Both surfaces share `MapViewportRenderer`: visible chunks are packed CPU-side
+(`MapGpuChunkPacker`, 16×16 sub-chunks) and rasterized by `WorldMap.compute` —
+color = palette[cellType]; non-resident chunks and `Unloaded` paint the "no
+data" checkerboard. The palette is the client cells.json `mapColor`
+(`MapBlockColors`) with the server `CellConfigurationPacket.MapColor` stub as
+fallback (`MapCellConfigCatalog`). The zoom-out mip pyramid (`WorldMapMipSource`)
+scans the stored layer file, so it shows the same colors at range.
+
+Entities: known buildings come from `BuildingManager` (`IKnownBuildingsReader`)
+and render as a Painter2D layer (icons, teleport lines, gun radii —
+`WorldMapBuildingLayer`, toggles in `WorldMapSidePanel`); the minimap overlay
+draws the click path, building dots, and marks. Map entities have no fog
+filtering (see Fog of war).
+
+### Fog of war (clientFog)
+
+`clientFog`/`clientFogVisibility` are client-only cells.json flags (only
+`BlackRock` and `RedRock`; server config updates never overwrite them). Fog is
+a presentation of undug rock, not player visibility: open ground is any loaded
+cell without clientFog; unloaded cells are not ground — darkness is
+not-loaded. The terrain packs a `TypeFog` bit plus visibility quarters
+(`FogKeep`) per cell and a per-quad `FogData` word (distance to open ground in
+1/16 cells; the vertex stage searches the open-ground mask up to 6 blocks /
+7.75 cells). `TerrainRockFog.hlsl` renders the soft noise-driven edge; cell
+light halves per step along it.
+
+On the map, ClientFog types are painted `MapBlockColors.FogColor` (#06050a) —
+baked in `BuildPalette`, so the map does not reveal rock type or layout.
+Entities and marks are not fog-filtered. Any "players only see explored
+areas" feature requires new per-player explored state on the server and a
+design decision first.
 
 Terrain and lighting windows are separate caches. Terrain preserves the overlap
 when the streaming origin moves and builds only entered bands. Camera-dependent
@@ -419,15 +486,41 @@ Programs are session data; only `programmator.json` is persisted. ESC returns fr
 the grid to the program list, closes the list, or leaves the creation dialog only
 through its explicit close/cancel controls.
 
+### Server event playback
+
+The server sends visual (`VisualPacket`) and audio (`AudioPacket`) channels
+independently — an effect may have either or both. `ServerEventPlaybackManager`
+implements both services: visual packets queue while presentation is unstable
+and build on `Update`; queued packets always finish drawing (a teleport in the
+same batch must not drop a death effect). The effect→asset mapping is
+client-side (`Hurt`→Hurt, `Death`→Explosion, `TpIn`→Respio, `Volcano`→six
+smoke puffs, and so on). Bomb flavor arrives as a `VisualPacket` parameter
+`bombType` (plasma/proton/razor; plasma is the legacy default and the
+parameter is omitted for it). `PlaceDeny` draws its not-placeable marker in
+the overlay batch. Audio deduplicates same-event bursts within 40 ms; FMOD
+background muting drops sounds received while unfocused.
+
+### Inventory and placement hologram
+
+`SelectItemPacket` carries name/description plus placement geometry: grid
+size (`DX`/`DY`), anchor distance, anchor offset (`AnchorX`/`AnchorY`), the
+`CellTypes` dictionary (`PlacementCellType`, `DX*DY` entries), and an
+optional effect block (radius in half-cells, square bound, center distance).
+`InventoryProcessor` stores it as `ItemPlacement`;
+`PlacementHologramController` renders the sprite (centered on the footprint
+body), the cell fallback when no sprite exists, and effect radius circles.
+Not-placeable items carry zero geometry; bombs carry an effect without
+geometry (circle in front of the player). There is no client-side placement
+catalog anymore — geometry comes only from the packet.
+
 ## 5. Critical invariants
 
 1. Rendering waits for `MapStorage.IsReady` after `WorldInitPacket`.
-2. Dummy cell configurations exist before `WorldInitPacket`.
-3. Coordinate conversion preserves server top-left Y-down semantics.
-4. Manifest-delivered world assets are streamed/staged outside `Resources`;
+2. Coordinate conversion preserves server top-left Y-down semantics.
+3. Manifest-delivered world assets are streamed/staged outside `Resources`;
    `Resources` remains for assets intentionally loaded by runtime path.
-5. Lifecycle methods do not resolve containers.
-6. Window teardown tolerates a destroyed `UIDocument`; cleanup must not break
+4. Lifecycle methods do not resolve containers.
+5. Window teardown tolerates a destroyed `UIDocument`; cleanup must not break
    `OnDestroy`.
 7. Terrain animation speed is valid for a single frame; `FrameOffset = 0` is valid.
 8. Input blocking is only through `IInputBlocker`, and mouse conversion uses
@@ -455,8 +548,9 @@ A source-only lint result or compilation alone does not prove those checks ran.
 Dead-member counts are
 an architectural debt budget, not permission to add public dead APIs.
 
-PlayMode tests use `PlayModeHarness`, offline authentication, virtual input, and
-deterministic `IDummyClock`. Soak tests are separate from ordinary PlayMode runs.
+PlayMode tests use `PlayModeHarness` and virtual input. World-dependent suites
+that previously ran against the in-process dummy transport were removed with it;
+offline world simulation is no longer available to tests.
 `dotnet build` verifies syntax and types only; gameplay requires PlayMode or Unity
 MCP verification when explicitly authorized.
 
@@ -496,6 +590,12 @@ audit results do not establish that the current tree passed a check.
 
 ## Review log
 
+- **2026-12-06:** Added server windows (packet UI contract, `Button.Shape`),
+  protocol submodule workflow, world map/minimap pipeline, fog of war
+  (`clientFog`), server event playback, and inventory/hologram sections;
+  replaced the stale chunk-streaming paragraph (the server sends the 5×5
+  chunk window as whole regions — no `Game/World/Streaming`, fogged rock
+  arrives with its real type). Sections verified against source on this date.
 - **2026-11-08:** Rechecked scenes, startup phases, application/game service
   ownership, UI/theme sources, settings, and Terrain–Lighting exchange against
   the current source. Local snapshot: `run-ci.sh` exits at source lint (5 errors,

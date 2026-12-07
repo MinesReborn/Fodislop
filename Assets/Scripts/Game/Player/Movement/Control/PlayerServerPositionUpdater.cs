@@ -34,7 +34,10 @@ internal sealed class PlayerServerPositionUpdater
 
             // Direction в снимке авторитетен: сервер сам выводит ориентацию
             // из принятого шага и подтверждает поворот. Клиентское
-            // предсказание угла живёт только до этого пакета.
+            // предсказание угла живёт только до этого пакета. Сам байт
+            // поворота в спрайт не идёт — он запоздалое эхо с дубликами
+            // (ThrottledRotateBroadcast), на быстром развороте заворачивал
+            // визуал назад; см. пропуск в RobotManager.UpdateRobotPosition.
             if (rotation.HasValue)
             {
                 context.LastServerRotation = rotation.Value;
@@ -54,7 +57,10 @@ internal sealed class PlayerServerPositionUpdater
                     $"(frame {Time.frameCount}).");
             }
 
+            // Снапшот сервера меняет расклад мира: pending-цель копания могла
+            // оказаться под роботом или в другой стороне, ожидание её Bz сбрасываем.
             context.AwaitingMoveConfirmation = false;
+            context.ActionDispatcher?.ResetDigPending();
             if (shouldSnap || teleport)
             {
                 // Робота перенесло на другую клетку: прошлая змейка и обход
@@ -68,8 +74,28 @@ internal sealed class PlayerServerPositionUpdater
                 PlayerStepSelector.Resync(context.StepState);
             }
 
+            bool hadPosition = context.HasServerPosition;
             context.Position = position;
             context.HasServerPosition = true;
+
+            // Поворот при серверном движении: на программаторе предсказания
+            // нет, а байт поворота из пакета — запоздалое эхо (см. пропуск в
+            // RobotManager), он заворачивал визуал назад. Поэтому угол ведёт
+            // дельта позиций снимка: соседний шаг — кардинальное направление
+            // робота. При WASD дельта совпадает с предсказанным шагом и вид
+            // не меняет, при коррекции сервера спрайт тянется к факту.
+            Vector2Int serverStep = position - oldPos;
+            if (!teleport && hadPosition &&
+                Mathf.Abs(serverStep.x) + Mathf.Abs(serverStep.y) == 1 &&
+                context.Robot is not null)
+            {
+                // Серверная ось Y смотрит вниз, поэтому +1 по ней — Down.
+                Direction stepDirection = serverStep.x > 0 ? Direction.Right
+                    : serverStep.x < 0 ? Direction.Left
+                    : serverStep.y > 0 ? Direction.Down
+                    : Direction.Up;
+                context.Robot.SetRotation((byte)stepDirection);
+            }
             Vector3 targetWorldPos = WorldCoordinateConverter.ServerToUnityPos(position.x, position.y, worldHeight, context.OwnerTransform.position.z);
             bool holdPresentation = false;
             if (teleport && context.PresentationState == null)

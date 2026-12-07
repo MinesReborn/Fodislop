@@ -7,6 +7,8 @@ using Cysharp.Threading.Tasks;
 using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Lifecycle;
+using Kern.Core.Models;
+using Kern.Game.Entities.Buildings.Placement;
 using Kern.Rendering.PostProcessing;
 using Kern.World;
 using Kern.World.Terrain;
@@ -26,12 +28,19 @@ namespace Kern.Game.Entities.Buildings
         private BuildingType? _buildingType;
         private byte _variant;
         private byte _linkedClan;
+        private Vector2Int _cell;
         private CancellationTokenSource? _cts;
         private bool _watchingAssets;
         private Sprite? _buildingSprite;
         private Sprite? _clanSprite;
         private WorldEntityBatchRenderer.SpriteHandle? _buildingBatchHandle;
         private WorldEntityBatchRenderer.SpriteHandle? _clanBatchHandle;
+        private HologramRadiusView? _attackRadius;
+
+        // Кольцо радиуса установлено навсегда: статичный меш над клетками.
+        private const float AttackRadiusZOffset = -0.05f;
+
+        private readonly List<Vector2Int> _radiusCells = new();
 
         [Inject]
         private WorldEntityBatchRenderer _entityBatchRenderer = null!;
@@ -43,6 +52,12 @@ namespace Kern.Game.Entities.Buildings
         private ISceneObjectFactory _sceneObjects = null!;
         [Inject]
         private IAsyncOperationSupervisor _operations = null!;
+
+        [Inject]
+        private IMapDataProvider _mapDataProvider = null!;
+
+        [Inject]
+        private IItemPlacementState _placementState = null!;
 
         protected void Awake()
         {
@@ -69,7 +84,7 @@ namespace Kern.Game.Entities.Buildings
             _clanTransform = clanGo.transform;
         }
 
-        public void Initialize(BuildingType buildingType, byte variant, byte linkedClan)
+        public void Initialize(BuildingType buildingType, byte variant, byte linkedClan, Vector2Int cell)
         {
             if (_buildingType == buildingType && _variant == variant && _linkedClan == linkedClan && _cts != null)
             {
@@ -79,8 +94,59 @@ namespace Kern.Game.Entities.Buildings
             _buildingType = buildingType;
             _variant = variant;
             _linkedClan = linkedClan;
+            _cell = cell;
 
+            UpdateAttackRadius();
             LoadAssets();
+        }
+
+        /// <summary>
+        /// Радиус атаки установленной пушки — постоянный контур тех же клеток,
+        /// что показывает голограмма установки, только край: голубая обводка
+        /// без клеточной заливки. Рисуется над зданием, пока оно живо.
+        /// </summary>
+        private void UpdateAttackRadius()
+        {
+            if (_buildingType != BuildingType.Gun)
+            {
+                if (_attackRadius != null)
+                {
+                    _attackRadius.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
+            if (_attackRadius == null)
+            {
+                GameObject ringObject = _sceneObjects.Create("AttackRadius", RuntimeOwner.Buildings);
+                ringObject.transform.SetParent(transform, worldPositionStays: false);
+                ringObject.transform.localPosition = Vector3.zero;
+                _attackRadius = ringObject.AddComponent<HologramRadiusView>();
+                _attackRadius.ConfigurePresentation(
+                    fillEnabled: false,
+                    PlacementHologramCatalog.GunRadiusOutlineColor);
+            }
+
+            // Радиус атаки установленной пушки приходит из каталога предметов
+            // (Effect пушки). Записи нет, только если каталог ещё не дошёл, —
+            // тогда кольцо скрыто: радиус не дублируется константой.
+            if (!_placementState.TryGet(ItemType.Gun, out ItemPlacement placement) ||
+                placement.Effect is not { } effect)
+            {
+                _attackRadius.gameObject.SetActive(false);
+                return;
+            }
+
+            PlacementHologramCatalog.CollectRadiusCells(
+                _cell,
+                effect.DiffCells,
+                effect.RadiusCells,
+                _mapDataProvider.WorldWidth,
+                _mapDataProvider.WorldHeight,
+                _radiusCells);
+            _attackRadius.Show(_radiusCells, worldWidth: _mapDataProvider.WorldWidth,
+                worldHeight: _mapDataProvider.WorldHeight, z: AttackRadiusZOffset);
         }
 
         private static string BuildingPath(BuildingType buildingType, byte variant) =>

@@ -35,7 +35,9 @@ public class ClientConfig
     // 52: помощь в движении (обход препятствий), изначально включена.
     // 53: режим для дальтоников (EffectSettings.ColorVision), изначально выключен.
     // 54: уровень чёрного и яркость SDR (DisplaySettings.BlackLevel, Brightness), изначально нейтральные.
-    public const int CurrentSchemaVersion = 54;
+    // 55: кэш цвета сообщений в чате (InterfaceSettings.ChatColor), изначально «не выбирали».
+    // 56: клавиша «Дружественного огня» (InterfaceSettings.KeyFriendlyFire), изначально L.
+    public const int CurrentSchemaVersion = 56;
 
     public int SchemaVersion;
     public AudioSettings Audio = new();

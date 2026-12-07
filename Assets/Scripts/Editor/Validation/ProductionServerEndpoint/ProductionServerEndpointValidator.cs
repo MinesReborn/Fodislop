@@ -28,17 +28,6 @@ public sealed class ProductionServerEndpointValidator : IPreprocessBuildWithRepo
         string host = ClientConfigurationDefaults.DefaultServerHost.Trim();
         int port = ClientConfigurationDefaults.DefaultServerPort;
 
-        // Read through the runtime conversion so the endpoint check remains
-        // reachable while the local dummy default is still enabled.
-        bool useDummyConnection = Convert.ToBoolean(
-            ClientConfigurationDefaults.DefaultUseDummyConnection);
-        if (useDummyConnection)
-        {
-            throw new BuildFailedException(
-                "Alpha release build requires the real server transport. " +
-                "DefaultUseDummyConnection must be false.");
-        }
-
         if (!IsProductionHost(host) || port is < 1 or > 65535)
         {
             throw new BuildFailedException(

@@ -37,6 +37,10 @@ internal sealed class KernVectorStyle
     public float ShapeNotch { get; set; } = 8f;
     public bool ShapeBottomRight { get; set; }
 
+    // Указатель на элементе / кнопка нажата: заливка пакета уступает USS :hover/:active
+    public bool PointerOver { get; set; }
+    public bool PointerDownNow { get; set; }
+
     public Color? QuantColor { get; set; }
     public float QuantCell { get; set; } = 6f;
     public float QuantGap { get; set; } = 2f;

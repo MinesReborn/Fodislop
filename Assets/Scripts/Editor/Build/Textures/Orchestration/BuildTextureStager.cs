@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using UnityEditor.Build;
 
 namespace Kern.Editor;
@@ -35,13 +34,6 @@ public sealed class BuildTextureStager : BuildPlayerProcessor
             "EmbeddedTextures.manifest",
             textureCatalog.Embedded,
             buildPlayerContext);
-        StageTextureGroup(
-            source,
-            stagingRoot,
-            "DummyWorldTextures",
-            "DummyWorldTextures.manifest",
-            textureCatalog.DummyWorld,
-            buildPlayerContext);
 
         string audioRoot = Path.GetFullPath(Path.Combine("Assets/StreamingAssets", "Audio"));
         if (Directory.Exists(audioRoot))
@@ -55,18 +47,6 @@ public sealed class BuildTextureStager : BuildPlayerProcessor
             buildPlayerContext.AddAdditionalPathToStreamingAssets(
                 audioManifestPath,
                 "Audio/Audio.manifest");
-        }
-
-        string worldMaps = Path.GetFullPath(Path.Combine("Assets/StreamingAssets/WorldMaps"));
-        if (Directory.Exists(worldMaps))
-        {
-            string[] archiveEntries = Directory.EnumerateFiles(worldMaps, "*.zip", SearchOption.TopDirectoryOnly)
-                .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
-                .Select(path => $"{Path.GetFileName(path)}|{ComputeSha256(path)}")
-                .ToArray();
-            string mapManifest = Path.Combine(stagingRoot, "WorldMaps.manifest");
-            File.WriteAllLines(mapManifest, archiveEntries);
-            buildPlayerContext.AddAdditionalPathToStreamingAssets(mapManifest, "WorldMaps/WorldMaps.manifest");
         }
     }
 
@@ -95,13 +75,6 @@ public sealed class BuildTextureStager : BuildPlayerProcessor
 
         buildPlayerContext.AddAdditionalPathToStreamingAssets(stagedRoot, folderName);
         buildPlayerContext.AddAdditionalPathToStreamingAssets(manifestPath, manifestName);
-    }
-
-    private static string ComputeSha256(string path)
-    {
-        using SHA256 sha256 = SHA256.Create();
-        using FileStream stream = File.OpenRead(path);
-        return BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", string.Empty);
     }
 
 }

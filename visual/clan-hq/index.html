@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Клановый штаб — макет окон</title>
+<!-- Стиль текущего клиента/сервера: токены, сброс, панели, серверные окна -->
+<link rel="stylesheet" href="../kern-ui/css/tokens.css">
+<link rel="stylesheet" href="../kern-ui/css/reset.css">
+<link rel="stylesheet" href="../kern-ui/css/micro.css">
+<link rel="stylesheet" href="../kern-ui/css/systems.css">
+<link rel="stylesheet" href="../kern-ui/css/srvgui.css">
+<style>
+  /* Лист макета: тёмный фон с точечной сеткой, слева оглавление, окна — как в игре */
+  html { background: var(--stand-bg); color: var(--bone); font: var(--fw-normal) var(--t-6)/1.4 var(--font-text); }
+  body { margin: 0; padding: var(--sp-16); background: var(--dots), var(--void); }
+  a { color: var(--mist); }
+
+  .sheet-head { max-width: 1500px; margin: 0 auto var(--sp-14); }
+  .sheet-head h1 { margin: 0 0 var(--sp-5); font: var(--fw-bold) var(--t-14)/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
+  .sheet-head p { margin: 0; max-width: 980px; color: var(--mist); }
+  .sheet-map { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-8); }
+  .sheet-map span { padding: var(--sp-3) var(--sp-5); border: 1px solid var(--seam); background: var(--well-solid);
+    font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ash); }
+  .sheet-map b { color: var(--bone); }
+
+  nav.toc { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--sp-2);
+    max-width: 1500px; margin: 0 auto var(--sp-12); padding: var(--sp-3) 0; border-block: 1px solid var(--stand-line); background: color-mix(in srgb, var(--void) 82%, transparent); }
+  nav.toc a { padding: var(--sp-3) var(--sp-5); font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); text-decoration: none; }
+  nav.toc a:hover { color: var(--bone); }
+
+  section { max-width: 1500px; margin: 0 auto var(--sp-20); }
+  section > h2 { margin: 0 0 var(--sp-3); font: var(--fw-bold) var(--t-10)/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+  section > p.lead { margin: 0 0 var(--sp-10); max-width: 980px; color: var(--ash); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--sp-14); align-items: flex-start; }
+  .cell { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .cell > .cap { font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .cell > .note { max-width: 460px; color: var(--mist); font-size: var(--t-4); }
+
+  /* Окно как на клиенте: рамка Width×Height, кнопка закрытия поверх */
+  .win { position: relative; width: 460px; display: flex; flex-direction: column; }
+  .win .srv-pk-close { position: absolute; top: 16px; right: 18px; width: 28px; height: 28px; border: 1px solid var(--seam-strong);
+    background: none; color: var(--ash); font: var(--fw-semi) var(--t-6)/1 var(--font-text); cursor: pointer; }
+  .win .srv-pk-content { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); padding: var(--sp-8) var(--sp-9) var(--sp-9); }
+
+  /* Ролль/вкладки/шапка — из srvgui.css, здесь только локальные добавки */
+  .pk--head { display: flex; align-items: center; }
+  .pk--head > .pk-img { box-sizing: content-box; width: 32px; height: 32px; padding: var(--sp-8); border-radius: 50%; border: 1px solid var(--seam-strong); image-rendering: pixelated;
+    background: radial-gradient(circle, transparent 22px, rgb(var(--rgb-bone) / .18) 22.5px 23px, transparent 23.5px); }
+  .pk--head .pk-dockbox { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .pk--title { font: var(--fw-bold) var(--t-14)/.9 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
+  .pk--meta { font: var(--fw-semi) 8.5px/1.25 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ash); }
+  .pk--rail { display: flex; align-items: center; justify-content: space-between; height: 22px; margin: 0 -18px; padding: 0 var(--sp-9); border-bottom: 1px solid var(--seam);
+    font: var(--fw-semi) 7px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .pk--tabs { display: flex; gap: 0; margin: 0 -18px; padding: 0 var(--sp-9); border-bottom: 1px solid var(--seam); }
+  .pk--tabs .pk-btn { position: relative; height: 34px; padding: 0 var(--sp-7); border: 0; background: none; color: var(--ash);
+    font: var(--fw-semi) var(--t-5)/1 var(--font-text); cursor: pointer; }
+  .pk--tabs .pk-btn.is-on { color: var(--bone); }
+  .pk--tabs .pk-btn.is-on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--bone); }
+  .pk-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 var(--sp-8); border: 1px solid var(--seam-strong);
+    background: var(--plate); color: var(--bone); font: var(--fw-semi) var(--t-5)/1 var(--font-text); cursor: pointer; }
+  .pk-btn.is-primary { clip-path: var(--notch-btn-clip); background: var(--signal); border-color: var(--signal); color: var(--on-signal); font-weight: var(--fw-bold); }
+  .pk-btn.is-danger { border-color: color-mix(in srgb, var(--danger) 50%, transparent); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+  .pk-btn.is-off { background: transparent; border-color: var(--seam); color: var(--smoke); clip-path: none; cursor: default; }
+  .pk-box { height: 36px; padding: 0 var(--sp-5); border: 1px solid var(--seam-strong); background: var(--well); color: var(--bone);
+    font: var(--fw-semi) var(--t-5)/1 var(--font-mono); box-shadow: var(--press); }
+  .pk--note { font-size: var(--t-4); color: var(--ash); }
+  .pk--label { font-size: var(--t-5); color: var(--ash); }
+  .pk--cap { font: var(--fw-semi) 7px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .pk-text { font: var(--fw-normal) var(--t-5)/1.35 var(--font-text); color: var(--bone); }
+
+  /* Таблица состава/топов */
+  .pk--table { display: grid; align-items: center; row-gap: 0; }
+  .pk--table > * { display: flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-bottom: 1px dashed var(--seam); }
+  .pk--table > .pk--cap { min-height: 26px; border-bottom: 1px solid var(--seam); }
+  .pk--num { font: 500 var(--t-5)/1 var(--font-mono); letter-spacing: .02em; color: var(--mist); }
+  .pk--strong { color: var(--bone); font-weight: var(--fw-bold); }
+  .pk--off { color: var(--dim); }
+  .rank-chip { padding: var(--sp-2) var(--sp-4); border: 1px solid var(--seam); font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .rank-chip--lead { border-color: rgb(var(--rgb-signal) / .5); color: var(--signal); }
+  .rank-chip--off { color: var(--smoke); }
+  .live { color: var(--live); } .offdot { color: var(--smoke); }
+
+  /* Карточка клана в списке сервера */
+  .clan-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-6); border: 1px solid var(--seam); background: var(--plate); }
+  .clan-card:hover { border-color: var(--seam-strong); }
+  .clan-card-head { display: flex; align-items: center; gap: var(--sp-5); }
+  .clan-card-head img { width: 24px; height: 24px; image-rendering: pixelated; }
+  .clan-card-name { font: var(--fw-bold) var(--t-7)/1.2 var(--font-display); letter-spacing: .02em; }
+  .clan-card-name span { margin-left: var(--sp-3); font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .1em; color: var(--ash); }
+  .clan-card-note { padding-left: calc(24px + 10px); font-size: var(--t-4); color: var(--ash); }
+  .ok { color: var(--ok); } .bad { color: var(--danger); }
+
+  /* Пары «подпись ···· значение», показатели */
+  .pk--facts { display: grid; grid-template-columns: 1fr auto; column-gap: var(--sp-2); row-gap: var(--sp-5); padding: var(--sp-2) 0; }
+  .pk--facts .pk--label { display: flex; align-items: baseline; gap: var(--sp-3); }
+  .pk--facts .pk--label::after { content: ""; flex: 1; min-width: 12px; border-bottom: 1px dotted var(--seam-strong); translate: 0 -3px; }
+  .pk--stats { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: var(--sp-3); padding: var(--sp-2) 0; }
+  .pk--stats .pk--cap { display: block; margin-bottom: var(--sp-2); }
+  .pk--big { font: var(--fw-semi) var(--t-2)/1 var(--font-mono); letter-spacing: .08em; color: var(--ash); white-space: nowrap; }
+  .pk--big b { margin-right: var(--sp-2); font: var(--fw-bold) 26px/.8 var(--font-display); letter-spacing: 0; color: var(--bone); }
+
+  /* Подвал окна */
+  .pk--foot { display: flex; align-items: center; gap: var(--sp-6); margin: auto -18px calc(-1 * var(--sp-2)); padding: var(--sp-7) var(--sp-9) 0; border-top: 1px solid var(--seam); }
+  .pk--foot .spacer { flex: 1; }
+
+  /* Режим-плашка удалённого окна */
+  .mode-remote { margin: 0 -18px; padding: var(--sp-4) var(--sp-9); border-bottom: 1px dashed var(--seam);
+    font: var(--fw-semi) 8.5px/1.4 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ash); }
+  .mode-remote b { color: var(--bone); }
+  .hq-locked { color: var(--smoke); text-decoration: line-through; }
+
+  /* Сообщения (MessageBox) */
+  .msg { max-width: 380px; padding: var(--sp-6) var(--sp-7); background: var(--well-solid); border: 1px solid var(--seam-strong);
+    font: var(--fw-semi) var(--t-5)/1.4 var(--font-text); color: var(--bone); }
+
+  /* Фрагмент HUD */
+  .hud-strip { display: flex; align-items: center; gap: var(--sp-8); width: 640px; padding: var(--sp-4) var(--sp-6);
+    border: 1px solid var(--seam); background: rgb(var(--rgb-graphite) / .82); }
+  .hud-nick { display: flex; align-items: center; gap: var(--sp-4); }
+  .hud-clan-btn { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--seam-strong); background: var(--plate); }
+  .hud-clan-btn img { width: 13px; height: 13px; image-rendering: pixelated; }
+  .hud-nick .id { font: var(--fw-semi) 8.5px/1 var(--font-mono); letter-spacing: .1em; color: var(--dim); }
+  .hud-sys { display: flex; align-items: center; gap: var(--sp-3); margin-left: auto; }
+  .sys-btn { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); min-width: 58px; padding: var(--sp-3) var(--sp-4);
+    border: 1px solid var(--seam); background: var(--plate); }
+  .sys-btn:hover { border-color: var(--seam-strong); }
+  .sys-btn img { width: 20px; height: 20px; image-rendering: pixelated; }
+  .sys-btn .control-label { font: var(--fw-semi) 7px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mist); }
+  .sys-btn.is-new { border-color: rgb(var(--rgb-signal) / .5); }
+  .sys-btn.is-new .control-label { color: var(--signal); }
+</style>
+</head>
+<body>
+
+<header class="sheet-head">
+  <h1>Клановый штаб — окна</h1>
+  <p>Разделение: <b>HUD</b> — только список кланов сервера (поиск, заявка, «Мой клан» — ограниченно). <b>Штаб (здание)</b> — полное управление кланом, живёт пока жив клан: ставится при создании клана, исчезает при удалении. <b>Владелец штаба = глава</b>; дизз — только владелец; передача главы переносит штаб. Ровно один штаб на клан.</p>
+  <div class="sheet-map">
+    <span>HUD: <b>список</b></span>
+    <span>Штаб: <b>полное управление</b></span>
+    <span>Удалённо: <b>просмотр + кик/взнос</b></span>
+    <span>Дизз: <b>только владелец</b></span>
+    <span>Создание: <b>только через штаб</b></span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#hud">1 · HUD</a>
+  <a href="#list">2 · Список кланов (HUD)</a>
+  <a href="#preview">3 · Предпросмотр + заявка</a>
+  <a href="#hq">4 · Штаб — по званиям</a>
+  <a href="#remote">5 · «Мой клан» удалённо</a>
+  <a href="#create">6 · Создание клана</a>
+  <a href="#msgs">7 · Сообщения</a>
+</nav>
+
+<!-- ══ 1 · HUD ══ -->
+<section id="hud">
+  <h2>1 · HUD — вход в кланы</h2>
+  <p class="lead">Кнопка «КЛАНЫ» в верхнем ряду (открывает список сервера) и иконка клана у ника (та же списковая страница). Создания и управления в HUD нет — они в штабе.</p>
+  <div class="row">
+    <div class="cell">
+      <span class="cap">Правый верх — ряд системных кнопок</span>
+      <div class="hud-strip">
+        <div class="hud-sys">
+          <div class="sys-btn is-new">
+            <img src="../kern-ui/img/clan.png" alt="">
+            <span class="control-label">Кланы</span>
+          </div>
+          <div class="sys-btn">
+            <img src="../kern-ui/img/items/clans.png" alt="">
+            <span class="control-label">Здания</span>
+          </div>
+          <div class="sys-btn">
+            <img src="../kern-ui/img/clan.png" alt="">
+            <span class="control-label">Респаун</span>
+          </div>
+        </div>
+      </div>
+      <span class="note">Новая кнопка левее «Здания»; стиль — существующий sys-btn.</span>
+    </div>
+    <div class="cell">
+      <span class="cap">Левая панель — иконка клана у ника</span>
+      <div class="hud-strip" style="width:420px">
+        <div class="hud-nick">
+          <span class="hud-clan-btn"><img src="../kern-ui/img/clan.png" alt=""></span>
+          <span class="id">10482</span>
+          <b>DVM_KIRA</b>
+        </div>
+        <span class="pk--num">[FED]</span>
+      </div>
+      <span class="note">Иконка клана у ника тоже открывает список; тег клана — ShowClan/HideClan как сейчас.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 2 · Список кланов ══ -->
+<section id="list">
+  <h2>2 · Список кланов сервера (HUD «КЛАНЫ»)</h2>
+  <p class="lead">Одинаков для всех: без клана, член, глава. «Создать клан» из окна убран — создание только через личный штаб.</p>
+  <div class="row">
+    <div class="cell">
+      <span class="cap">Вкладка «Обзор» — список кланов</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Кланы</span><span>12 кланов · 5 приём</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/items/clans.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">Кланы</span>
+              <span class="pk--meta">Вступить можно по заявке</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn is-on">Обзор</span>
+            <span class="pk-btn">Топы</span>
+            <span class="pk-btn">Дипломатия</span>
+          </div>
+          <div class="clan-card">
+            <div class="clan-card-head">
+              <img src="../kern-ui/img/clan.png" alt="">
+              <span class="clan-card-name">FED <span>FED</span></span>
+              <span class="pk--num" style="margin-left:auto">ур. 7</span>
+            </div>
+            <div class="clan-card-note"><span class="ok">Приём открыт</span> · 24/30 · глава DVM_LEADER</div>
+          </div>
+          <div class="clan-card">
+            <div class="clan-card-head">
+              <img src="../kern-ui/img/clan.png" alt="">
+              <span class="clan-card-name">Deep Void Miners <span>DVM</span></span>
+              <span class="pk--num" style="margin-left:auto">ур. 4</span>
+            </div>
+            <div class="clan-card-note"><span class="ok">Приём открыт</span> · 8/10 · глава DVM_KIRA</div>
+          </div>
+          <div class="clan-card">
+            <div class="clan-card-head">
+              <img src="../kern-ui/img/clan.png" alt="">
+              <span class="clan-card-name">Ruda <span>RDA</span></span>
+              <span class="pk--num" style="margin-left:auto">ур. 9</span>
+            </div>
+            <div class="clan-card-note"><span class="bad">Приём закрыт</span> · 30/30</div>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">Клик по клану — предпросмотр и заявка</span>
+            <span class="spacer"></span>
+            <span class="pk--note">Создание — через личный штаб</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cell">
+      <span class="cap">Вкладка «Топы»</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Кланы</span><span>день 214</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/items/clans.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">Топы</span>
+              <span class="pk--meta">добыча кристаллов за день</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn">Обзор</span>
+            <span class="pk-btn is-on">Топы</span>
+            <span class="pk-btn">Дипломатия</span>
+          </div>
+          <div class="pk--table" style="grid-template-columns: 34px 1fr 110px">
+            <span class="pk--cap">#</span><span class="pk--cap">Клан</span><span class="pk--cap pk--num" style="justify-content:flex-end">За день</span>
+            <span class="pk--num">1</span><span class="pk--strong">FED</span><span class="pk--num" style="justify-content:flex-end">148 200</span>
+            <span class="pk--num">2</span><span class="pk--strong">Ruda</span><span class="pk--num" style="justify-content:flex-end">121 940</span>
+            <span class="pk--num">3</span><span class="pk--strong">Deep Void Miners</span><span class="pk--num" style="justify-content:flex-end">64 315</span>
+            <span class="pk--num">4</span><span class="pk--off">Ore Sons</span><span class="pk--num pk--off" style="justify-content:flex-end">41 002</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">7 таблиц: добыча, $, кредиты, уровень, живые кристаллы, ОПП, фед-поинты</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cell">
+      <span class="cap">Вкладка «Дипломатия»</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Кланы</span><span>войны кланов</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/items/clans.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">Дипломатия</span>
+              <span class="pk--meta">только просмотр</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn">Обзор</span>
+            <span class="pk-btn">Топы</span>
+            <span class="pk-btn is-on">Дипломатия</span>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label pk--strong">FED → Ruda</span>
+            <span class="pk--num">бой 2д 04ч</span>
+            <span class="pk--label">подготовка · Ruda</span>
+            <span class="pk--num">осталось 6ч</span>
+            <span class="pk--label pk--off">FED → Ore Sons</span>
+            <span class="pk--num pk--off">завершена</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">Объявление войны — во вкладке «Враги» своего клана, только в штабе</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 3 · Предпросмотр + заявка ══ -->
+<section id="preview">
+  <h2>3 · Предпросмотр клана и заявка</h2>
+  <p class="lead">Клик по клану в списке. Требования приёма подсвечены: зелёный — подходишь, красный — нет. Для члена своего клана футер — «Мой клан» (удалённый режим, см. раздел 5).</p>
+  <div class="row">
+    <div class="cell">
+      <span class="cap">Без клана — футер с заявкой</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Кланы</span><span>cid7 · FED</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">уровень 7 · 24/30 · глава DVM_LEADER</span>
+            </div>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Приём</span><span class="pk--num ok">открыт</span>
+            <span class="pk--label">Навык копания от</span><span class="pk--num ok">40 — подходит</span>
+            <span class="pk--label">Суммарный уровень от</span><span class="pk--num ok">30 — подходит</span>
+            <span class="pk--label">Взнос при входе</span><span class="pk--num">2 000 $</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--label">Заявка живёт сутки</span>
+            <span class="spacer"></span>
+            <span class="pk-btn is-primary">Подать заявку</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cell">
+      <span class="cap">Член клана — футер «Мой клан»</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Кланы</span><span>cid7 · FED</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">уровень 7 · 24/30 · глава DVM_LEADER</span>
+            </div>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Ваше звание</span><span class="pk--num">Капитан</span>
+            <span class="pk--label">Война с Ruda</span><span class="pk--num">бой 2д 04ч</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">Полное управление — в штабе клана</span>
+            <span class="spacer"></span>
+            <span class="pk-btn">Мой клан</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 4 · Штаб по званиям ══ -->
+<section id="hq">
+  <h2>4 · Штаб (заход в здание) — один экран, разный состав по званию</h2>
+  <p class="lead">Заход в свой штаб открывает полный ClanScreen. Вкладки и действия собираются по званию: УПРАВЛЕНИЕ, КАЗНА-изъятие, ЗАЯВКИ — только у глав с правами. Все действия здесь — только в штабе, удалённо недоступны.</p>
+  <div class="row">
+
+    <div class="cell">
+      <span class="cap">Глава — вкладка «Обзор» (все вкладки, все действия)</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Штаб корпорации · 120:340</span><span>cid7 · клан живёт 214 дн</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">ур. 7 · вы глава · 24/30 · война с Ruda 2д 04ч</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn is-on">Обзор</span>
+            <span class="pk-btn">Список</span>
+            <span class="pk-btn">Заявки <b class="pk--num">3</b></span>
+            <span class="pk-btn">Враги</span>
+            <span class="pk-btn">Казна</span>
+            <span class="pk-btn">Управление</span>
+          </div>
+          <div class="pk--stats">
+            <div><span class="pk--cap">Казна клана</span><span class="pk--big"><b>$1.2M</b>₢ 18.3K</span></div>
+            <div><span class="pk--cap">Миссия клана</span><span class="pk--big"><b>64 315</b>/100 000</span></div>
+            <div><span class="pk--cap">Слот войны</span><span class="pk--big"><b>1</b>из 4</span></div>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Вложить в миссию</span><span class="pk-box pk--short">$100 000</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk-btn is-primary">Вложить</span>
+            <span class="pk--note">Объявление клана — до 100 знаков, редактируется здесь же</span>
+          </div>
+        </div>
+      </div>
+      <span class="note">Вкладки: Обзор · Список · Заявки (есть права и заявки) · Враги · Казна · Управление. Передача прав создателя — во «Управлении», перекидывает и владельца штаба.</span>
+    </div>
+
+    <div class="cell">
+      <span class="cap">Капитан — вкладка «Список» (кик младших, смена их званий)</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Штаб корпорации · 120:340</span><span>cid7 · FED</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">ур. 7 · вы капитан</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn">Обзор</span>
+            <span class="pk-btn is-on">Список</span>
+            <span class="pk-btn">Заявки</span>
+            <span class="pk-btn">Враги</span>
+            <span class="pk-btn">Казна</span>
+          </div>
+          <div class="pk--table" style="grid-template-columns: 1fr 74px 44px 60px 46px">
+            <span class="pk--cap">Игрок</span><span class="pk--cap">Звание</span><span class="pk--cap">Ур.</span><span class="pk--cap">В сети</span><span class="pk--cap">···</span>
+            <span class="pk--strong">DVM_LEADER</span><span class="rank-chip rank-chip--lead">Глава</span><span class="pk--num">61</span><span class="live">●</span><span class="pk--num pk--off">—</span>
+            <span>DVM_KIRA</span><span class="rank-chip">Капитан</span><span class="pk--num">44</span><span class="live">●</span><span class="pk--num pk--off">—</span>
+            <span>DVM_Joe</span><span class="rank-chip">Сержант</span><span class="pk--num">31</span><span class="offdot">○</span><span class="pk-btn is-danger" style="height:24px;padding:0 var(--sp-3)">Кик</span>
+            <span>DVM_new</span><span class="rank-chip rank-chip--off">Новобранец</span><span class="pk--num">12</span><span class="offdot">○</span><span class="pk-btn is-danger" style="height:24px;padding:0 var(--sp-3)">Кик</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">Звания меняются только младшим; звания и правила приёма — у главы, в штабе</span>
+          </div>
+        </div>
+      </div>
+      <span class="note">Капитан: заявки, кик/ранги младших, снятие врага. Нет: объявление войны, правила приёма, звания, казна-изъятие, передача прав. «Управление» — без доступных разделов.</span>
+    </div>
+
+    <div class="cell">
+      <span class="cap">Новобранец — вкладка «Казна» (внести / погасить налог)</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Штаб корпорации · 120:340</span><span>cid7 · FED</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">ур. 7 · вы новобранец</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn">Обзор</span>
+            <span class="pk-btn">Список</span>
+            <span class="pk-btn">Казна</span>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Ваш налог · раз в неделю</span><span class="pk--num">500 $ — не оплачен</span>
+            <span class="pk--label">Ваш вклад за месяц</span><span class="pk--num">$2 400</span>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Внести в казну</span><span class="pk-box pk--short">$1 000</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk-btn is-primary">Внести</span>
+            <span class="spacer"></span>
+            <span class="pk-btn">Погасить налог</span>
+          </div>
+          <div class="pk--note">Забор из казны и её настройка — только у казначея/главы и только в штабе; вкладывать можно и удалённо из HUD.</div>
+        </div>
+      </div>
+      <span class="note">Новобранец: обзор с вложением, список (выход), казна-взнос. Заявок/врагов/управления нет.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 5 · Удалённо ══ -->
+<section id="remote">
+  <h2>5 · «Мой клан» из HUD — удалённый режим</h2>
+  <p class="lead">Тот же экран под плашкой удалённого режима: просмотр всего, но плановое управление скрыто — оно в штабе. Доступно: кик (экстренно), выход, взносы, вложение в миссию.</p>
+  <div class="row">
+    <div class="cell">
+      <span class="cap">Глава — удалённо (плашка + скрытые HQ-действия)</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Мой клан</span><span>cid7 · FED</span></div>
+          <div class="mode-remote">Удалённый режим: <b>просмотр</b>. Управление, заявки, войны и казна-изъятие — <b>в штабе</b> (120:340)</div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">FED</span>
+              <span class="pk--meta">ур. 7 · вы глава · 24/30 · война с Ruda 2д 04ч</span>
+            </div>
+          </div>
+          <div class="pk--tabs">
+            <span class="pk-btn is-on">Обзор</span>
+            <span class="pk-btn">Список</span>
+            <span class="pk-btn">Казна</span>
+          </div>
+          <div class="pk--stats">
+            <div><span class="pk--cap">Казна клана</span><span class="pk--big"><b>$1.2M</b>₢ 18.3K</span></div>
+            <div><span class="pk--cap">Миссия клана</span><span class="pk--big"><b>64 315</b>/100 000</span></div>
+            <div><span class="pk--cap">Заявки</span><span class="pk--big"><b>3</b> — в штабе</span></div>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Вложить в миссию</span><span class="pk-box pk--short">$100 000</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk-btn is-primary">Вложить</span>
+            <span class="pk--note">Заявки · Враги · Управление · изъятие казны — только в штабе</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cell">
+      <span class="cap">Глава — удалённо, «Список»: экстренный кик доступен</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Сервер · Мой клан</span><span>cid7 · FED</span></div>
+          <div class="mode-remote">Удалённый режим: <b>просмотр</b>. Управление, заявки, войны и казна-изъятие — <b>в штабе</b> (120:340)</div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/clan.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">Список</span>
+              <span class="pk--meta">24/30 · вы глава</span>
+            </div>
+          </div>
+          <div class="pk--table" style="grid-template-columns: 1fr 74px 44px 60px 46px">
+            <span class="pk--cap">Игрок</span><span class="pk--cap">Звание</span><span class="pk--cap">Ур.</span><span class="pk--cap">В сети</span><span class="pk--cap">···</span>
+            <span class="pk--strong">DVM_LEADER</span><span class="rank-chip rank-chip--lead">Глава</span><span class="pk--num">61</span><span class="live">●</span><span class="pk--num pk--off">—</span>
+            <span>DVM_Joe</span><span class="rank-chip">Сержант</span><span class="pk--num">31</span><span class="live">●</span><span class="pk-btn is-danger" style="height:24px;padding:0 var(--sp-3)">Кик</span>
+            <span>DVM_new</span><span class="rank-chip rank-chip--off">Новобранец</span><span class="pk--num">12</span><span class="offdot">○</span><span class="pk-btn is-danger" style="height:24px;padding:0 var(--sp-3)">Кик</span>
+          </div>
+          <div class="pk--foot">
+            <span class="pk--note">Смена званий — в штабе. Кик — экстренно, из любого места</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 6 · Создание ══ -->
+<section id="create">
+  <h2>6 · Создание клана — только через личный штаб</h2>
+  <p class="lead">Предмет «Штаб корпорации» ставится только без клана: выбор места → окно создания → успех: здание поставлено и привязано (владелец = создатель = глава). Отмена — предмет остаётся. Второй штаб у члена клана поставить нельзя; создатель, потерявший штаб в войне, ставит новый без окна создания.</p>
+  <div class="row">
+    <div class="cell">
+      <span class="cap">Шаг «Название» — после выбора места</span>
+      <div class="win">
+        <button class="srv-pk-close" type="button">✕</button>
+        <div class="srv-pk-content">
+          <div class="pk--rail"><span>Личный штаб · не привязан</span><span>120:340</span></div>
+          <div class="pk--head">
+            <img class="pk-img" src="../kern-ui/img/items/clans.png" alt="">
+            <div class="pk-dockbox">
+              <span class="pk--title">Новый клан</span>
+              <span class="pk--meta">шаг 1 из 4 · название</span>
+            </div>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Стоимость (депозит)</span><span class="pk--num">₢ 1 000</span>
+            <span class="pk--label">Возврат при удалении</span><span class="pk--num">₢ 900</span>
+            <span class="pk--label">Уникальность</span><span class="pk--num">имя и аббревиатура</span>
+          </div>
+          <div class="pk--facts">
+            <span class="pk--label">Название · до 25 знаков</span><span class="pk-box" style="width:200px">Deep Void Miners</span>
+          </div>
+          <div class="pk--foot">
+            <span class="spacer"></span>
+            <span class="pk-btn is-primary">Далее · аббревиатура</span>
+          </div>
+          <div class="pk--note">Штаб привяжется к клану сразу после создания; дизз — только вы, пока клан жив. Удаление клана возвращает ₢ 900 и освобождает здание.</div>
+        </div>
+      </div>
+    </div>
+    <div class="cell">
+      <span class="cap">Сообщения сценариев доступа</span>
+      <div class="msg">Штаб корпорации FED. Члены клана — заходите: управление внутри.</div>
+      <div class="msg">Личный штаб игрока DVM_KIRA.</div>
+      <div class="msg">Штаб привязан к клану — дизз невозможен, пока клан жив.</div>
+      <div class="msg">Штаб ставится при создании клана. Найдите предмет «Штаб корпорации» и используйте его без клана.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 7 · Сообщения ══ -->
+<section id="msgs">
+  <h2>7 · Сводка состояний</h2>
+  <div class="row">
+    <div class="cell"><span class="cap">HUD «КЛАНЫ», без клана</span><div class="msg">Список сервера: обзор / топы / дипломатия, заявка на вступление. Создания нет — только через штаб.</div></div>
+    <div class="cell"><span class="cap">HUD «КЛАНЫ», член клана</span><div class="msg">То же + футер «Мой клан» → удалённый режим (просмотр, кик, взносы).</div></div>
+    <div class="cell"><span class="cap">Штаб, глава</span><div class="msg">Все 6 вкладок и все действия; экран собирается по правам звания.</div></div>
+    <div class="cell"><span class="cap">Штаб, капитан</span><div class="msg">+Заявки, кик/ранги младших, снятие врага. Без войны-объявления, правил, званий, казна-изъятия, передачи.</div></div>
+    <div class="cell"><span class="cap">Штаб, новобранец</span><div class="msg">Обзор (вложить), список (выход), казна (взнос/налог).</div></div>
+    <div class="cell"><span class="cap">Штаб, удалённо</span><div class="msg">Плашка удалённого режима; HQ-действия скрыты; кик и взносы остаются.</div></div>
+    <div class="cell"><span class="cap">Удаление клана</span><div class="msg">Штаб исчезает, ₢ 900 возвращаются, звания/казна распускаются.</div></div>
+    <div class="cell"><span class="cap">Война</span><div class="msg">Штаб врага можно снести боем — это военная механика, мирный дизз закрыт.</div></div>
+  </div>
+</section>
+
+</body>
+</html>

@@ -1,7 +1,11 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Kern.Core.Interfaces;
+using Kern.Core.Localization;
+using Kern.UI.Controls;
+using Kern.UI.Input;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,6 +17,7 @@ namespace Kern.UI.Map;
 internal sealed class WorldMapPanel : IDisposable
 {
     private const float PositionWriteEpsilon = 0.5f;
+    private const float NoticeSeconds = 1.5f;
 
     private UIDocument? _document;
     private VisualElement? _overlay;
@@ -44,12 +49,17 @@ internal sealed class WorldMapPanel : IDisposable
     private int _texWidth;
     private int _texHeight;
 
-    // «Моя метка» (макет #mapMark): инструмент включает установку, следующий клик по карте ставит метку
-    // Создаётся при привязке: панель живёт в поле MonoBehaviour, а VisualElement нельзя создавать в его конструкторе
     private WorldMapGridLayer? _grid;
+    private WorldMapPinLayer? _pins;
+    private WorldMapBuildingLayer? _buildings;
+    private WorldMapSidePanel? _side;
+    private KernContextMenu? _menu;
+    private Label? _notice;
+    private float _noticeUntil;
+    private MapLayers _layers = MapLayers.All;
+
+    // Инструмент «Моя метка» (макет #mapMark): включает установку, следующий клик по карте ставит метку
     private Button? _markButton;
-    private VisualElement? _markPin;
-    private Vector2Int? _mark;
 
     private Button? _zoomInButton;
     private Button? _zoomOutButton;
@@ -68,6 +78,8 @@ internal sealed class WorldMapPanel : IDisposable
     public bool IsDocumentDisabled => _document != null && !_document.enabled;
 
     public bool IsMarking { get; private set; }
+
+    public bool IsMenuOpen => _menu?.IsOpen == true;
 
     public bool TryBind(
         UIDocument? document,
@@ -111,10 +123,11 @@ internal sealed class WorldMapPanel : IDisposable
         Label? coords = overlay.Q<Label>("WorldMapCoords");
         Label? scale = overlay.Q<Label>("WorldMapScale");
         Button? markButton = overlay.Q<Button>("WorldMapMarkButton");
-        VisualElement? markPin = overlay.Q<VisualElement>("WorldMapMarkPin");
+        VisualElement? side = overlay.Q<VisualElement>("WorldMapSide");
+        Label? notice = overlay.Q<Label>("WorldMapNotice");
         if (image == null || closeButton == null || followButton == null ||
             zoomInButton == null || zoomOutButton == null || coords == null || scale == null ||
-            markButton == null || markPin == null)
+            markButton == null || side == null || notice == null)
         {
             ReportBindingFailure(
                 "World map panel cannot bind because a required map control is missing.");
@@ -129,7 +142,7 @@ internal sealed class WorldMapPanel : IDisposable
         _coords = coords;
         _scale = scale;
         _markButton = markButton;
-        _markPin = markPin;
+        _notice = notice;
         _markButton.clicked += ToggleMarking;
         _image.image = null;
         _pointerMoveCallback = evt => ShowCellUnderPointer(evt.localPosition);
@@ -148,6 +161,10 @@ internal sealed class WorldMapPanel : IDisposable
         image.Add(_pathOverlay);
         _grid = new WorldMapGridLayer();
         image.Add(_grid.Element);
+
+        // Слои места: значки зданий, линии телепортов, радиусы пушек; поверх — пины меток.
+        _buildings = new WorldMapBuildingLayer();
+        image.Add(_buildings.Element);
 
         _closeRequested = closeRequested;
         _followPlayer = followPlayer;
@@ -174,6 +191,43 @@ internal sealed class WorldMapPanel : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Собирает часть карты, которой нужны сервисы: панель «Места», пины меток и меню.
+    /// Вызывается после привязки: модели известны рендереру, панели — нет.
+    /// </summary>
+    public void AttachPlaces(
+        UIInputManager uiInput,
+        ILocalizationService loc,
+        MapMarks marks,
+        IKnownBuildingsReader buildings,
+        IKnownBuildingsChanges changes,
+        Action<MapMark> markClicked)
+    {
+        VisualElement? side = _overlay?.Q<VisualElement>("WorldMapSide");
+        if (side == null || _image == null)
+        {
+            return;
+        }
+
+        _side?.Dispose();
+        _side = new WorldMapSidePanel(side, loc, uiInput);
+        _side.Bind(marks, buildings, changes);
+
+        _pins?.Dispose();
+        _pins = new WorldMapPinLayer(markClicked);
+        _image.Add(_pins.Element);
+
+        _menu ??= new KernContextMenu(_overlay!);
+    }
+
+    public WorldMapSidePanel? Side => _side;
+
+    /// <summary>Векторный слой известных зданий, линий телепортов и радиусов пушек.</summary>
+    public WorldMapBuildingLayer? Buildings => _buildings;
+
+    /// <summary>Событие поля карты пришло с пина метки: пин сам обрабатывает клик.</summary>
+    public bool IsPinTarget(VisualElement? target) => _pins?.Contains(target) == true;
+
     public void Show()
     {
         if (_overlay != null)
@@ -184,9 +238,66 @@ internal sealed class WorldMapPanel : IDisposable
 
     public void Hide()
     {
+        _menu?.Close();
+        _side?.ReleaseNameFocus();
         if (_overlay != null)
         {
             UIState.Hide(_overlay);
+        }
+    }
+
+    /// <summary>Закрывает контекстное меню карты. True — меню было открыто, Esc потрачен на него.</summary>
+    public bool CloseContextMenu()
+    {
+        if (_menu is not { IsOpen: true })
+        {
+            return false;
+        }
+
+        _menu.Close();
+        return true;
+    }
+
+    /// <summary>Меню у курсора карты (координаты панели): копировать координаты клетки, поставить метку.</summary>
+    public void OpenContextMenu(
+        Vector2 panelPosition,
+        Vector2Int cell,
+        string copyLabel,
+        string markLabel,
+        Action<Vector2Int> copyCoordinates,
+        Action<Vector2Int> placeMark)
+    {
+        if (_menu == null)
+        {
+            return;
+        }
+
+        _menu.Open(panelPosition, new[]
+        {
+            new ContextMenuItem(copyLabel, () => copyCoordinates(cell)),
+            new ContextMenuItem(markLabel, () => placeMark(cell)),
+        });
+    }
+
+    /// <summary>Ярлык «Скопировано x:y» у поля карты; гаснет сам, без анимации.</summary>
+    public void ShowNotice(string text, float now)
+    {
+        if (_notice == null)
+        {
+            return;
+        }
+
+        _notice.text = text;
+        UIState.SetHidden(_notice, false);
+        _noticeUntil = now + NoticeSeconds;
+    }
+
+    public void TickNotice(float now)
+    {
+        if (_notice != null && _noticeUntil > 0f && now >= _noticeUntil)
+        {
+            _noticeUntil = 0f;
+            UIState.SetHidden(_notice, true);
         }
     }
 
@@ -245,8 +356,14 @@ internal sealed class WorldMapPanel : IDisposable
         _texWidth = texWidth;
         _texHeight = texHeight;
         ShowScale();
+        var view = new MapProjection.MapView(viewCenterX, viewCenterY, cellsPerPixel, texWidth, texHeight);
         _grid?.SetView(viewCenterX, viewCenterY, cellsPerPixel, texWidth, texHeight);
-        PlaceMarkPin();
+        if (_image != null)
+        {
+            Rect r = _image.layout;
+            _pins?.SetView(view, r.width, r.height);
+            _buildings?.SetView(view);
+        }
 
         if (_playerMarker == null)
         {
@@ -277,14 +394,12 @@ internal sealed class WorldMapPanel : IDisposable
 
         // The map RenderTexture is capped (MapViewportBounds) and the Image scales
         // it to the panel, so texture pixels must be mapped to panel pixels.
+        Image image = _image!;
+        Rect imageRect = image.layout;
         float texLeft = (playerX + 0.5f - viewCenterX) / cellsPerPixel + texWidth * 0.5f;
         float texTop = (playerY + 0.5f - viewCenterY) / cellsPerPixel + texHeight * 0.5f;
-
-        Rect imageRect = _image?.layout ?? new Rect(0f, 0f, texWidth, texHeight);
-        float scaleX = imageRect.width > 0f && texWidth > 0 ? imageRect.width / texWidth : 1f;
-        float scaleY = imageRect.height > 0f && texHeight > 0 ? imageRect.height / texHeight : 1f;
-        float screenX = imageRect.x + (texLeft * scaleX);
-        float screenY = imageRect.y + (texTop * scaleY);
+        float screenX = imageRect.x + texLeft * imageRect.width / texWidth;
+        float screenY = imageRect.y + texTop * imageRect.height / texHeight;
 
         if (Mathf.Abs(screenX - _lastMarkerLeft) > PositionWriteEpsilon ||
             Mathf.Abs(screenY - _lastMarkerTop) > PositionWriteEpsilon)
@@ -304,40 +419,38 @@ internal sealed class WorldMapPanel : IDisposable
         _markButton?.EnableInClassList("is-pressed", on);
     }
 
-    // Клик по карте в режиме установки: метка встаёт на клетку, режим выключается
-    public void PlaceMark(Vector2Int cell)
+    /// <summary>Метка поставлена: режим установки выключается.</summary>
+    public void MarkPlaced() => SetMarking(false);
+
+    public void SyncMarks(IReadOnlyList<MapMark> marks) => _pins?.Sync(marks);
+
+    public void SelectMarkPin(int id) => _pins?.SetSelected(id);
+
+    public void SetLayers(MapLayers layers)
     {
-        _mark = cell;
-        SetMarking(false);
-        PlaceMarkPin();
+        _buildings?.SetLayers(layers);
+        _side?.SetLayers(layers);
+        if (_pins != null && (_layers & MapLayers.Marks) != (layers & MapLayers.Marks))
+        {
+            UIState.SetHidden(_pins.Element, (layers & MapLayers.Marks) == 0);
+        }
+
+        _layers = layers;
     }
 
-    private void PlaceMarkPin()
+    /// <summary>Клетка под точкой указателя в координатах панели карты (координаты поля).</summary>
+    public Vector2Int? CellAt(Vector2 localPoint)
     {
-        if (_markPin == null || _image == null)
+        if (_image == null)
         {
-            return;
+            return null;
         }
 
-        Rect imageRect = _image.layout;
-        if (_mark is not Vector2Int mark || _cellsPerPixel <= 0f || _texWidth <= 0 || _texHeight <= 0 ||
-            imageRect.width <= 0f || imageRect.height <= 0f)
-        {
-            UIState.SetHidden(_markPin, true);
-            return;
-        }
-
-        float texX = (mark.x + 0.5f - _viewCenterX) / _cellsPerPixel + _texWidth * 0.5f;
-        float texY = (mark.y + 0.5f - _viewCenterY) / _cellsPerPixel + _texHeight * 0.5f;
-        float x = imageRect.x + texX * imageRect.width / _texWidth;
-        float y = imageRect.y + texY * imageRect.height / _texHeight;
-        bool inside = x >= imageRect.xMin && x <= imageRect.xMax && y >= imageRect.yMin && y <= imageRect.yMax;
-        UIState.SetHidden(_markPin, !inside);
-        if (inside)
-        {
-            _markPin.style.left = x;
-            _markPin.style.top = y;
-        }
+        return MapProjection.PanelPointToCell(
+            localPoint,
+            new MapProjection.MapView(_viewCenterX, _viewCenterY, _cellsPerPixel, _texWidth, _texHeight),
+            _image.layout.width,
+            _image.layout.height);
     }
 
     // Клетка под курсором: панель → пиксель текстуры карты → клетка сервера (обратное к положению метки игрока)
@@ -349,17 +462,17 @@ internal sealed class WorldMapPanel : IDisposable
             return;
         }
 
-        float texX = local.x * _texWidth / _image.layout.width;
-        float texY = local.y * _texHeight / _image.layout.height;
-        int cellX = Mathf.FloorToInt(_viewCenterX + (texX - _texWidth * 0.5f) * _cellsPerPixel);
-        int cellY = Mathf.FloorToInt(_viewCenterY + (texY - _texHeight * 0.5f) * _cellsPerPixel);
-        ShowCell(new Vector2Int(cellX, cellY));
+        Vector2Int? cell = CellAt(local);
+        if (cell != null)
+        {
+            ShowCell(cell.Value);
+        }
     }
 
     // «×8»: сколько пикселей экрана приходится на клетку при текущем масштабе
     private void ShowScale()
     {
-        if (_scale == null || _image == null || _cellsPerPixel <= 0f || _texWidth <= 0 || _image.layout.width <= 0f)
+        if (_scale == null || _image == null || _cellsPerPixel <= 0f || _image.layout.width <= 0f)
         {
             return;
         }
@@ -397,6 +510,12 @@ internal sealed class WorldMapPanel : IDisposable
 
     public void Dispose()
     {
+        _menu?.Close();
+        _side?.Dispose();
+        _side = null;
+        _pins?.Dispose();
+        _pins = null;
+
         if (_image != null && _geometryCallback != null)
         {
             _image.UnregisterCallback(_geometryCallback);
@@ -443,6 +562,8 @@ internal sealed class WorldMapPanel : IDisposable
 
         _grid?.Element.RemoveFromHierarchy();
         _grid = null;
+        _buildings?.Element.RemoveFromHierarchy();
+        _buildings = null;
         _pathOverlay?.RemoveFromHierarchy();
         _pathOverlay = null;
     }
