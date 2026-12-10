@@ -7,6 +7,7 @@ public interface IPlayerInput
 {
     Vector2 MoveInput { get; }
     bool WantsToToggleAutoDig { get; }
+    bool WantsToToggleMovementAssist { get; }
     bool WantsToToggleFriendlyFire { get; }
     bool WantsToDig { get; }
     bool WantsToGeo { get; }

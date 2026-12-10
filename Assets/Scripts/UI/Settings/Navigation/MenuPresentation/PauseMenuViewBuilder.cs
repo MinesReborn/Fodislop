@@ -26,7 +26,8 @@ internal sealed class PauseMenuViewBuilder
         VisualTreeAsset template,
         VisualElement root,
         Action closeMenu,
-        Action openSettings)
+        Action openSettings,
+        Action resetAuth)
     {
         RemoveExistingMenu(root);
         TemplateContainer tree = template.Instantiate();
@@ -45,6 +46,7 @@ internal sealed class PauseMenuViewBuilder
             _localization,
             closeMenu,
             openSettings,
+            resetAuth,
             // Выход в меню — сразу, без подтверждения (макет: #menuExit)
             () =>
             {

@@ -8,6 +8,12 @@ namespace Kern.Core.Interfaces;
 public interface IClientConfigManager
 {
     ClientConfig Config { get; }
+
+    /// <summary>Выстреливает после применения любого обновления конфига
+    /// (UpdateSection/UpdateAndSave/UpdatePostProcessAndSave): in-memory
+    /// Config уже изменён, диск может отстать (SaveDeferred). Подписчики
+    /// перечитывают то, что им важно (бейджи клавиш HUD и т.п.).</summary>
+    event Action? Changed;
     string ConfigFilePath { get; }
     GraphicsPreset SelectedGraphicsPreset { get; }
     void SelectGraphicsPreset(GraphicsPreset preset);

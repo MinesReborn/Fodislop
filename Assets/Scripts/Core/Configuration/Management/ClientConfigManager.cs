@@ -21,6 +21,8 @@ namespace Kern.Core.Configuration
         public string ConfigFilePath => Repository.ConfigPath;
         public GraphicsPreset SelectedGraphicsPreset => Config.GraphicsPreset;
 
+        public event Action? Changed;
+
         private bool _initialized;
         private ConfigSaveScheduler? _saveScheduler;
         private ClientConfigRepository? _repository;
@@ -137,6 +139,7 @@ namespace Kern.Core.Configuration
             update(select(Config));
             Debug.Log($"[ClientConfigManager] Updated section {typeof(TSection).Name}");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void UpdateAndSave(Action<ClientConfig> update)
@@ -149,6 +152,7 @@ namespace Kern.Core.Configuration
             update(Config);
             Debug.Log("[ClientConfigManager] Updated config");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void UpdatePostProcessAndSave(Action<ClientConfig> update)
@@ -161,6 +165,7 @@ namespace Kern.Core.Configuration
             update(Config);
             Debug.Log("[ClientConfigManager] Updated post-process settings");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void Save()

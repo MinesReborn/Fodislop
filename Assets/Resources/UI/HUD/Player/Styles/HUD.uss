@@ -256,6 +256,12 @@
     margin-bottom: var(--gap);
 }
 
+/* Панель игрока — фиксированной ширины колонки: статусы могут быть шире,
+   но не растягивают её */
+.col-top > .panel.player {
+    width: var(--col);
+}
+
 .player {
     padding: 12px 14px;
     flex-direction: column;
@@ -632,14 +638,15 @@
 
 .states {
     flex-direction: column;
+    width: var(--col); /* не растягивать колонку длинными строками статусов */
     margin-bottom: var(--gap);
 }
 
 .state {
     flex-direction: row;
     align-items: center;
-    height: 30px;
-    padding: 6px 10px;
+    min-height: 30px; /* длинная строка переносится — ряд растёт, текст центрируется */
+    padding: 4px 10px;
     margin-bottom: 4px;
     border-width: 1px;
     border-color: var(--seam);
@@ -650,6 +657,9 @@
     flex-grow: 1;
     font-size: var(--t-5);
     color: var(--bone);
+    /* Без этого текст не переносится: от предков наследуется No Wrap,
+       и длинная строка статуса вылезала за рамку ряда */
+    white-space: normal;
 }
 
 .state__time,
@@ -796,14 +806,15 @@
     background-color: var(--well);
 }
 
-/* Бегунок — 2 px внутри рамки дорожки (hud.css .toggle .dot::after). Абсолютный отступ UI Toolkit здесь считается
-   от внешнего края, браузер — от внутреннего: к 2 px добавлена рамка 1 px (замер: было 1 px сверху и 3 снизу) */
+/* Бегунок 8×8: инсеты 2 px сверху и снизу центрируют его в дорожке
+   (14 px − рамки 1 px = 12, зазоры по 1 px внутри рамок).
+   Горизонталь — left/is-on left 15, как и было */
 .toggle__knob {
     position: absolute;
     left: 3px;
-    top: 3px;
+    top: 2px;
+    bottom: 2px;
     width: 8px;
-    height: 8px;
     background-color: var(--smoke);
     transition-property: left, background-color;
     transition-duration: var(--dur-fast);

@@ -54,6 +54,8 @@ namespace Kern.UI.HUD
         private Kern.Core.Interfaces.IInputBlocker _inputBlocker = null!;
         [Inject]
         private Kern.Core.Interfaces.ILocalPlayerState _localPlayer = null!;
+        [Inject]
+        private Kern.Core.Interfaces.IClientConfigManager _clientConfig = null!;
         private PlayerHUDModeController? _modeController;
         private VisualElement? _hudContent;
         private TemplateContainer? _hudRoot;
@@ -424,7 +426,7 @@ namespace Kern.UI.HUD
                 throw new InvalidOperationException("[PlayerHUD] SkillContainer is missing from PlayerHUD.uxml.");
             _skillGrid.Initialize(_skillContainer);
 
-            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _networkService);
+            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _clientConfig, _networkService);
             _modeController.Initialize(tree, _tooltip!);
 
             // Кнопки чата в HUD нет: глобальный чат открывается по TAB

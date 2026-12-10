@@ -19,6 +19,7 @@ namespace Kern.Game.Player.Actions;
 internal sealed class PlayerActionDispatcher
 {
     private readonly IPlayerInput _input;
+    private readonly ILocalPlayer _localPlayer;
     private readonly INetworkService? _networkService;
     private readonly IServerAudioService _audio;
     private readonly IServerVisualEffectService _visualEffect;
@@ -33,11 +34,13 @@ internal sealed class PlayerActionDispatcher
 
     public PlayerActionDispatcher(
         IPlayerInput input,
+        ILocalPlayer localPlayer,
         INetworkService? networkService,
         IServerAudioService audio,
         IServerVisualEffectService visualEffect)
     {
         _input = input ?? throw new ArgumentNullException(nameof(input));
+        _localPlayer = localPlayer ?? throw new ArgumentNullException(nameof(localPlayer));
         _networkService = networkService;
         _audio = audio ?? throw new ArgumentNullException(nameof(audio));
         _visualEffect = visualEffect ?? throw new ArgumentNullException(nameof(visualEffect));
@@ -163,6 +166,13 @@ internal sealed class PlayerActionDispatcher
         if (_input.WantsToToggleFriendlyFire)
         {
             _networkService?.SendAction(new ToggleFriendlyFirePacket());
+        }
+
+        if (_input.WantsToToggleMovementAssist && _localPlayer is { } localPlayer)
+        {
+            // Помощь в движении — клиентская настройка: флип конфига,
+            // шагобороты читают его живьём; HUD обновится по событию.
+            localPlayer.MovementAssist = !localPlayer.MovementAssist;
         }
 
         if (_input.WantsToGeo)

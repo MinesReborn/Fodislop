@@ -118,13 +118,15 @@ internal static class PauseMenuUIFactory
         }).Every(1000);
     }
 
-    public static void ShowConfirmation(UIDocument doc, string title, string description, string confirmText, Action onConfirm, ILocalizationService loc)
+    /// <summary>Возвращает корень оверлея: вызывающий может поставить его в
+    /// свой стек «что ESC закрывает первым» (последним открытым).</summary>
+    public static VisualElement ShowConfirmation(UIDocument doc, string title, string description, string confirmText, Action onConfirm, ILocalizationService loc)
     {
         if (doc == null || doc.rootVisualElement == null)
         {
             // Защитный гард: без готового документа показывать подтверждение
             // негде; вызывающий сам решает, когда документ готов.
-            return;
+            return null!;
         }
 
         var root = doc.rootVisualElement;
@@ -170,5 +172,6 @@ internal static class PauseMenuUIFactory
 
         overlay.Add(panel);
         root.Add(overlay);
+        return overlay;
     }
 }

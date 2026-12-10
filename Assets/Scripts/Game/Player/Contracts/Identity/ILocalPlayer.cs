@@ -32,6 +32,10 @@ public interface ILocalPlayer
     // FriendlyFireStatePacket после каждого переключения.
     bool FriendlyFire { get; set; }
 
+    // Помощь в движении: клиентская настройка (InterfaceSettings.MovementAssist),
+    // шагобороты читают живой конфиг; сеттер сохраняет и уведомляет HUD.
+    bool MovementAssist { get; set; }
+
     event Action<Vector2Int, Vector2Int>? OnPlayerMoved;
 
     // Мгновенное перемещение по решению сервера (респаун, ТП): камера должна
@@ -41,6 +45,8 @@ public interface ILocalPlayer
     event Action<bool>? OnAutoDigChanged;
 
     event Action<bool>? OnFriendlyFireChanged;
+
+    event Action<bool>? OnMovementAssistChanged;
 
     // rotation — авторитетное направление из RobotPositionPacket. Клиент
     // держит его наравне с позицией: иначе ручной поворот вслепую считает,

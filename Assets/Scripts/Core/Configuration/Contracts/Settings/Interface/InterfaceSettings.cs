@@ -112,6 +112,7 @@ public sealed class InterfaceSettings
 
     public const string DefaultKeyDig = "Space";
     public const string DefaultKeyAutoDig = "E";
+    public const string DefaultKeyMovementAssist = "Q";
     public const string DefaultKeyFriendlyFire = "L";
     public const string DefaultKeyGeo = "G";
     public const string DefaultKeyHeal = "V";
@@ -127,6 +128,10 @@ public sealed class InterfaceSettings
     [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; неизвестное откатывается к дефолту.")]
     [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleAutoDig")]
     public string KeyAutoDig = DefaultKeyAutoDig;
+
+    [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; тумблер «Помощь в движении» в HUD.")]
+    [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleMovementAssist")]
+    public string KeyMovementAssist = DefaultKeyMovementAssist;
 
     [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; тумблер «Дружественный огонь» в HUD.")]
     [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleFriendlyFire")]

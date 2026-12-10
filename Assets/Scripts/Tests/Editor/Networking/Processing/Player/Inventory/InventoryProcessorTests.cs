@@ -2,6 +2,8 @@
 
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using Kern.Core.Interfaces;
 using Kern.Core.Models;
 using Kern.Game.Inventory;
@@ -279,6 +281,7 @@ public class InventoryProcessorTests
 
         public string GetDescription(ItemType type) => string.Empty;
 
-        public Texture2D? GetIcon(ItemType type) => null;
+        public UniTask<Texture2D?> GetIconAsync(ItemType type, CancellationToken cancellationToken = default) =>
+            UniTask.FromResult<Texture2D?>(null);
     }
 }

@@ -55,6 +55,10 @@ namespace Kern.UI.Settings
 
         private VisualElement? _menuPanel;
         private TemplateContainer? _menuTree;
+
+        // Клиентские оверлеи поверх меню (подтверждения и т.п.) в порядке
+        // открытия: ESC закрывает самый последний живой, не хардкодом по имени.
+        private readonly List<VisualElement> _escOverlays = new();
         private VisualElement? _mainPage;
         private bool _isOpen;
         private SettingsWindow? _settings;
@@ -131,6 +135,13 @@ namespace Kern.UI.Settings
                 return;
             }
 
+            // Верхний открытый оверлей — первый владелец ESC: закрыт будет он,
+            // пауза за ним остаётся открытой.
+            if (CloseTopEscOverlay())
+            {
+                return;
+            }
+
             // Показанное серверное окно — верхний владелец Escape: оно
             // модальное и держит IInputBlocker.IsInputBlocked, а закрыть его
             // больше нечем. Escape в паузе не открывает меню поверх
@@ -141,6 +152,33 @@ namespace Kern.UI.Settings
             }
 
             ToggleMenu();
+        }
+
+        /// <summary>Поставить оверлей наверх стека ESC-закрываемых.</summary>
+        private void TrackEscOverlay(VisualElement overlay)
+        {
+            _escOverlays.Remove(overlay);
+            _escOverlays.Add(overlay);
+        }
+
+        /// <summary>Закрыть самый последний открытый оверлей; мёртвые записи
+        /// (закрыты кликом «Отмена» и т.п.) пропускаются.</summary>
+        private bool CloseTopEscOverlay()
+        {
+            while (_escOverlays.Count > 0)
+            {
+                VisualElement top = _escOverlays[^1];
+                _escOverlays.RemoveAt(_escOverlays.Count - 1);
+                if (top.panel == null)
+                {
+                    continue;
+                }
+
+                top.RemoveFromHierarchy();
+                return true;
+            }
+
+            return false;
         }
 
         private bool TryDismissServerModal()
@@ -307,7 +345,14 @@ namespace Kern.UI.Settings
                 throw new InvalidOperationException(
                     "[PauseMenu] Resources/UI/Settings/Pause/Templates/PauseMenu.uxml is required.");
             PauseMenuViewState view = new PauseMenuViewBuilder(_mainMenuNavigation, _loc)
-                .Build(template, root, CloseMenu, OpenSettings);
+                .Build(template, root, CloseMenu, OpenSettings, () =>
+                {
+                    VisualElement? overlay = PauseMenuConfirmation.ConfirmAuthReset(_doc, OnResetAuthConfirmed, _loc);
+                    if (overlay != null)
+                    {
+                        TrackEscOverlay(overlay);
+                    }
+                });
 
             _menuTree = view.MenuTree;
             _menuPanel = view.MenuPanel;
@@ -421,6 +466,14 @@ namespace Kern.UI.Settings
             }
 
             _settings?.Open();
+        }
+
+        // Подтверждённый сброс: сервер аннулирует ключ сессии и кикает —
+        // клиент авторизуется заново по паролю (штатный поток «нет токена»).
+        private void OnResetAuthConfirmed()
+        {
+            CloseMenu();
+            _networkService?.SendAction(new MinesServer.Networking.Client.Packets.Actions.ResetAuthPacket());
         }
 
         private void OnSettingsClosed()

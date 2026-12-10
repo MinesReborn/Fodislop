@@ -220,7 +220,7 @@ namespace Kern.Game.Player.Movement
             _localPlayerState?.Publish(this);
             if (_input != null)
             {
-                _actionDispatcher = new PlayerActionDispatcher(_input, _networkService, _audio, _visualEffect);
+                _actionDispatcher = new PlayerActionDispatcher(_input, this, _networkService, _audio, _visualEffect);
             }
             _programmator.StateChanged += OnProgramStateChanged;
         }
@@ -440,6 +440,23 @@ namespace Kern.Game.Player.Movement
         }
 
         public event Action<bool>? OnFriendlyFireChanged;
+
+        public bool MovementAssist
+        {
+            get => _clientConfig.Config.Interface.MovementAssist;
+            set
+            {
+                if (_clientConfig.Config.Interface.MovementAssist == value)
+                {
+                    return;
+                }
+
+                _clientConfig.UpdateSection(config => config.Interface, settings => settings.MovementAssist = value);
+                OnMovementAssistChanged?.Invoke(value);
+            }
+        }
+
+        public event Action<bool>? OnMovementAssistChanged;
 
         public bool IgnoreCollision
         {

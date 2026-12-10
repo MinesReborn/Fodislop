@@ -37,7 +37,8 @@ public class ClientConfig
     // 54: уровень чёрного и яркость SDR (DisplaySettings.BlackLevel, Brightness), изначально нейтральные.
     // 55: кэш цвета сообщений в чате (InterfaceSettings.ChatColor), изначально «не выбирали».
     // 56: клавиша «Дружественного огня» (InterfaceSettings.KeyFriendlyFire), изначально L.
-    public const int CurrentSchemaVersion = 56;
+    // 57: клавиша «Помощи в движении» (InterfaceSettings.KeyMovementAssist), изначально Q.
+    public const int CurrentSchemaVersion = 57;
 
     public int SchemaVersion;
     public AudioSettings Audio = new();

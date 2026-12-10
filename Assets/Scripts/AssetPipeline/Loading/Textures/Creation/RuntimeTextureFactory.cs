@@ -366,6 +366,146 @@ public static class RuntimeTextureFactory
         return true;
     }
 
+    public static Texture2D DecodeEncodedImageToRGBA32MipChain(
+        byte[] data,
+        string name,
+        RuntimeTextureColorSpace colorSpace,
+        FilterMode filterMode,
+        TextureWrapMode wrapMode,
+        bool makeNoLongerReadable)
+    {
+        if (data == null)
+        {
+            throw new ArgumentNullException(nameof(data));
+        }
+
+        if (data.Length == 0)
+        {
+            throw new ArgumentException(
+                "Encoded image data cannot be empty.",
+                nameof(data));
+        }
+
+        if (!EncodedImageHeader.TryReadSize(data, out int encodedWidth, out int encodedHeight))
+        {
+            throw new InvalidOperationException(
+                $"Encoded image '{name}' is not PNG, or its header is damaged.");
+        }
+
+        int maximumSide = Math.Min(
+            AssetStreamingLimits.MaximumEncodedImageSide,
+            SystemInfo.maxTextureSize);
+        if (encodedWidth <= 0 || encodedHeight <= 0 ||
+            encodedWidth > maximumSide || encodedHeight > maximumSide)
+        {
+            throw new InvalidOperationException(
+                $"Encoded image '{name}' declares {encodedWidth}x{encodedHeight}; " +
+                $"the limit is {maximumSide} per side.");
+        }
+
+        // Гладкие UI-иконки малы, поэтому прямой PNG-путь не нужен: декод в
+        // staging-текстуру и перенос пикселей в mip-текстуру, чья цепочка
+        // пересчитывается из нулевого уровня.
+        Texture2D staging = CreateRGBA32NoMip(
+            2,
+            2,
+            $"Decoding_{name}",
+            colorSpace,
+            filterMode,
+            wrapMode);
+        try
+        {
+            if (!staging.LoadImage(data, markNonReadable: false))
+            {
+                throw new InvalidOperationException(
+                    $"Encoded image '{name}' could not be decoded by Unity.");
+            }
+
+            return CopyToRGBA32MipChain(
+                staging,
+                name,
+                colorSpace,
+                filterMode,
+                wrapMode,
+                makeNoLongerReadable);
+        }
+        finally
+        {
+            DestroyRuntimeObject(staging);
+        }
+    }
+
+    public static Texture2D CopyToRGBA32MipChain(
+        Texture2D source,
+        string name,
+        RuntimeTextureColorSpace colorSpace,
+        FilterMode filterMode,
+        TextureWrapMode wrapMode,
+        bool makeNoLongerReadable)
+    {
+        if (source == null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        if (!source.isReadable)
+        {
+            throw new InvalidOperationException(
+                $"Texture '{source.name}' must be readable before conversion to RGBA32.");
+        }
+
+        Texture2D result = CreateRGBA32MipChain(
+            source.width,
+            source.height,
+            name,
+            colorSpace,
+            filterMode,
+            wrapMode);
+        try
+        {
+            bool fullyOpaque = true;
+            if (source.format == TextureFormat.RGBA32)
+            {
+                Unity.Collections.NativeArray<Color32> pixels = source.GetPixelData<Color32>(0);
+                for (int index = 0; index < pixels.Length; index++)
+                {
+                    if (pixels[index].a < 250)
+                    {
+                        fullyOpaque = false;
+                        break;
+                    }
+                }
+
+                result.SetPixelData(pixels, 0);
+            }
+            else
+            {
+                Color32[] pixels = source.GetPixels32();
+                for (int index = 0; index < pixels.Length; index++)
+                {
+                    if (pixels[index].a < 250)
+                    {
+                        fullyOpaque = false;
+                        break;
+                    }
+                }
+
+                result.SetPixels32(pixels);
+            }
+
+            result.Apply(
+                updateMipmaps: true,
+                makeNoLongerReadable: makeNoLongerReadable);
+            s_decodedOpacity.Add(result, new TextureOpacity(fullyOpaque));
+            return result;
+        }
+        catch
+        {
+            DestroyRuntimeObject(result);
+            throw;
+        }
+    }
+
     public static Texture2D CopyToRGBA32NoMip(
         Texture2D source,
         string name,

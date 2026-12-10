@@ -112,8 +112,16 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Левый низ: автокопание, программатор -->
+            <!-- Левый низ: помощь в движении, автокопание, программатор -->
             <ui:VisualElement class="col-bottom" picking-mode="Ignore">
+                <!-- Помощь в движении: робот сам обходит препятствия (клиентская настройка, клавиша Q) -->
+                <ui:Button name="MovementAssistButton" class="toggle" tooltip="hud.tooltip.movement_assist" picking-mode="Position">
+                    <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
+                        <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="MovementAssistLabel" class="toggle__label" text="hud.movement_assist" picking-mode="Ignore" />
+                    <ui:Label name="MovementAssistKey" class="kbd" text="Q" picking-mode="Ignore" />
+                </ui:Button>
                 <!-- Дружественный огонь: свои пушки с «и своим» бьют игрока (клавиша L) — качаться под обстрелом -->
                 <ui:Button name="FriendlyFireButton" class="toggle" tooltip="hud.tooltip.friendly_fire" picking-mode="Position">
                     <ui:VisualElement class="toggle__dot" picking-mode="Ignore">

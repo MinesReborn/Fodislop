@@ -7,6 +7,8 @@
             <ui:Button name="ResumeButton" text="" class="btn btn--primary pause-action"><ui:VisualElement class="ico ico--arrows btn__arrows" picking-mode="Ignore" /></ui:Button>
             <ui:Button name="SettingsButton" text="" class="btn pause-action" />
             <ui:Button name="MainMenuButton" text="" class="btn pause-action" />
+            <!-- Сброс авторизации: сервер аннулирует ключ сессии и кикает — вход по паролю -->
+            <ui:Button name="ResetAuthButton" text="" class="btn pause-action pause-action--danger" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

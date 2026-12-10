@@ -348,6 +348,18 @@ internal static class ClientConfigMigrations
                 config.Interface.KeyFriendlyFire = InterfaceSettings.DefaultKeyFriendlyFire;
             }
 
+            schema = 56;
+        }
+
+        if (schema == 56)
+        {
+            // Клавиша «Помощи в движении» появилась позже самой схемы 56:
+            // конфиги, сохранённые промежуточной сборкой, не содержат поля.
+            if (!sourceJson.Contains("\"KeyMovementAssist\"", StringComparison.Ordinal))
+            {
+                config.Interface.KeyMovementAssist = InterfaceSettings.DefaultKeyMovementAssist;
+            }
+
             schema = ClientConfig.CurrentSchemaVersion;
         }
 

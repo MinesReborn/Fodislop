@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Localization;
@@ -118,25 +119,57 @@ internal sealed class InventorySlotCollection
                 cell.tooltip = string.IsNullOrWhiteSpace(item.Name) || item.Name == type.ToString()
                     ? _catalog.GetName(type)
                     : item.Name;
-                icon.style.display = DisplayStyle.Flex;
-                Texture2D? texture = item.Icon ?? _catalog.GetIcon(type);
-                if (texture != null)
-                {
-                    icon.style.backgroundImage = new StyleBackground(texture);
-                    icon.style.backgroundColor = Color.clear;
-                }
-                else
-                {
-                    icon.style.backgroundImage = null;
-                    icon.style.backgroundColor = item.IconColor;
-                }
-
                 qty.text = item.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                LoadCellIcon(cell, icon, type, item);
             }
             else
             {
                 icon.style.display = DisplayStyle.None;
                 qty.text = string.Empty;
+            }
+        }
+
+        private void LoadCellIcon(VisualElement cell, VisualElement icon, ItemType type, ItemData item)
+        {
+            if (item.Icon != null)
+            {
+                ApplyCellIcon(icon, item.Icon, item.IconColor);
+                return;
+            }
+
+            // Иконка едет с сервера, как текстуры клеток. Пока едет — ячейка пустая;
+            // закэшированная приходит синхронно, слот не мигает.
+            icon.style.display = DisplayStyle.None;
+            LoadCellIconAsync(cell, type, item).Forget();
+        }
+
+        private async UniTaskVoid LoadCellIconAsync(VisualElement cell, ItemType type, ItemData item)
+        {
+            Texture2D? texture = await _catalog.GetIconAsync(type);
+
+            // Ячейка пересоздаётся при каждой перестройке инвентаря; загрузка может
+            // дожить до следующей — применяем только ячейке, всё ещё показывающей
+            // этот предмет. Отвалившуюся ячейку UITK спокойно переваривает.
+            if (cell.userData is not ItemType bound || !bound.Equals(type))
+            {
+                return;
+            }
+
+            ApplyCellIcon(cell.Q<VisualElement>("Icon"), texture, item.IconColor);
+        }
+
+        private static void ApplyCellIcon(VisualElement icon, Texture2D? texture, Color fallbackColor)
+        {
+            icon.style.display = DisplayStyle.Flex;
+            if (texture != null)
+            {
+                icon.style.backgroundImage = new StyleBackground(texture);
+                icon.style.backgroundColor = Color.clear;
+            }
+            else
+            {
+                icon.style.backgroundImage = null;
+                icon.style.backgroundColor = fallbackColor;
             }
         }
 
