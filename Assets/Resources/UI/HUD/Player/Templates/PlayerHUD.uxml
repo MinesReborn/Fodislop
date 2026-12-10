@@ -112,8 +112,24 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Левый низ: автокопание, программатор -->
+            <!-- Левый низ: помощь в движении, автокопание, программатор -->
             <ui:VisualElement class="col-bottom" picking-mode="Ignore">
+                <!-- Помощь в движении: робот сам обходит препятствия (клиентская настройка, клавиша Q) -->
+                <ui:Button name="MovementAssistButton" class="toggle" tooltip="hud.tooltip.movement_assist" picking-mode="Position">
+                    <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
+                        <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="MovementAssistLabel" class="toggle__label" text="hud.movement_assist" picking-mode="Ignore" />
+                    <ui:Label name="MovementAssistKey" class="kbd" text="Q" picking-mode="Ignore" />
+                </ui:Button>
+                <!-- Дружественный огонь: свои пушки с «и своим» бьют игрока (клавиша L) — качаться под обстрелом -->
+                <ui:Button name="FriendlyFireButton" class="toggle" tooltip="hud.tooltip.friendly_fire" picking-mode="Position">
+                    <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
+                        <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="FriendlyFireLabel" class="toggle__label" text="hud.friendly_fire" picking-mode="Ignore" />
+                    <ui:Label name="FriendlyFireKey" class="kbd" text="L" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="AutoDigButton" class="toggle" tooltip="hud.tooltip.autodig" picking-mode="Position">
                     <ui:VisualElement class="toggle__dot" picking-mode="Ignore">
                         <ui:VisualElement class="toggle__knob" picking-mode="Ignore" />
@@ -133,9 +149,13 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Правый верх: игровое (здания, респаун) | системное (консоль, помощь, меню) -->
+            <!-- Правый верх: игровое (кланы, здания, респаун) | системное (консоль, помощь, меню) -->
             <ui:VisualElement class="top-right" picking-mode="Ignore">
                 <ui:VisualElement class="sysbuttons" picking-mode="Ignore">
+                    <ui:Button name="ClanButton" class="sys-btn" tooltip="hud.tooltip.clan" picking-mode="Position">
+                        <ui:VisualElement class="ico ico--users" picking-mode="Ignore" />
+                        <ui:Label class="control-label caps" text="hud.sys.clan" picking-mode="Ignore" />
+                    </ui:Button>
                     <ui:Button name="BuildingsButton" class="sys-btn" tooltip="hud.tooltip.buildings" picking-mode="Position">
                         <ui:VisualElement class="ico ico--buildings" picking-mode="Ignore" />
                         <ui:Label class="control-label caps" text="hud.sys.buildings" picking-mode="Ignore" />
@@ -201,42 +221,70 @@
         </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Карта мира (WorldMapRenderer) — макет visual/kern-ui (#mapDialog, css/hud.css .map-win): окно почти во весь
-             экран, шапка «Карта мира» с закрытием, поле карты на точках, справа внизу — масштаб, «к себе» и «Моя метка». -->
-        <ui:VisualElement name="WorldMapOverlay" class="dialog-layer map-layer is-hidden" picking-mode="Position">
-            <ui:VisualElement name="WorldMapWindow" class="panel map-win">
-                <ui:VisualElement class="srv-head map-head">
-                    <ui:Label class="srv-head__title caps" text="hud.world_map" />
-                    <ui:Label name="WorldMapCoords" class="head-tag map-coords is-empty" picking-mode="Ignore" />
-                    <ui:Button name="WorldMapCloseButton" class="icon-btn win-close" tooltip="hud.close" picking-mode="Position">
-                        <ui:VisualElement class="ico ico--close" picking-mode="Ignore" />
-                    </ui:Button>
-                </ui:VisualElement>
-                <ui:VisualElement name="WorldMapViewport" class="map-view">
-                    <ui:Image name="WorldMapImage" class="map-image" picking-mode="Position" />
-                    <ui:VisualElement name="WorldMapPlayerMarker" class="map-me is-hidden" picking-mode="Ignore" />
-                    <ui:VisualElement name="WorldMapMarkPin" class="map-pin is-hidden" picking-mode="Ignore">
-                        <ui:VisualElement class="map-pin__dot map-pin__dot--mark" picking-mode="Ignore" />
-                        <ui:Label class="map-pin__name" text="hud.map_mark_pin" picking-mode="Ignore" />
+                <!-- Карта мира (WorldMapRenderer) — макет visual/kern-ui (#mapDialog, css/hud.css .map-win): окно почти во весь
+                     экран, шапка «Карта мира» с закрытием, поле карты на точках; справа — боковая панель (.map-side):
+                     «Показывать» — слои, «Места» — метки и известные здания; у поля — масштаб, «к себе» и «Моя метка». -->
+                <ui:VisualElement name="WorldMapOverlay" class="dialog-layer map-layer is-hidden" picking-mode="Position">
+                    <ui:VisualElement name="WorldMapWindow" class="panel map-win">
+                        <ui:VisualElement class="srv-head map-head">
+                            <ui:Label class="srv-head__title caps" text="hud.world_map" />
+                            <ui:Label name="WorldMapCoords" class="head-tag map-coords is-empty" picking-mode="Ignore" />
+                            <ui:Button name="WorldMapCloseButton" class="icon-btn win-close" tooltip="hud.close" picking-mode="Position">
+                                <ui:VisualElement class="ico ico--close" picking-mode="Ignore" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="WorldMapBody" class="map-body">
+                            <ui:VisualElement name="WorldMapViewport" class="map-view">
+                                <ui:Image name="WorldMapImage" class="map-image" picking-mode="Position" />
+                                <ui:VisualElement name="WorldMapPlayerMarker" class="map-me is-hidden" picking-mode="Ignore" />
+                                <!-- Слои поверх поля карты создаются кодом (WorldMapPanel): маршрут, сетка, здания, пины меток -->
+                                <ui:Label name="WorldMapScale" class="map-scale" picking-mode="Ignore" />
+                                <ui:Label name="WorldMapNotice" class="map-notice is-hidden" picking-mode="Ignore" />
+                                <ui:VisualElement class="map-tools" picking-mode="Ignore">
+                                    <ui:Button name="WorldMapZoomInButton" class="icon-btn map-tool" tooltip="hud.map_zoom_in" picking-mode="Position">
+                                        <ui:VisualElement class="ico ico--plus" picking-mode="Ignore" />
+                                    </ui:Button>
+                                    <ui:Button name="WorldMapZoomOutButton" class="icon-btn map-tool" tooltip="hud.map_zoom_out" picking-mode="Position">
+                                        <ui:VisualElement class="ico ico--minus" picking-mode="Ignore" />
+                                    </ui:Button>
+                                    <ui:Button name="WorldMapFollowPlayerButton" class="icon-btn map-tool" tooltip="hud.map_follow_player" picking-mode="Position">
+                                        <ui:VisualElement class="ico ico--target" picking-mode="Ignore" />
+                                    </ui:Button>
+                                    <ui:Button name="WorldMapMarkButton" class="icon-btn map-tool" tooltip="hud.map_mark" picking-mode="Position">
+                                        <ui:VisualElement class="ico ico--flag" picking-mode="Ignore" />
+                                    </ui:Button>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <!-- Боковая панель (hud.css .map-side): «Показывать» и «Места»; «Режим» — с настраиваемой палитрой -->
+                            <ui:VisualElement name="WorldMapSide" class="map-side">
+                                <ui:VisualElement class="map-side__section">
+                                    <ui:Label class="sec-plate caps" text="hud.map.show" picking-mode="Ignore" />
+                                    <ui:VisualElement name="WorldMapLayers" class="map-filters">
+                                        <ui:Toggle name="WorldMapLayerMarks" class="check" text="hud.map.layer_marks" value="true" />
+                                        <ui:Toggle name="WorldMapLayerBuildings" class="check" text="hud.map.layer_buildings" value="true" />
+                                        <ui:Toggle name="WorldMapLayerTeleportLines" class="check" text="hud.map.layer_tp_lines" value="true" />
+                                        <ui:Toggle name="WorldMapLayerGunRadii" class="check" text="hud.map.layer_gun_radii" value="true" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:VisualElement class="map-side__section map-side__section--grow">
+                                    <ui:Label class="sec-plate caps" text="hud.map.places" picking-mode="Ignore" />
+                                    <ui:ScrollView name="WorldMapPlacesScroll" class="map-places-scroll">
+                                        <ui:VisualElement name="WorldMapPlaces" class="map-places" />
+                                    </ui:ScrollView>
+                                </ui:VisualElement>
+                                <!-- Редактор выбранной метки: имя, цвета, показать, удалить -->
+                                <ui:VisualElement name="WorldMapMarkEditor" class="map-mark-editor is-hidden">
+                                    <ui:TextField name="WorldMapMarkName" class="input map-mark-name" picking-mode="Position" />
+                                    <ui:VisualElement name="WorldMapMarkColors" class="map-mark-colors" />
+                                    <ui:VisualElement class="map-mark-actions">
+                                        <ui:Button name="WorldMapMarkConfirmButton" class="btn map-mark-action" text="hud.map.mark_confirm" picking-mode="Position" />
+                                        <ui:Button name="WorldMapMarkDeleteButton" class="btn map-mark-action map-mark-action--danger" text="hud.map.mark_delete" picking-mode="Position" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:Label name="WorldMapScale" class="map-scale" picking-mode="Ignore" />
-                    <ui:VisualElement class="map-tools" picking-mode="Ignore">
-                        <ui:Button name="WorldMapZoomInButton" class="icon-btn map-tool" tooltip="hud.map_zoom_in" picking-mode="Position">
-                            <ui:VisualElement class="ico ico--plus" picking-mode="Ignore" />
-                        </ui:Button>
-                        <ui:Button name="WorldMapZoomOutButton" class="icon-btn map-tool" tooltip="hud.map_zoom_out" picking-mode="Position">
-                            <ui:VisualElement class="ico ico--minus" picking-mode="Ignore" />
-                        </ui:Button>
-                        <ui:Button name="WorldMapFollowPlayerButton" class="icon-btn map-tool" tooltip="hud.map_follow_player" picking-mode="Position">
-                            <ui:VisualElement class="ico ico--target" picking-mode="Ignore" />
-                        </ui:Button>
-                        <ui:Button name="WorldMapMarkButton" class="icon-btn map-tool" tooltip="hud.map_mark" picking-mode="Position">
-                            <ui:VisualElement class="ico ico--flag" picking-mode="Ignore" />
-                        </ui:Button>
-                    </ui:VisualElement>
                 </ui:VisualElement>
-            </ui:VisualElement>
-        </ui:VisualElement>
 
     </ui:VisualElement>
 </ui:UXML>

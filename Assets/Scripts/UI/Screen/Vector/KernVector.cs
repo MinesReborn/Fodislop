@@ -77,6 +77,31 @@ public static class KernVector
             }
         }
 
+        // Состояния наведения/нажатия красят USS-правила (:hover/:active задают
+        // --shape-color): события указателя перечитывают свойства и на время
+        // наведения делают заливку пакета неактивной.
+        element.RegisterCallback<PointerEnterEvent>(_ =>
+        {
+            style.PointerOver = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerLeaveEvent>(_ =>
+        {
+            style.PointerOver = false;
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerDownEvent>(_ =>
+        {
+            style.PointerDownNow = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerUpEvent>(_ =>
+        {
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
+
         ReadShapeDecoration(element, style);
         RenderUnderlay(element, style);
     }
@@ -222,7 +247,14 @@ public static class KernVector
         }
 
         style.ShapeEnabled = true;
-        style.ShapeColor = decoration.Fill;
+        // Под курсором и при нажатии цвет задаёт USS (:hover/:active) — иначе
+        // они не пробивались бы сквозь заливку пакета; рамка всегда из Style.
+        bool pointerIdle = !style.PointerOver && !style.PointerDownNow;
+        if (pointerIdle)
+        {
+            style.ShapeColor = decoration.Fill;
+        }
+
         style.ShapeBorderColor = decoration.Border;
         style.ShapeBorderWidth = decoration.BorderWidth;
     }

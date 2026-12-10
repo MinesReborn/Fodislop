@@ -6,6 +6,8 @@ using MinesServer.Networking.Server.Packets.Utilities;
 
 using Kern.Networking.Gateways;
 
+using UnityEngine;
+
 namespace Kern.Networking.Processing;
 
 public sealed class WindowPacketProcessor :
@@ -20,9 +22,17 @@ public sealed class WindowPacketProcessor :
         _commands = commands;
     }
 
-    public void Process(OpenWindowPacket packet) => _commands.PublishOpenWindow(packet);
+    public void Process(OpenWindowPacket packet)
+    {
+        Debug.Log($"[Windows] OpenWindow '{packet.WindowTag}' ({packet.Width}x{packet.Height}).");
+        _commands.PublishOpenWindow(packet);
+    }
 
-    public void Process(CloseWindowPacket packet) => _commands.PublishCloseWindow(packet);
+    public void Process(CloseWindowPacket packet)
+    {
+        Debug.Log("[Windows] CloseWindow.");
+        _commands.PublishCloseWindow(packet);
+    }
 
     public void Process(ModalWindowPacket packet) => _commands.PublishModalWindow(packet);
 

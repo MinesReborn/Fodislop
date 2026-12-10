@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using Kern.Core.Interfaces;
+using Kern.Core.Localization;
 using Kern.World;
 using MinesServer.Data;
 using UnityEngine;
@@ -43,6 +44,9 @@ namespace Kern.UI.Map
 
         [Inject]
         private IWorldDataStorage _storage = null!;
+        // Путь кэша карты есть только у самого хранилища, не у его интерфейса: файл-спутник меток кладётся рядом
+        [Inject]
+        private MapStorage _mapStorage = null!;
         [Inject]
         private MapManager _manager = null!;
         [Inject]
@@ -57,6 +61,26 @@ namespace Kern.UI.Map
 
         [Inject]
         private MapModeState _mapModeState = null!;
+
+        // Места на карте: метки игрока (файл-спутник кэша), известные здания, локаль подписей
+        [Inject]
+        private ILocalizationService _loc = null!;
+        [Inject]
+        private IKnownBuildingsReader _knownBuildings = null!;
+        [Inject]
+        private IKnownBuildingsChanges _knownBuildingsChanges = null!;
+        [Inject]
+        private IItemPlacementState _placementState = null!;
+        [Inject]
+        private Kern.UI.Input.UIInputManager _uiInput = null!;
+
+        // Метки и слои общие с миникартой; файл-спутник ведает эта карта
+        [Inject]
+        private MapPlacesState _places = null!;
+        private MapMarksFile? _marksFile;
+        private bool _placesAttached;
+        // Снимок известных зданий устарел (пришёл пакет, снятие, сброс на WorldInit)
+        private bool _buildingsDirty;
 
         public event Action? CloseRequested;
 
@@ -137,6 +161,8 @@ namespace Kern.UI.Map
             else if (_storage != null)
             {
                 ResetWorldViewState(_storage);
+                // Смена мира без перезагрузки сцены: у нового мира свой файл-спутник с метками.
+                AttachPlaces();
             }
         }
 
@@ -161,6 +187,8 @@ namespace Kern.UI.Map
             }
 
             _pointerBinder.Bind(OnMapPointerDown, OnMapPointerMove, OnMapPointerUp, OnMapPointerCancel, OnMapClick);
+            _inputDispatcher.SetMarkPlacement(OnMarkPlacementRequested);
+            _inputDispatcher.SetContextMenu(OnMapContextMenu);
 
             BindPathWalker(_localPlayer.Current as IClickPathWalker);
 
@@ -169,6 +197,7 @@ namespace Kern.UI.Map
 
             InitTexture();
             ResetWorldViewState(_storage);
+            AttachPlaces();
 
             _isInitialized = true;
             RebindRuntimeSources();
@@ -284,12 +313,199 @@ namespace Kern.UI.Map
         private void OnWorldMapWheel(WheelEvent evt) =>
             _inputDispatcher.HandleWheel(evt, _maxCellsPerPixel, ref _cellsPerPixel, ref _viewCenterX, ref _viewCenterY);
 
-        private void OnMapClick(ClickEvent evt) => _inputDispatcher.HandleClick(
-            evt,
-            _viewCenterX,
-            _viewCenterY,
-            _cellsPerPixel,
-            _localPlayer.Current as IClickPathWalker);
+        /// <summary>Закрывает контекстное меню карты, если открыто. True — Esc потрачен на меню.</summary>
+        public bool CloseContextMenu() => _panel.CloseContextMenu();
+
+        private void OnMapClick(ClickEvent evt) =>
+            _inputDispatcher.HandleClick(
+                evt,
+                _viewCenterX,
+                _viewCenterY,
+                _cellsPerPixel,
+                _localPlayer.Current as IClickPathWalker);
+
+        // ── Места на карте: метки, известные здания, слои ─────────────────────────────
+
+        // Привязывает места к кэшу мира, а при смене мира — перевязывает к новому файлу-спутнику.
+        // Кэш открывается после WorldInit, поэтому вызов повторяется из Update и Show.
+        private void AttachPlaces()
+        {
+            if (_panel.Overlay == null || string.IsNullOrEmpty(_mapStorage.MapFilePath))
+            {
+                return;
+            }
+
+            if (_placesAttached)
+            {
+                if (_marksFile!.BelongsTo(_mapStorage.MapFilePath))
+                {
+                    return;
+                }
+
+                // Другой мир: метки перечитываются. Load поднимает Changed — записывать нечего,
+                // обработчик на время чтения снят; пины обновляются здесь же.
+                _places.Marks.Changed -= OnMarksChanged;
+                LoadPlaces(_mapStorage.MapFilePath);
+                _places.Marks.Changed += OnMarksChanged;
+                _panel.SetLayers(_places.Layers);
+                _panel.SyncMarks(_places.Marks.Marks);
+                return;
+            }
+
+            LoadPlaces(_mapStorage.MapFilePath);
+            _panel.AttachPlaces(
+                _uiInput, _loc, _places.Marks, _knownBuildings, _knownBuildingsChanges, OnMarkPinClicked);
+            _places.Marks.Changed += OnMarksChanged;
+            _knownBuildingsChanges.Changed += OnKnownBuildingsChanged;
+            if (_panel.Side != null)
+            {
+                _panel.Side.LayerToggled += OnLayerToggled;
+                _panel.Side.PlaceActivated += OnPlaceActivated;
+            }
+
+            _panel.SetLayers(_places.Layers);
+            _panel.SyncMarks(_places.Marks.Marks);
+            ApplyKnownBuildings();
+            _placesAttached = true;
+        }
+
+        private void LoadPlaces(string mapFilePath)
+        {
+            _marksFile = new MapMarksFile(mapFilePath);
+            MapPlacesSave save = _marksFile.Load();
+            _places.Marks.Load(save.Marks, _loc.Get("hud.map.mark_default_name"));
+            _places.SetLayers((MapLayers)save.Layers);
+        }
+
+        private void DetachPlaces()
+        {
+            if (!_placesAttached)
+            {
+                return;
+            }
+
+            _placesAttached = false;
+            _places.Marks.Changed -= OnMarksChanged;
+            _knownBuildingsChanges.Changed -= OnKnownBuildingsChanged;
+            if (_panel.Side != null)
+            {
+                _panel.Side.LayerToggled -= OnLayerToggled;
+                _panel.Side.PlaceActivated -= OnPlaceActivated;
+            }
+        }
+
+        private void OnMarksChanged()
+        {
+            _panel.SyncMarks(_places.Marks.Marks);
+            SavePlaces();
+        }
+
+        private void OnKnownBuildingsChanged() => _buildingsDirty = true;
+
+        // Пакеты зданий приходят пачками: слой перестраивается один раз за кадр, а не на пакет.
+        // Снимок — копия: Snapshot() отдаёт живое представление словаря BuildingManager.
+        private void ApplyKnownBuildings()
+        {
+            _buildingsDirty = false;
+            _panel.Buildings?.SetPlacements(_placementState);
+            _panel.Buildings?.SetBuildings(new List<KnownBuilding>(_knownBuildings.Snapshot()));
+        }
+
+        private void SavePlaces()
+        {
+            if (_marksFile == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var save = new MapPlacesSave { Layers = (int)_places.Layers };
+                save.Marks.AddRange(_places.Marks.Marks);
+                _marksFile.Save(save);
+            }
+            catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
+            {
+                UnityEngine.Debug.LogWarning($"[WorldMap] Could not save places: {exception.Message}");
+            }
+        }
+
+        private void OnMarkPlacementRequested(Vector2Int cell)
+        {
+            try
+            {
+                MapMark mark = _places.Marks.Add(
+                    cell.x, cell.y, string.Empty, NextColor(), _places.Marks.NextDefaultName(_loc.Get("hud.map.mark_default_name")));
+                _panel.MarkPlaced();
+                SelectMark(mark.Id);
+            }
+            catch (InvalidOperationException exception)
+            {
+                _panel.MarkPlaced();
+                _panel.ShowNotice(_loc.Get("hud.map.mark_limit", MapMarks.MaxMarks), Time.unscaledTime);
+                UnityEngine.Debug.Log($"[WorldMap] {exception.Message}");
+            }
+        }
+
+        // Цвет новой метки — следующий за цветом последней: соседние метки различаются.
+        private byte NextColor()
+        {
+            IReadOnlyList<MapMark> marks = _places.Marks.Marks;
+            return marks.Count == 0 ? (byte)0 : (byte)((marks[^1].ColorIndex + 1) % MapMarks.PaletteSize);
+        }
+
+        private void OnMarkPinClicked(MapMark mark) => SelectMark(mark.Id);
+
+        private void SelectMark(int id)
+        {
+            _panel.Side?.SelectMark(id);
+            _panel.SelectMarkPin(id);
+        }
+
+        private void OnLayerToggled(MapLayers layer, bool on)
+        {
+            _places.SetLayers(on ? _places.Layers | layer : _places.Layers & ~layer);
+            _panel.SetLayers(_places.Layers);
+            SavePlaces();
+        }
+
+        // Клик по строке «Места» или клавише «Показать»: центр на клетку; при крупном
+        // отдалении — приблизить до читаемого (макет js/map.js: zi < 4 → 4).
+        private void OnPlaceActivated(Vector2Int cell)
+        {
+            _followPlayer = false;
+            _viewCenterX = cell.x;
+            _viewCenterY = cell.y;
+            const float readableCellsPerPixel = 2f;
+            if (_cellsPerPixel > readableCellsPerPixel)
+            {
+                _cellsPerPixel = readableCellsPerPixel;
+            }
+
+            WorldMapViewportReset.Clamp(
+                _bounds, ref _viewCenterX, ref _viewCenterY, _cellsPerPixel,
+                _textureController.TexWidth, _textureController.TexHeight);
+            _renderRequested = true;
+        }
+
+        private void OnMapContextMenu(Vector2 anchor, Vector2Int cell)
+        {
+            _panel.OpenContextMenu(
+                anchor,
+                cell,
+                _loc.Get("hud.map.menu_copy"),
+                _loc.Get("hud.map.menu_mark"),
+                CopyCoordinates,
+                OnMarkPlacementRequested);
+        }
+
+        private void CopyCoordinates(Vector2Int cell)
+        {
+            GUIUtility.systemCopyBuffer = cell.x + ":" + cell.y;
+            _panel.ShowNotice(
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, _loc.Get("hud.map.copied"), cell.x + ":" + cell.y),
+                Time.unscaledTime);
+        }
 
         private void OnMapPointerDown(PointerDownEvent evt) =>
             _inputDispatcher.HandlePointerDown(evt);
@@ -328,6 +544,7 @@ namespace Kern.UI.Map
             UnbindPathWalker();
             _pathOverlay.Dispose();
 
+            DetachPlaces();
             _panel.Dispose();
             _textureController.DestroyTexture();
             _viewportRenderer.Dispose();
@@ -412,6 +629,16 @@ namespace Kern.UI.Map
 
             _mipSource.ApplyPending();
 
+            // Кэш мира открывается после WorldInit: места привязываются, когда файл появился.
+            AttachPlaces();
+
+            if (_buildingsDirty)
+            {
+                ApplyKnownBuildings();
+            }
+
+            _panel.TickNotice(Time.unscaledTime);
+
             UpdatePlayerMarker();
 
             HandleQueuedRender();
@@ -431,6 +658,13 @@ namespace Kern.UI.Map
             if (_storage == null || _manager == null || _panel.Overlay == null)
             {
                 return;
+            }
+
+            // Слои и список мест актуальны до первого кадра окна
+            AttachPlaces();
+            if (_buildingsDirty)
+            {
+                ApplyKnownBuildings();
             }
 
             _panel.Show();

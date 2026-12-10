@@ -171,6 +171,7 @@ public sealed class PacketHandler : IStartable, IDisposable
         On<MaxDepthPacket>(_playerStats.Process);
 
         On<AutoMineStatePacket>(_playerInfo.Process);
+        On<FriendlyFireStatePacket>(_playerInfo.Process);
         On<SkillProgressPacket>(_playerStats.Process);
         On<TeleportPacket>(_playerInfo.Process);
         On<ChatMessageListPacket>(_chat.Process);
@@ -186,6 +187,7 @@ public sealed class PacketHandler : IStartable, IDisposable
         On<InventoryPacket>(_inventory.Process);
         On<MinesServer.Networking.Server.Packets.Inventory.SelectItemPacket>(_inventory.Process);
         On<MinesServer.Networking.Server.Packets.Inventory.DeselectItemPacket>(_inventory.Process);
+        On<MinesServer.Networking.Server.Packets.Inventory.ItemCatalogPacket>(_inventory.Process);
         On<AddStatusLinePacket>(_status.Process);
         On<ClearStatusLinePacket>(_status.Process);
         On<ClearStatusPacket>(_status.Process);

@@ -43,13 +43,21 @@ internal static class AssetCacheDecoder
             EncodedImageHeader.TryReadSize(bytes, out int headerWidth, out int headerHeight) &&
             AnimationContainerDecoder.TryGetAnimationConfig(filename, headerWidth, headerHeight,
                 out _, out _, out int headerFrames, out _) && headerFrames > 1;
-        Texture2D? staticTex = RuntimeTextureFactory.DecodeEncodedImageToRGBA32NoMip(
-            bytes,
-            $"Cache_Tex_{DateTime.Now.Ticks}",
-            RuntimeTextureColorSpace.Srgb,
-            FilterMode.Point,
-            TextureWrapMode.Clamp,
-            makeNoLongerReadable: makeNoLongerReadable && !emissionNeedsPixels);
+        Texture2D? staticTex = IsSmoothIconTexture(filename)
+            ? RuntimeTextureFactory.DecodeEncodedImageToRGBA32MipChain(
+                bytes,
+                $"Cache_Tex_{DateTime.Now.Ticks}",
+                RuntimeTextureColorSpace.Srgb,
+                FilterMode.Trilinear,
+                TextureWrapMode.Clamp,
+                makeNoLongerReadable: makeNoLongerReadable && !emissionNeedsPixels)
+            : RuntimeTextureFactory.DecodeEncodedImageToRGBA32NoMip(
+                bytes,
+                $"Cache_Tex_{DateTime.Now.Ticks}",
+                RuntimeTextureColorSpace.Srgb,
+                FilterMode.Point,
+                TextureWrapMode.Clamp,
+                makeNoLongerReadable: makeNoLongerReadable && !emissionNeedsPixels);
 
         int frameHeight = 0;
         int frameCount = 0;
@@ -89,6 +97,20 @@ internal static class AssetCacheDecoder
             ? uri.AbsolutePath
             : filename;
         return path.EndsWith(".m3g", StringComparison.Ordinal);
+    }
+
+    private static bool IsSmoothIconTexture(string filename)
+    {
+        // Гладкие UI-иконки: предметы паков (Visual/Items, открытая коробка) и
+        // эмблемы зданий в окнах (Visual/Icons/Packs) декодируем с мипмапами и
+        // трилинейной фильтрацией — минималистичные иконки читаются на любом
+        // размере показа без пиксельной рвани. Остальной арт пиксельный и
+        // остаётся Point без мипов.
+        string path = Uri.TryCreate(filename, UriKind.Absolute, out Uri? uri)
+            ? uri.AbsolutePath
+            : filename;
+        return path.StartsWith("Visual/Items/", StringComparison.Ordinal) ||
+            path.StartsWith("Visual/Icons/", StringComparison.Ordinal);
     }
 
     public static DecodedAnimationResult DecodeAnimationSprites(byte[] bytes, string filename)

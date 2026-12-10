@@ -24,7 +24,7 @@ internal sealed class GlobalChatVisibilityController
     private readonly GlobalChatMessagePresenter _messages;
     private readonly Func<ChatViewElements?> _viewProvider;
     private readonly Func<string?> _activeTag;
-    private readonly Action _closeChatList;
+    private readonly Action _closePopups;
 
     public GlobalChatVisibilityController(
         ChatEventGateway chatEvents,
@@ -32,14 +32,14 @@ internal sealed class GlobalChatVisibilityController
         GlobalChatMessagePresenter messages,
         Func<ChatViewElements?> viewProvider,
         Func<string?> activeTag,
-        Action closeChatList)
+        Action closePopups)
     {
         _chatEvents = chatEvents;
         _document = document;
         _messages = messages;
         _viewProvider = viewProvider;
         _activeTag = activeTag;
-        _closeChatList = closeChatList;
+        _closePopups = closePopups;
     }
 
     public Mode Current { get; private set; } = Mode.Peek;
@@ -86,7 +86,7 @@ internal sealed class GlobalChatVisibilityController
             return;
         }
 
-        _closeChatList();
+        _closePopups();
         _chatEvents.SetFocusedTag(null);
         if (view?.InputField != null)
         {

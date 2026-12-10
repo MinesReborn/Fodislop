@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Localization;
@@ -51,12 +50,6 @@ internal sealed class SettingsControlsPage
         {
             page.Add(KeyRowElement(row));
         }
-
-        page.Add(SettingsFields.Switch(
-            _loc.Get("settings.controls.movement_assist"),
-            () => _config.Config.Interface.MovementAssist,
-            value => _config.UpdateSection(config => config.Interface, settings => settings.MovementAssist = value),
-            _refreshers));
 
         foreach (KeyRow row in SettingsKeyActions.Actions)
         {
@@ -132,16 +125,8 @@ internal sealed class SettingsControlsPage
             _loc);
     }
 
-    // Имя клавиши для показа: стрелки — значками, «LeftShift» — «Left Shift», не назначена — словом
-    private string FormatKey(string keyName) => keyName switch
-    {
-        "None" => _loc.Get("settings.controls.unassigned"),
-        "UpArrow" => "↑",
-        "DownArrow" => "↓",
-        "LeftArrow" => "←",
-        "RightArrow" => "→",
-        _ => Regex.Replace(keyName, @"\B[A-Z]", " $0"),
-    };
+    // Имя клавиши для показа — общий форматтер (настройки и бейджи HUD)
+    private string FormatKey(string keyName) => SettingsKeyActions.Format(_loc, keyName);
 
     private void BeginCapture(KeyAction action, Button key)
     {

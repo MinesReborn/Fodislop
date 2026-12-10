@@ -1,14 +1,14 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="PauseOverlay" class="pause-overlay ui-overlay">
-        <!-- Пауза на ПК (макет visual/kern-ui #menuDialog): «Продолжить», «Настройки», «Горячие клавиши», «Выход в меню».
-             Настройки — клиентское окно (Settings/Window/Templates/SettingsWindow.uxml); «Горячие клавиши»
-             открывает серверное окно клавиш (OpenSettingsClickPacket) — привязки цифр 0–9. -->
+        <!-- Пауза на ПК (макет visual/kern-ui #menuDialog): «Продолжить», «Настройки», «Выход в меню».
+             Настройки — клиентское окно (Settings/Window/Templates/SettingsWindow.uxml). -->
         <ui:VisualElement name="MainPage" class="panel dialog pause">
             <ui:Label name="PauseTitle" text="" class="dialog__title caps" />
             <ui:Button name="ResumeButton" text="" class="btn btn--primary pause-action"><ui:VisualElement class="ico ico--arrows btn__arrows" picking-mode="Ignore" /></ui:Button>
             <ui:Button name="SettingsButton" text="" class="btn pause-action" />
-            <ui:Button name="HotkeysButton" text="" class="btn pause-action" />
             <ui:Button name="MainMenuButton" text="" class="btn pause-action" />
+            <!-- Сброс авторизации: сервер аннулирует ключ сессии и кикает — вход по паролю -->
+            <ui:Button name="ResetAuthButton" text="" class="btn pause-action pause-action--danger" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -45,11 +45,11 @@
 Сборщик Windows записывает `Build/Windows/Kern.exe`; параметры backend и
 распространения в этом скрипте не задаются. Для Windows и macOS Unity вызывает
 `ProductionServerEndpointValidator` перед сборкой: Development-сборки пропускаются,
-а остальные отклоняются, если `DefaultUseDummyConnection` включён или compile-time
-host/port не проходит проверку публичного endpoint. Валидатор проверяет константы
-`ClientConfigurationDefaults`, не сохранённый конфиг пользователя, и не охватывает
-Linux, Android или iOS. Это локальный pre-build gate, а не проверка доступности
-сервера или server-side minimum version.
+а остальные отклоняются, если compile-time host/port не проходит проверку
+публичного endpoint. Валидатор проверяет константы `ClientConfigurationDefaults`,
+не сохранённый конфиг пользователя, и не охватывает Linux, Android или iOS.
+Это локальный pre-build gate, а не проверка доступности сервера или server-side
+minimum version.
 
 Серверный минимум и URL обновления нужно менять по инструкции серверного проекта,
 после проверки совместимости.

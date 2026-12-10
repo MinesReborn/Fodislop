@@ -54,6 +54,8 @@ namespace Kern.UI.HUD
         private Kern.Core.Interfaces.IInputBlocker _inputBlocker = null!;
         [Inject]
         private Kern.Core.Interfaces.ILocalPlayerState _localPlayer = null!;
+        [Inject]
+        private Kern.Core.Interfaces.IClientConfigManager _clientConfig = null!;
         private PlayerHUDModeController? _modeController;
         private VisualElement? _hudContent;
         private TemplateContainer? _hudRoot;
@@ -424,7 +426,7 @@ namespace Kern.UI.HUD
                 throw new InvalidOperationException("[PlayerHUD] SkillContainer is missing from PlayerHUD.uxml.");
             _skillGrid.Initialize(_skillContainer);
 
-            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _networkService);
+            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _clientConfig, _networkService);
             _modeController.Initialize(tree, _tooltip!);
 
             // Кнопки чата в HUD нет: глобальный чат открывается по TAB
@@ -434,6 +436,17 @@ namespace Kern.UI.HUD
                 packet => _networkService?.SendAction(packet),
                 packet => _networkService?.Send(packet),
                 packet => _networkService?.Send(packet),
+                packet =>
+                {
+                    if (_networkService == null)
+                    {
+                        UnityEngine.Debug.Log("[Clans] _networkService == null — пакет не отправлен.");
+                        return;
+                    }
+
+                    _networkService.Send(packet);
+                    UnityEngine.Debug.Log("[Clans] OpenClanClickPacket отправлен.");
+                },
                 packet => _networkService?.Send(packet));
             _popups.Initialize(tree);
 
@@ -441,7 +454,7 @@ namespace Kern.UI.HUD
             _missionPanel = new PlayerHUDMissionPanel(_loc, _assetLoader, _webAssetLoader, _operations);
             _missionPanel.Initialize(tree);
 
-            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree);
+            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree, _tooltip);
 
             _depthOverlay = new PlayerHUDDepthOverlay(_model, _localPlayer);
             _depthOverlay.Initialize(tree);

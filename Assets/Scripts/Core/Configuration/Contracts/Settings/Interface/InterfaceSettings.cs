@@ -38,6 +38,16 @@ public sealed class InterfaceSettings
     [SettingConsumer(SettingConsumerTarget.UserInterface, "MenuGate onboarding gate")]
     public bool OnboardingDone;
 
+    // Цвет сообщений в чате: легаси-код палитры (ChatColorPalette). Пикер
+    // в окне чата шлёт серверу ChangeChatColorPacket (авторитет —
+    // Account.ChatColor на сервере), кэш нужен только для начальной
+    // подсветки выбранного свотча при открытии поповера.
+    public const int DefaultChatColor = ChatColorPalette.NotChosen;
+
+    [SettingUnbounded("Легаси-код палитры цвета чата; ChatColorPalette.NotChosen — цвет ещё не выбирали.")]
+    [SettingConsumer(SettingConsumerTarget.UserInterface, "GlobalChatUI color picker")]
+    public int ChatColor = DefaultChatColor;
+
     // Привязки клавиш клавиатурной схемы (вкладка «Управление» настроек
     // паузы). Значения — имена enum UnityEngine.InputSystem.Key;
     // PlayerInputHandler читает их из живого конфига, вкладка настроек
@@ -102,6 +112,8 @@ public sealed class InterfaceSettings
 
     public const string DefaultKeyDig = "Space";
     public const string DefaultKeyAutoDig = "E";
+    public const string DefaultKeyMovementAssist = "Q";
+    public const string DefaultKeyFriendlyFire = "L";
     public const string DefaultKeyGeo = "G";
     public const string DefaultKeyHeal = "V";
     public const string DefaultKeyBuildCyan = "Y";
@@ -116,6 +128,14 @@ public sealed class InterfaceSettings
     [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; неизвестное откатывается к дефолту.")]
     [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleAutoDig")]
     public string KeyAutoDig = DefaultKeyAutoDig;
+
+    [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; тумблер «Помощь в движении» в HUD.")]
+    [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleMovementAssist")]
+    public string KeyMovementAssist = DefaultKeyMovementAssist;
+
+    [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; тумблер «Дружественный огонь» в HUD.")]
+    [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToToggleFriendlyFire")]
+    public string KeyFriendlyFire = DefaultKeyFriendlyFire;
 
     [SettingUnbounded("Имя клавиши UnityEngine.InputSystem.Key; неизвестное откатывается к дефолту.")]
     [SettingConsumer(SettingConsumerTarget.Gameplay, "PlayerInputHandler.WantsToGeo")]

@@ -83,6 +83,7 @@ public class ClientConfigProcessorTests
     private sealed class ConfigFixture : IClientConfigManager
     {
         public ClientConfig Config { get; } = new();
+        public event Action? Changed { add { } remove { } }
         public string ConfigFilePath => string.Empty;
         public GraphicsPreset SelectedGraphicsPreset => GraphicsPreset.Standard;
         public void EnsureInitialized()

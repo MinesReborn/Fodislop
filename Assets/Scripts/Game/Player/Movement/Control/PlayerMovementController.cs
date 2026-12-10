@@ -220,7 +220,7 @@ namespace Kern.Game.Player.Movement
             _localPlayerState?.Publish(this);
             if (_input != null)
             {
-                _actionDispatcher = new PlayerActionDispatcher(_input, _networkService, _audio, _visualEffect);
+                _actionDispatcher = new PlayerActionDispatcher(_input, this, _networkService, _audio, _visualEffect);
             }
             _programmator.StateChanged += OnProgramStateChanged;
         }
@@ -303,9 +303,15 @@ namespace Kern.Game.Player.Movement
                 return;
             }
 
-            if (!AwaitingMoveConfirmation)
+            if (!AwaitingMoveConfirmation &&
+                _actionDispatcher?.HandleDig(Position, _lastSentDirection ?? Direction.Down, _mapDataProvider) == true)
             {
-                _actionDispatcher?.HandleDig(Position, _lastSentDirection ?? Direction.Down, _mapDataProvider);
+                // Ручной бур держит робота на месте, как автокопание: пока сервер
+                // обрабатывает действие (своё откладывание + эхо эффекта), шаг не
+                // уносит робота от запрошенной клетки, и искра отыгрывается на
+                // стоящем роботе. Каденция «копнуть-шагнуть» не меняется: лок
+                // равен кулдауну бура.
+                _nextMoveTime = Time.time + GameplayActionDefaults.DefaultDigCooldown;
             }
 
             _actionDispatcher?.DispatchHotkeys();
@@ -416,6 +422,42 @@ namespace Kern.Game.Player.Movement
             remove => _movementOptions.AutoDigChanged -= value;
         }
 
+        private bool _friendlyFire;
+
+        public bool FriendlyFire
+        {
+            get => _friendlyFire;
+            set
+            {
+                if (_friendlyFire == value)
+                {
+                    return;
+                }
+
+                _friendlyFire = value;
+                OnFriendlyFireChanged?.Invoke(value);
+            }
+        }
+
+        public event Action<bool>? OnFriendlyFireChanged;
+
+        public bool MovementAssist
+        {
+            get => _clientConfig.Config.Interface.MovementAssist;
+            set
+            {
+                if (_clientConfig.Config.Interface.MovementAssist == value)
+                {
+                    return;
+                }
+
+                _clientConfig.UpdateSection(config => config.Interface, settings => settings.MovementAssist = value);
+                OnMovementAssistChanged?.Invoke(value);
+            }
+        }
+
+        public event Action<bool>? OnMovementAssistChanged;
+
         public bool IgnoreCollision
         {
             get => _movementOptions.IgnoreCollision;
@@ -473,8 +515,8 @@ namespace Kern.Game.Player.Movement
             _robot?.SetBatchedBodyVisible(true);
         }
 
-        public void ConfirmDigAction(ushort x, ushort y) =>
-            _actionDispatcher?.ConfirmDigAction(x, y);
+        public void ConfirmDigAction() =>
+            _actionDispatcher?.ConfirmDigAction();
 
         public bool TryGetDigDirection(ushort x, ushort y, out Direction direction)
         {

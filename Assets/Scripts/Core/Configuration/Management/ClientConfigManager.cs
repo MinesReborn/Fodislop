@@ -21,6 +21,8 @@ namespace Kern.Core.Configuration
         public string ConfigFilePath => Repository.ConfigPath;
         public GraphicsPreset SelectedGraphicsPreset => Config.GraphicsPreset;
 
+        public event Action? Changed;
+
         private bool _initialized;
         private ConfigSaveScheduler? _saveScheduler;
         private ClientConfigRepository? _repository;
@@ -104,14 +106,6 @@ namespace Kern.Core.Configuration
                     _graphicsQualityProfile,
                     Application.platform == RuntimePlatform.Android).LoadOrCreate();
             Config = result.Config;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (!Config.Connection.UseDummyConnection)
-            {
-                Config.Connection.UseDummyConnection = true;
-                SaveDeferred();
-                Debug.Log("[ClientConfigManager] Android build forces DummyConnection for dummy world access.");
-            }
-#endif
             Debug.Log(
                 $"[ClientConfigManager] Config {result.Outcome} (schema {result.SourceSchemaVersion}) " +
                 $"at {Repository.ConfigPath}; GraphicsPreset={Config.GraphicsPreset}");
@@ -145,6 +139,7 @@ namespace Kern.Core.Configuration
             update(select(Config));
             Debug.Log($"[ClientConfigManager] Updated section {typeof(TSection).Name}");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void UpdateAndSave(Action<ClientConfig> update)
@@ -157,6 +152,7 @@ namespace Kern.Core.Configuration
             update(Config);
             Debug.Log("[ClientConfigManager] Updated config");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void UpdatePostProcessAndSave(Action<ClientConfig> update)
@@ -169,6 +165,7 @@ namespace Kern.Core.Configuration
             update(Config);
             Debug.Log("[ClientConfigManager] Updated post-process settings");
             SaveDeferred();
+            Changed?.Invoke();
         }
 
         public void Save()
