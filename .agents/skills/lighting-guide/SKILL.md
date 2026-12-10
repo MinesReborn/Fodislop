@@ -14,7 +14,7 @@ description: >-
 
 ## Before making a change
 
-1. Read [LIGHTING_ARCHITECTURE.md](../../../docs/architecture/LIGHTING_ARCHITECTURE.md) — dataflow and stage contracts.
+1. Read [WORLD_AND_RENDERING.md](../../../docs/WORLD_AND_RENDERING.md) §«Свет» — dataflow, stage boundaries, exchange contract.
 2. Identify which stage the change belongs to:
 
 | File | Stage |
@@ -52,4 +52,4 @@ description: >-
 
 ## Research materials
 
-Academic papers on GI and Radiance Cascades are in [`docs/lighting-research/`](../../../docs/lighting-research/README.md).
+Academic papers on GI and Radiance Cascades: Radiance Cascades (Alexander Sannikov et al., 2023) — тема самостоятельного поиска; локальная копия источников не хранится.

@@ -7,7 +7,6 @@
 /MinesServer.Utils
 /.kilo
 opencode.json
-/docs
 /visual
 
 # Заглушки Dummy-окон: классы удалены (66afc5ceb), но upstream их трекает,
