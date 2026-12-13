@@ -175,8 +175,16 @@
     display: none;
 }
 
+/* Ховер поля: инпут в Unity 6 — picking-mode ignore, целью курсора является
+   само поле, поэтому :hover берётся на поле, а красится вложенный инпут.
+   Второй селектор — на случай пикабельного инпута в других версиях Unity. */
+.select:hover > .unity-base-popup-field__input:hover,
+.select:hover > .unity-base-popup-field__input,
 .select > .unity-base-popup-field__input:hover {
     border-color: var(--ash);
+    /* Осветление всей плиты при наведении, как у клавиш .btn (--plate-hover):
+       текст значения — текущий выбор — остаётся ярким bone. */
+    background-color: var(--plate-hover);
 }
 
 /* ── Переключатель: дорожка 44 × 24, квадратный бегунок 16 px (screens.css .switch, micro.css .switch:checked) ── */
@@ -213,12 +221,24 @@
 .switch:checked > .unity-toggle__input {
     border-color: var(--bone);
     background-color: rgba(216, 213, 238, 0.1);
-    --hatch-color: rgba(216, 213, 238, 0.1);
+    --hatch-color: rgba(216, 213, 238, 0.25);
 }
 
 .switch:checked .unity-toggle__checkmark {
     left: 23px;
     background-color: var(--bone);
+}
+
+/* Ховер переключателя: дорожка светлеет, как плита клавиш; у включённого —
+   рамка остаётся костяной, заливка чуть ярче покоя (bone .1 → .16) */
+.switch > .unity-toggle__input:hover {
+    border-color: var(--ash);
+    background-color: var(--plate-hover);
+}
+
+.switch:checked > .unity-toggle__input:hover {
+    border-color: var(--bone);
+    background-color: rgba(216, 213, 238, 0.16);
 }
 
 /* ── Галочка с подписью (screens.css .check) ── */

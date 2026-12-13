@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{9f894253-981e-4042-bcf8-b92c5f266ef1}">
+		<property name="assetPath">
+			<value>UI/ui_toggle_off.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.1</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>0.099727891156462592</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{31091d9a-e239-47a3-b51e-a3319e54034b}</destination>
+		</relationship>
+	</object>
+</objects>

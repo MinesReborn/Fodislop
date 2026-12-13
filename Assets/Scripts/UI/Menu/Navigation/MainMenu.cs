@@ -66,6 +66,8 @@ namespace Kern.UI.Menu
         [Inject]
         private IAudioSystem _audio = null!;
         [Inject]
+        private Kern.UI.Sound.UISoundPlayer _uiSound = null!;
+        [Inject]
         private Kern.Rendering.Display.DisplayManager _display = null!;
 
         // Окно настроек — общее с игрой; в меню живых систем графики нет, выбор сохраняется в конфиг
@@ -179,6 +181,7 @@ namespace Kern.UI.Menu
                 _root,
                 _clientConfig!,
                 _audio,
+                _uiSound,
                 _display,
                 new Kern.UI.Settings.ConfigSettingsApply(_clientConfig!),
                 _loc,

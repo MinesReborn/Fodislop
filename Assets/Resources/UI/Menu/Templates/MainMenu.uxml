@@ -10,16 +10,14 @@
             <ui:VisualElement class="brand">
                 <ui:VisualElement class="brand__mark" />
                 <ui:Label class="wordmark" text="Project Kern" />
-                <ui:Label class="brand-sub caps" text="mainmenu.brand_sub" />
             </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- Главный блок: заголовок, описание игры, «Играть» и «Настройки» -->
         <ui:VisualElement name="MainMenuContainer" class="menu-main">
             <ui:Label class="menu-title lh-100" text="mainmenu.title" />
-            <ui:Label class="menu-lead lh-150" text="mainmenu.tagline" />
             <ui:VisualElement class="menu-actions">
-                <ui:Button name="PlayButton" class="btn btn--primary btn--hero" text="menu.play"><ui:VisualElement class="ico ico--arrows btn__arrows" picking-mode="Ignore" /></ui:Button>
+                <ui:Button name="PlayButton" class="btn btn--primary btn--hero sfx-celebrate" text="menu.play"><ui:VisualElement class="ico ico--arrows btn__arrows" picking-mode="Ignore" /></ui:Button>
                 <ui:Button name="SideSettingsButton" class="btn btn--big menu-settings" text="menu.settings" />
             </ui:VisualElement>
         </ui:VisualElement>
@@ -60,7 +58,7 @@
                 <ui:Label class="rail-btn__label" text="mainmenu.vk" />
             </ui:Button>
             <ui:VisualElement class="rail-sep" />
-            <ui:Button name="SideExitButton" class="rail-btn">
+            <ui:Button name="SideExitButton" class="rail-btn sfx-celebrate">
                 <ui:VisualElement class="rail-btn__icon rail-btn__icon--exit" />
                 <ui:Label class="rail-btn__label" text="menu.exit" />
             </ui:Button>

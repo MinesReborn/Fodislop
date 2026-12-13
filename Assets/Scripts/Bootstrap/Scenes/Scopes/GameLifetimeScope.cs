@@ -226,6 +226,9 @@ namespace Kern.Bootstrap.Scenes
             RegisterManager<SurfaceRenderer>(builder, "Rendering");
             RegisterManager<CameraFollow>(builder, "Rendering");
             RegisterManager<PlayerHUDView>(builder, "UI");
+            // UI-звуки на игровую панель: hover/клик/тумблер для HUD, паузы,
+            // настроек и серверных окон — один хук на верхний уровень панели.
+            builder.RegisterEntryPoint<Kern.UI.Sound.UISoundBinder>();
             RegisterManager<InventoryView>(builder, "UI");
             RegisterManager<PauseMenu>(builder, "UI");
             RegisterManager<MinimapController>(builder, "UI");

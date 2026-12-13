@@ -9,10 +9,14 @@
 /* Токены макета visual/kern-ui (emit-uss-tokens). Старые ThemeTokens уходят вместе с последним старым листом. */
 @import url("../../../../Resources/UI/Theme/Tokens/Styles/KernTokens.uss");
 @import url("../../../../Resources/UI/Theme/Foundation/Styles/Theme.uss");
+/* Плавный тон интерактивных контролов: --dur-fast/--ease (см. комментарий в Button.uss) */
+@import url("../../../../Resources/UI/Theme/Foundation/Styles/Motion.uss");
 @import url("../../../../Resources/UI/Theme/Decoration/Styles/SciFi.uss");
 @import url("../../../../Resources/UI/Controls/Panels/Styles/Panel.uss");
 @import url("../../../../Resources/UI/Controls/Buttons/Styles/Button.uss");
 @import url("../../../../Resources/UI/Controls/TextFields/Styles/Input.uss");
+/* Выпадающий список — попап-меню DropdownField: тёмная плита вместо светлой темы unity */
+@import url("../../../../Resources/UI/Controls/Dropdown/Styles/Dropdown.uss");
 /* Общие классы макета visual/kern-ui: фон экранов, знак, вкладки, поле-строка, переключатель, ползунок, шкала ступенями */
 @import url("../../../../Resources/UI/Theme/Kern/Styles/Kern.uss");
 /* Значки макета: .ico, .ico--<имя> (выгрузка SVG-спрайта) */

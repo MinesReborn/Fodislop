@@ -94,6 +94,8 @@ namespace Kern.Bootstrap.Scenes
                     resolver.Resolve<Kern.AssetPipeline.Loading.IWebAssetLoader>()),
                 Lifetime.Singleton);
             builder.RegisterEntryPoint<Kern.UI.ServerWindows.GatewayWindowProcessor>();
+            // UI-звуки на панель меню: hover/клик/тумблер на все кнопки сцены.
+            builder.RegisterEntryPoint<Kern.UI.Sound.UISoundBinder>();
             builder.RegisterEntryPoint<MainMenuBootstrap>();
         }
 

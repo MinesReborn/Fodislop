@@ -480,6 +480,10 @@ namespace Kern.Bootstrap.Scenes
             RegisterAuthored(builder, _connectionManager, nameof(_connectionManager));
             RegisterAuthored(builder, _networkService, nameof(_networkService));
             RegisterAuthored(builder, _audioSystem, nameof(_audioSystem));
+            // Клиентские UI-звуки (hover/click/toggle): события event:/ui/*
+            // живут в Master.bank, воспроизведение через шину bus:/ui. Один
+            // синглтон на приложение — меню и игра наследуют его от Bootstrap.
+            builder.Register<Kern.UI.Sound.UISoundPlayer>(Lifetime.Singleton);
             RegisterAuthored(builder, _clientConfigManager, nameof(_clientConfigManager));
             RegisterAuthored(builder, _clientAssetLoader, nameof(_clientAssetLoader));
             RegisterAuthored(builder, _textureStorageManager, nameof(_textureStorageManager));

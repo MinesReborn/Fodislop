@@ -13,7 +13,15 @@
     max-height: 100%;
     flex-direction: column;
     overflow: hidden;
-    --panel-fill: var(--graphite-solid);
+    /* Рамку рисует KernVector (--panel-edge 1px): USS-рамка не нужна — её
+       ширина сдвигала область генерируемой отрисовки, и рамка не видна. */
+    border-width: 0;
+    /* Отсвет кромки сверху (bone 6% из Panel.uss, в макете — inset-тень
+       --shadow-panel) убран: с рамкой 1px читался как второй бордер. */
+    --panel-highlight: rgba(0, 0, 0, 0);
+    /* Белые Г-уголки рамки отключены: полоса прокрутки доходит до низа
+       (отступ из Kern.uss снят) и уголки не нужны. */
+    --panel-tick: 0;
 }
 
 .settings-head {
@@ -38,7 +46,9 @@
 }
 
 .settings-head > .win-close {
-    margin: 0 10px 0 0;
+    /* Отступ справа 6 px + паддинг шапки 8 px = 14 px — равен верхнему
+       ((56 - 28) / 2 при центрировании кнопки 28 px). */
+    margin: 0 6px 0 0;
 }
 
 .settings-main {
@@ -51,6 +61,7 @@
 .settings-tabs {
     width: 200px;
     flex-shrink: 0;
+    margin: 0 0 1px 1px;
     padding: 12px 0;
     flex-direction: column;
     border-right-width: 1px;
@@ -87,6 +98,58 @@
     color: var(--bone);
 }
 
+/* Текст вкладки — в дочернем Label (рисуется ПОСЛЕ слоя-подводки, поэтому
+   не перекрывается ею; цвет наследует состояния кнопки явными правилами —
+   тема unity-label бьёт наследование). */
+.settings-tab .tab-label {
+    position: absolute;
+    left: 24px;
+    top: 0;
+    bottom: 0;
+    color: var(--ash);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+}
+
+.settings-tab:hover .tab-label,
+.settings-tab.is-on .tab-label {
+    color: var(--bone);
+}
+
+/* Подводка — слой внутри вкладки: при выборе выдвигается 0 -> 100% ширины
+   (--dur, ease-out), у прежней вкладки симметрично схлопывается. Текстура —
+   запечённый макетный градиент (bone 8% → 0, sRGB-смешение с --well —
+   побайтово как браузер; линейный градиент здесь полосится и не совпадает с
+   макетом). Текстура непрозрачная и лежит ПОД текстом. Регенерация:
+   Textures/generate-sheen.ps1, импорт без сжатия — SheenTexturePostprocessor. */
+.settings-tab .tab-sheen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    opacity: 0;
+    background-image: url("../Textures/sheen-white.png");
+    background-size: 100% 100%;
+    transition-property: width, opacity;
+    transition-duration: var(--dur);
+    transition-timing-function: var(--ease);
+}
+
+.settings-tab.is-on .tab-sheen {
+    width: 100%;
+    opacity: 1;
+}
+
+/* Полоса прокрутки доходит до низа: в Kern.uss у полосы в панели отступ
+   снизу 10 px (защита Г-уголка рамки), здесь он не нужен — уголок дорисовывается
+   поверх трека. */
+.panel.settings .unity-scroll-view .unity-scroller--vertical {
+    margin-bottom: 0;
+}
+
 /* Страница: прокрутка, поля 4/24/16 */
 .settings-body {
     flex-grow: 1;
@@ -95,6 +158,10 @@
 
 .settings-body .unity-scroll-view__content-container {
     padding: 4px 24px 16px;
+}
+
+.settings-body .unity-scroll-view__content-viewport {
+    margin-bottom: 1px;
 }
 
 .set-page {
@@ -137,7 +204,7 @@
     height: 40px;
     flex-shrink: 0;
     flex-direction: row;
-    padding: 2px;
+    padding: 0;
     border-width: 1px;
     border-color: var(--seam-strong);
     background-color: var(--well);
@@ -149,7 +216,7 @@
 .seg__btn:focus {
     flex-grow: 1;
     flex-basis: 0;
-    margin: 0 0 0 2px;
+    margin: 0;
     padding: 0;
     border-width: 1px;
     border-radius: 0;

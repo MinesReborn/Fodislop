@@ -1,2 +1,7 @@
 @import url("unity-theme://default");
+/* Токены палитры Kern и скин попапов DropdownField: оверлей-панель попапов
+   живёт на дефолтной теме, поэтому тёмный скин выпадающих списков подключён
+   здесь, а не только в KernTheme.tss. */
+@import url("../../../../Resources/UI/Theme/Tokens/Styles/KernTokens.uss");
+@import url("../../../../Resources/UI/Controls/Dropdown/Styles/Dropdown.uss");
 VisualElement {}

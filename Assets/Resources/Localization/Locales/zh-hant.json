@@ -468,8 +468,6 @@
   "gateway.onb.vsync_label": "垂直同步",
   "gateway.onb.prev": "返回",
   "gateway.onb.skip": "略過",
-  "mainmenu.brand_sub": "採礦 · 氏族 · 編程",
-  "mainmenu.tagline": "挖掘岩石，收集六種顏色的水晶。為你的機器人編寫程式，加入氏族，一起守住領地。",
   "mainmenu.online_count_fmt": "{0}",
   "mainmenu.no_internet": "無網路連線",
   "mainmenu.server_unavailable": "伺服器無法使用",

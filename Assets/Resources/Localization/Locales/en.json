@@ -467,8 +467,6 @@
   "gateway.onb.vsync_label": "Vertical sync",
   "gateway.onb.prev": "Back",
   "gateway.onb.skip": "Skip",
-  "mainmenu.brand_sub": "Mining · clans · programming",
-  "mainmenu.tagline": "Dig through rock and collect crystals of six colors. Write programs for your robot, join a clan and hold your territory together.",
   "mainmenu.online_count_fmt": "{0}",
   "mainmenu.no_internet": "NO INTERNET",
   "mainmenu.server_unavailable": "SERVER UNAVAILABLE",

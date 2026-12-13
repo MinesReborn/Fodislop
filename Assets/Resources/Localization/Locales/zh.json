@@ -468,8 +468,6 @@
   "gateway.onb.vsync_label": "垂直同步",
   "gateway.onb.prev": "返回",
   "gateway.onb.skip": "跳过",
-  "mainmenu.brand_sub": "采矿 · 氏族 · 编程",
-  "mainmenu.tagline": "挖掘岩石，收集六种颜色的水晶。为你的机器人编写程序，加入氏族，一起守住领地。",
   "mainmenu.online_count_fmt": "{0}",
   "mainmenu.no_internet": "无网络连接",
   "mainmenu.server_unavailable": "服务器不可用",

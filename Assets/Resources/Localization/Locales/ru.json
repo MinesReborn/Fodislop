@@ -469,8 +469,6 @@
   "gateway.onb.vsync_label": "Вертикальная синхронизация",
   "gateway.onb.prev": "Назад",
   "gateway.onb.skip": "Пропустить",
-  "mainmenu.brand_sub": "Добыча · кланы · программирование",
-  "mainmenu.tagline": "Копай породу и собирай кристаллы шести цветов. Пиши программы своему роботу, вступай в клан и держи с ним территорию.",
   "mainmenu.online_count_fmt": "{0}",
   "mainmenu.no_internet": "НЕТ ИНТЕРНЕТА",
   "mainmenu.server_unavailable": "СЕРВЕР НЕДОСТУПЕН",

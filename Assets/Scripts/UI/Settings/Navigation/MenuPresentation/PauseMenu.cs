@@ -24,6 +24,7 @@ using Kern.Rendering.Display;
 using Kern.UI.Input;
 using Kern.UI.Localization;
 using Kern.UI.Map;
+using Kern.UI.Sound;
 using Kern.UI.Screens;
 using Kern.UI.ServerWindows;
 
@@ -69,6 +70,8 @@ namespace Kern.UI.Settings
         private INetworkService _networkService = null!;
         [Inject]
         private IAudioSystem _audioSystem = null!;
+        [Inject]
+        private UISoundPlayer _uiSound = null!;
         [Inject]
         private IInputBlocker _inputBlocker = null!;
         [Inject]
@@ -220,6 +223,7 @@ namespace Kern.UI.Settings
                 _clientConfig.Config == null ? "ClientConfig" :
                 _networkService == null ? nameof(INetworkService) :
                 _audioSystem == null ? nameof(IAudioSystem) :
+                _uiSound == null ? nameof(UISoundPlayer) :
                 _inputBlocker == null ? nameof(IInputBlocker) :
                 _lightingEngine == null ? nameof(LightingEngine) :
                 _postProcessController == null ? nameof(PostProcessController) :
@@ -282,6 +286,7 @@ namespace Kern.UI.Settings
                 _doc.rootVisualElement,
                 _clientConfig,
                 _audioSystem,
+                _uiSound,
                 _displayManager,
                 new GameSettingsApply(_graphicsSettings),
                 _loc,

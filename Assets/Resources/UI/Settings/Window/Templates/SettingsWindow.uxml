@@ -12,10 +12,10 @@
             </ui:VisualElement>
             <ui:VisualElement class="settings-main">
                 <ui:VisualElement class="settings-tabs">
-                    <ui:Button name="SettingsTabGraphics" class="settings-tab is-on" text="settings.tab.graphics" />
-                    <ui:Button name="SettingsTabAudio" class="settings-tab" text="settings.tab.audio" />
-                    <ui:Button name="SettingsTabInterface" class="settings-tab" text="settings.tab.interface" />
-                    <ui:Button name="SettingsTabControls" class="settings-tab" text="settings.tab.controls" />
+                    <ui:Button name="SettingsTabGraphics" class="settings-tab is-on"><ui:VisualElement class="tab-sheen" picking-mode="Ignore" /><ui:Label class="tab-label" text="settings.tab.graphics" /></ui:Button>
+                    <ui:Button name="SettingsTabAudio" class="settings-tab"><ui:VisualElement class="tab-sheen" picking-mode="Ignore" /><ui:Label class="tab-label" text="settings.tab.audio" /></ui:Button>
+                    <ui:Button name="SettingsTabInterface" class="settings-tab"><ui:VisualElement class="tab-sheen" picking-mode="Ignore" /><ui:Label class="tab-label" text="settings.tab.interface" /></ui:Button>
+                    <ui:Button name="SettingsTabControls" class="settings-tab"><ui:VisualElement class="tab-sheen" picking-mode="Ignore" /><ui:Label class="tab-label" text="settings.tab.controls" /></ui:Button>
                 </ui:VisualElement>
                 <ui:ScrollView name="SettingsBody" class="settings-body" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
                     <ui:VisualElement name="SettingsPageGraphics" class="set-page is-on" />
