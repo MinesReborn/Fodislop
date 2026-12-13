@@ -39,10 +39,12 @@ internal static class SettingsChoices
 
     public static readonly (string Code, string Label)[] Languages =
     {
-        ("ru", "settings.interface.language.ru"),
-        ("en", "settings.interface.language.en"),
-        ("zh", "settings.interface.language.zh"),
-        ("zh-hant", "settings.interface.language.zh_hant"),
+        // Языки — самоназвания (не ключи локализации): каждый написан
+        // на своём языке и не переводится при смене языка интерфейса
+        ("ru", "Русский"),
+        ("en", "English"),
+        ("zh", "简体中文"),
+        ("zh-hant", "繁體中文"),
     };
 
     // «Режим для дальтоников»

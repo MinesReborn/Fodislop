@@ -1,5 +1,6 @@
 #nullable enable
 
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Kern.UI.Controls;
@@ -25,6 +26,14 @@ public static class KernRange
         dragger.Add(bar);
         dragger.Add(stem);
 
+        // Своя заливка: движок перезаписывает ширину встроенной заливки после
+        // нашего синка — рисуем свою. Слой — НАД треком (под ним трек закроет
+        // заливку собой), ПОД бегунком
+        var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+        fill.AddToClassList("range__fill");
+        var tracker = dragContainer.Q(className: "unity-base-slider__tracker");
+        dragContainer.Insert(tracker != null ? dragContainer.IndexOf(tracker) + 1 : 0, fill);
+
         var ticks = new VisualElement { pickingMode = PickingMode.Ignore };
         ticks.AddToClassList("range__ticks");
         for (int i = 0; i <= 4; i++)
@@ -45,5 +54,31 @@ public static class KernRange
         }
 
         dragContainer.Insert(0, ticks);
+
+        // Заливка = центр бегунка в его фактическом положении (читаем из
+        // layout'а бегунка — движок может позиционировать его как угодно):
+        // ширину задаёт код, движок её не перезаписывает (встроенная заливка
+        // скрыта в Kern.uss)
+        void SyncFill()
+        {
+            if (fill == null || dragger == null || dragContainer == null)
+            {
+                return;
+            }
+
+            Rect draggerWorld = dragger.worldBound;
+            Rect containerWorld = dragContainer.worldBound;
+            if (draggerWorld.width <= 0f || containerWorld.width <= 0f)
+            {
+                return;
+            }
+
+            float centerInContainer = draggerWorld.center.x - containerWorld.xMin;
+            fill.style.width = Mathf.Clamp(centerInContainer, 0f, containerWorld.width);
+        }
+
+        slider.RegisterValueChangedCallback(_ => SyncFill());
+        dragger.RegisterCallback<GeometryChangedEvent>(_ => SyncFill());
+        SyncFill();
     }
 }

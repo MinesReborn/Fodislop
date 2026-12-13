@@ -21,7 +21,7 @@ public sealed class EffectSettings
 
     // Раньше поле называлось FilmGrainEnabled и подписывалось «зерном», хотя
     // включало эйгенграу целиком: зерно рисуется внутри его ветки шейдера.
-    [SettingUnbounded("Тумблер эйгенграу — шума и подсветки в тёмных участках.")]
+    [SettingUnbounded("Тумблер зернистости — зерна и подсветки в тёмных участках.")]
     [SettingLabel("settings.effects.eigengrau")]
     [SettingConsumer(SettingConsumerTarget.PostProcessController, "PostProcessController.EigengrauIntensity")]
     public bool EigengrauEnabled = PostProcessLook.Effects.Eigengrau;

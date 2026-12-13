@@ -14,12 +14,11 @@
 }
 
 /* Окно авторизации живёт поверх главного меню — фон вокруг карточки такой
-   же, как у экранов вне игры (Kern.uss .screen-space): виньетка и точечная
-   сетка. Точки рисует KernVector по --dots-* прямо на оверлее; меню под
-   окном скрыто непрозрачным фоном. */
+   же, как у экранов вне игры (Kern.uss .screen-space): ровный воид и
+   точечная сетка. Точки рисует KernVector по --dots-* прямо на оверлее;
+   меню под окном скрыто непрозрачным фоном. */
 .packet-window-overlay--kern {
     background-color: var(--void);
-    background-image: radial-gradient(ellipse farthest-side at 62% 50%, #14121d 0%, #06050a 100%);
     --dots-color: rgba(216, 213, 238, 0.08);
     --dots-step: 32;
     --dots-size: 2;
