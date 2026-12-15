@@ -74,18 +74,20 @@ internal static class PlacementHologramCatalog
 
     /// <summary>
     /// Клетки, затронутые предметом с центром в <paramref name="anchorCell"/> —
-    /// точная копия серверных циклов: квадрат ±diff клеток, внутри остаются
-    /// клетки с целым dx²+dy² ≤ radius². Клетки вне карты пропускаются.
-    /// Общий для голограммы установки и радиуса размещённой пушки.
+    /// круг радиуса <paramref name="radiusCells"/> (dx²+dy² ≤ radius²).
+    /// Перебор ограничен ±⌊radius⌋ — дальше круг не простирается. Клетки вне
+    /// карты пропускаются. Общий для голограммы установки и радиуса
+    /// размещённой пушки.
     /// </summary>
-    public static void CollectRadiusCells(Vector2Int anchorCell, int diffCells, float radiusCells,
+    public static void CollectRadiusCells(Vector2Int anchorCell, float radiusCells,
         int worldWidth, int worldHeight, List<Vector2Int> result)
     {
         result.Clear();
         float radiusSquared = radiusCells * radiusCells;
-        for (int dx = -diffCells; dx <= diffCells; dx++)
+        int bound = (int)radiusCells;
+        for (int dx = -bound; dx <= bound; dx++)
         {
-            for (int dy = -diffCells; dy <= diffCells; dy++)
+            for (int dy = -bound; dy <= bound; dy++)
             {
                 if (dx * dx + dy * dy > radiusSquared ||
                     anchorCell.x + dx < 0 || anchorCell.x + dx >= worldWidth ||

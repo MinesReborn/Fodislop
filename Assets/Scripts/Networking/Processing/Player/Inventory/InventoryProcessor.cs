@@ -87,6 +87,6 @@ public sealed class InventoryProcessor :
         entry.AnchorX,
         entry.AnchorY,
         entry.RadiusHalfCells > 0
-            ? new ItemEffect(entry.RadiusHalfCells * 0.5f, entry.DiffCells, entry.CenterDistance)
+            ? new ItemEffect(entry.RadiusHalfCells * 0.5f, entry.CenterDistance)
             : null);
 }

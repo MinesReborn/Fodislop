@@ -25,7 +25,7 @@ public sealed class BuildingProcessor :
     public void Process(BuildingPacket packet)
     {
         ItemEffect? effect = packet.EffectShape == BuildingEffectShape.Circle
-            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, packet.DiffCells, CenterDistance: 0)
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, CenterDistance: 0)
             : null;
         _buildingManager.AddOrUpdateBuilding(packet.X, packet.Y, packet.BuildingCode, packet.Variant, packet.LinkedClan, effect);
     }

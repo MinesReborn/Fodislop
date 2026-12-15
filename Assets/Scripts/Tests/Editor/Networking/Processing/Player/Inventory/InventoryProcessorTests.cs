@@ -218,10 +218,10 @@ public class InventoryProcessorTests
         [
             new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc",
                 Distance: 0, AnchorX: 0, AnchorY: 0,
-                RadiusHalfCells: 0, DiffCells: 0, CenterDistance: 0),
+                RadiusHalfCells: 0, CenterDistance: 0),
             new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc",
                 Distance: 2, AnchorX: 1, AnchorY: 1,
-                RadiusHalfCells: 40, DiffCells: 20, CenterDistance: 2),
+                RadiusHalfCells: 40, CenterDistance: 2),
         ]));
 
         Assert.AreEqual("Ремонт", _model.GetItem(ItemType.Rem)?.Name);
@@ -231,7 +231,6 @@ public class InventoryProcessorTests
         Assert.AreEqual(1, gun.AnchorY);
         Assert.That(gun.Effect, Is.Not.Null);
         Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
-        Assert.AreEqual(20, gun.Effect.Value.DiffCells);
         Assert.AreEqual(2, gun.Effect.Value.CenterDistance);
         // У ставящегося предмета центр превью — якорная клетка.
         Assert.AreEqual(2, gun.EffectCenterDistance);
@@ -246,13 +245,12 @@ public class InventoryProcessorTests
         [
             new ItemMetadataEntry(ItemType.PlasmBomb, "Плазменная бомба", "desc",
                 Distance: 0, AnchorX: 0, AnchorY: 0,
-                RadiusHalfCells: 7, DiffCells: 3, CenterDistance: 1),
+                RadiusHalfCells: 7, CenterDistance: 1),
         ]));
 
         Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
         Assert.That(placement.Effect, Is.Not.Null);
         Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
-        Assert.AreEqual(3, placement.Effect.Value.DiffCells);
         Assert.AreEqual(1, placement.Effect.Value.CenterDistance);
         // Центр превью бомбы — клетка перед игроком.
         Assert.AreEqual(1, placement.EffectCenterDistance);

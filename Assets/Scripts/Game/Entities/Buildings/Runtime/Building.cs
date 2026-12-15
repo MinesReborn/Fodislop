@@ -133,7 +133,6 @@ namespace Kern.Game.Entities.Buildings
 
             PlacementHologramCatalog.CollectRadiusCells(
                 _cell,
-                effect.DiffCells,
                 effect.RadiusCells,
                 _mapDataProvider.WorldWidth,
                 _mapDataProvider.WorldHeight,

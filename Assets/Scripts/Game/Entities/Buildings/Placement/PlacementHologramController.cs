@@ -218,7 +218,6 @@ public sealed class PlacementHologramController : ITickable, IDisposable
 
     private void ShowCircle(ItemType item, ItemEffect effect, Vector2Int anchorCell, float z)
     {
-        int diffCells = effect.DiffCells;
         float radiusCells = effect.RadiusCells;
         if (_circleShown && _radiusItem == item &&
             _radiusAnchorCell == anchorCell && _radiusZ == z)
@@ -226,7 +225,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
             return;
         }
 
-        CollectRadiusCells(anchorCell, diffCells, radiusCells);
+        CollectRadiusCells(anchorCell, radiusCells);
         if (_circleView == null)
         {
             _circleView = _sceneObjects.Create<HologramRadiusView>(
@@ -241,15 +240,14 @@ public sealed class PlacementHologramController : ITickable, IDisposable
     }
 
     /// <summary>
-    /// Клетки, которые затронет предмет — точная копия серверных циклов:
-    /// квадрат ±diff от клетки центра, внутри остаются клетки с целым
-    /// dx²+dy² ≤ radius². Клетки вне карты пропускаются.
+    /// Клетки, которые затронет предмет — круг радиуса effect.RadiusCells
+    /// вокруг клетки центра (dx²+dy² ≤ radius²), как серверный IterateCircle.
+    /// Клетки вне карты пропускаются.
     /// </summary>
-    private void CollectRadiusCells(Vector2Int anchorCell, int diffCells, float radiusCells)
+    private void CollectRadiusCells(Vector2Int anchorCell, float radiusCells)
     {
         PlacementHologramCatalog.CollectRadiusCells(
             anchorCell,
-            diffCells,
             radiusCells,
             _mapDataProvider.WorldWidth,
             _mapDataProvider.WorldHeight,
