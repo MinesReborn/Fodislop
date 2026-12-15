@@ -136,12 +136,11 @@ internal sealed class WorldMapBuildingLayer
         p.strokeColor = s_gunRing;
         p.lineWidth = 1f;
         // Радиус зоны едет с самим зданием (BuildingPacket, EffectShape =
-        // Circle, значение из items.json Effect пушки на сервере). У здания
-        // без эффекта круга нет — клиент ничего не выводит по типу.
+        // Circle, значение из items.json Effect на сервере). Критерий один —
+        // наличие эффекта: тип здания на рисование круга не влияет.
         foreach (KnownBuilding building in _buildings)
         {
-            if (MapBuildingGeometry.KindOf(building.Type) != BuildingMarkKind.Gun ||
-                building.Effect is not { } effect ||
+            if (building.Effect is not { } effect ||
                 !MapProjection.IsCircleVisibleOnPanel(building.Cell, effect.RadiusCells, _view, r.width, r.height))
             {
                 continue;
