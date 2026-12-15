@@ -36,6 +36,7 @@ namespace Kern.Game.Entities.Buildings
         private WorldEntityBatchRenderer.SpriteHandle? _buildingBatchHandle;
         private WorldEntityBatchRenderer.SpriteHandle? _clanBatchHandle;
         private HologramRadiusView? _attackRadius;
+        private ItemEffect? _effect;
 
         // Кольцо радиуса установлено навсегда: статичный меш над клетками.
         private const float AttackRadiusZOffset = -0.05f;
@@ -55,9 +56,6 @@ namespace Kern.Game.Entities.Buildings
 
         [Inject]
         private IMapDataProvider _mapDataProvider = null!;
-
-        [Inject]
-        private IItemPlacementState _placementState = null!;
 
         protected void Awake()
         {
@@ -84,9 +82,9 @@ namespace Kern.Game.Entities.Buildings
             _clanTransform = clanGo.transform;
         }
 
-        public void Initialize(BuildingType buildingType, byte variant, byte linkedClan, Vector2Int cell)
+        public void Initialize(BuildingType buildingType, byte variant, byte linkedClan, Vector2Int cell, ItemEffect? effect)
         {
-            if (_buildingType == buildingType && _variant == variant && _linkedClan == linkedClan && _cts != null)
+            if (_buildingType == buildingType && _variant == variant && _linkedClan == linkedClan && _effect == effect && _cts != null)
             {
                 return;
             }
@@ -95,6 +93,7 @@ namespace Kern.Game.Entities.Buildings
             _variant = variant;
             _linkedClan = linkedClan;
             _cell = cell;
+            _effect = effect;
 
             UpdateAttackRadius();
             LoadAssets();
@@ -107,7 +106,11 @@ namespace Kern.Game.Entities.Buildings
         /// </summary>
         private void UpdateAttackRadius()
         {
-            if (_buildingType != BuildingType.Gun)
+            // Радиус атаки приходит с самим зданием (BuildingPacket,
+            // EffectShape = Circle, значение из items.json Effect пушки
+            // на сервере). Эффекта нет — кольца нет: клиент ничего не
+            // выводит по типу здания.
+            if (_effect is not { } effect)
             {
                 if (_attackRadius != null)
                 {
@@ -126,16 +129,6 @@ namespace Kern.Game.Entities.Buildings
                 _attackRadius.ConfigurePresentation(
                     fillEnabled: false,
                     PlacementHologramCatalog.GunRadiusOutlineColor);
-            }
-
-            // Радиус атаки установленной пушки приходит из каталога предметов
-            // (Effect пушки). Записи нет, только если каталог ещё не дошёл, —
-            // тогда кольцо скрыто: радиус не дублируется константой.
-            if (!_placementState.TryGet(ItemType.Gun, out ItemPlacement placement) ||
-                placement.Effect is not { } effect)
-            {
-                _attackRadius.gameObject.SetActive(false);
-                return;
             }
 
             PlacementHologramCatalog.CollectRadiusCells(

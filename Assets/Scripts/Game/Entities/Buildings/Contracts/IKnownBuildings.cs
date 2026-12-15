@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using Kern.Core.Models;
 using MinesServer.Data;
 using UnityEngine;
 

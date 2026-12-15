@@ -70,8 +70,6 @@ namespace Kern.UI.Map
         [Inject]
         private IKnownBuildingsChanges _knownBuildingsChanges = null!;
         [Inject]
-        private IItemPlacementState _placementState = null!;
-        [Inject]
         private Kern.UI.Input.UIInputManager _uiInput = null!;
 
         // Метки и слои общие с миникартой; файл-спутник ведает эта карта
@@ -407,7 +405,6 @@ namespace Kern.UI.Map
         private void ApplyKnownBuildings()
         {
             _buildingsDirty = false;
-            _panel.Buildings?.SetPlacements(_placementState);
             _panel.Buildings?.SetBuildings(new List<KnownBuilding>(_knownBuildings.Snapshot()));
         }
 

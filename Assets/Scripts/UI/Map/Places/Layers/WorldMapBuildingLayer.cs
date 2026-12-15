@@ -29,7 +29,6 @@ internal sealed class WorldMapBuildingLayer
 
     private readonly List<(Vector2Int A, Vector2Int B)> _lines = new();
     private IReadOnlyList<KnownBuilding> _buildings = System.Array.Empty<KnownBuilding>();
-    private IItemPlacementState? _placements;
     private MapProjection.MapView _view;
     private MapLayers _layers = MapLayers.All;
     private bool _dirty = true;
@@ -49,11 +48,6 @@ internal sealed class WorldMapBuildingLayer
 
     /// <summary>Источник геометрии установки (радиус пушки из Effect каталога
     /// предметов); до каталога — константа макета.</summary>
-    public void SetPlacements(IItemPlacementState placements)
-    {
-        _placements = placements;
-    }
-
     /// <summary>Новый снимок известных зданий: линии телепортов пересчитываются, слой перерисовывается.</summary>
     public void SetBuildings(IReadOnlyList<KnownBuilding> buildings)
     {
@@ -141,28 +135,20 @@ internal sealed class WorldMapBuildingLayer
     {
         p.strokeColor = s_gunRing;
         p.lineWidth = 1f;
-        // Радиус пушки — из Effect каталога предметов. Записи нет, только если
-        // каталог ещё не дошёл, — тогда кольца не рисуются: радиус не
-        // дублируется константой.
-        if (_placements == null ||
-            !_placements.TryGet(ItemType.Gun, out ItemPlacement placement) ||
-            placement.Effect is not { } effect)
-        {
-            return;
-        }
-
-        float radiusCells = effect.RadiusCells;
-
+        // Радиус зоны едет с самим зданием (BuildingPacket, EffectShape =
+        // Circle, значение из items.json Effect пушки на сервере). У здания
+        // без эффекта круга нет — клиент ничего не выводит по типу.
         foreach (KnownBuilding building in _buildings)
         {
             if (MapBuildingGeometry.KindOf(building.Type) != BuildingMarkKind.Gun ||
-                !MapProjection.IsCircleVisibleOnPanel(building.Cell, radiusCells, _view, r.width, r.height))
+                building.Effect is not { } effect ||
+                !MapProjection.IsCircleVisibleOnPanel(building.Cell, effect.RadiusCells, _view, r.width, r.height))
             {
                 continue;
             }
 
             Vector2 center = MapProjection.ServerCellCenterToPanel(building.Cell.x, building.Cell.y, _view, r.width, r.height);
-            float radius = radiusCells * MapProjection.PanelPixelsPerCell(_view, r.width);
+            float radius = effect.RadiusCells * MapProjection.PanelPixelsPerCell(_view, r.width);
             p.BeginPath();
             p.Arc(center, radius, Angle.Degrees(0f), Angle.Degrees(360f), ArcDirection.Clockwise);
             p.Stroke();

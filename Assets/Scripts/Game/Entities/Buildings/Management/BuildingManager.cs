@@ -33,10 +33,10 @@ public sealed class BuildingManager : IBuildingService, IKnownBuildingsReader, I
 
     public IReadOnlyCollection<KnownBuilding> Snapshot() => _known.Values;
 
-    public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan)
+    public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan, ItemEffect? effect)
     {
         var pos = new Vector2Int(x, y);
-        var info = new KnownBuilding(pos, buildingType, variant, linkedClan);
+        var info = new KnownBuilding(pos, buildingType, variant, linkedClan, effect);
         // Пакеты района приходят пачками на каждый шаг робота и почти всегда повторяют
         // уже известное здание без изменений. Событие — только на фактическом изменении
         // (новое здание, снятое, новые данные), иначе карта и миникарта перестраиваются
@@ -50,13 +50,13 @@ public sealed class BuildingManager : IBuildingService, IKnownBuildingsReader, I
 
         if (_buildings.TryGetValue(pos, out Building? building))
         {
-            building.Initialize(buildingType, variant, linkedClan, pos);
+            building.Initialize(buildingType, variant, linkedClan, pos, effect);
             return;
         }
 
         building = _sceneObjects.Create<Building>($"Building_{x}_{y}", RuntimeOwner.Buildings);
         building.transform.position = WorldCoordinateConverter.ServerToUnityPos(x, y, _mapDataProvider.WorldHeight);
-        building.Initialize(buildingType, variant, linkedClan, pos);
+        building.Initialize(buildingType, variant, linkedClan, pos, effect);
         _buildings[pos] = building;
     }
 

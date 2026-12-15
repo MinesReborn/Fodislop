@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Kern.Core.Interfaces;
 using Kern.Infrastructure.Audio;
+using Kern.Core.Models;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Connection;
 using MinesServer.Networking.Server.Packets.Information;
@@ -217,7 +218,7 @@ public class WorldInitProcessorTests
             ClearAllBuildingsCalled = true;
         }
 
-        public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan) { }
+        public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan, ItemEffect? effect) { }
         public void RemoveBuilding(ushort x, ushort y) { }
     }
 
