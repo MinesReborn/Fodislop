@@ -12,9 +12,11 @@ namespace Kern.Core.Interfaces;
 /// Здание, о котором клиент уже узнал от сервера (пакет BuildingPacket). Такие
 /// здания — единственные, что можно показывать на карте: сервер не выдаёт
 /// здания дальше двух чанков от игрока, поэтому «известное» означает
-/// «виденное». Владельца пакет не несёт — только клан.
+/// «виденное». Владельца пакет не несёт — только клан. Эффект — блок круга
+/// поражения из пакета спавна (RadiusHalfCells → радиус клеток); у зданий без
+/// зоны — null.
 /// </summary>
-public readonly record struct KnownBuilding(Vector2Int Cell, BuildingType Type, byte Variant, byte Clan);
+public readonly record struct KnownBuilding(Vector2Int Cell, BuildingType Type, byte Variant, byte Clan, ItemEffect? Effect = null);
 
 /// <summary>Снимок зданий, известных клиенту на данный момент.</summary>
 public interface IKnownBuildingsReader
