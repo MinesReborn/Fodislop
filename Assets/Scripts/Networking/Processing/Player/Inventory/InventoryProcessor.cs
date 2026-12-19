@@ -13,15 +13,13 @@ namespace Kern.Networking.Processing;
 /// A packet whose <c>Changes</c> contains at least one entry per known item
 /// type is an authoritative full snapshot (server sends every type, zeros
 /// included); a smaller packet is a partial update and is merged instead.
-/// The legacy <c>SelectItemPacket</c> carries selection metadata only (name,
-/// description); placement geometry and the effect block (anchor, radius)
-/// arrive once per world entry in <see cref="ItemCatalogPacket"/> and are
+/// <c>SelectItemPacket</c> carries the full preview data of the selected
+/// item (name, description, placement geometry and the effect block) and is
 /// stored in <see cref="IItemPlacementState"/> for the placement hologram.
 /// </summary>
 public sealed class InventoryProcessor :
     IPacketProcessor<InventoryPacket>,
     IPacketProcessor<SelectItemPacket>,
-    IPacketProcessor<ItemCatalogPacket>,
     IPacketProcessor<DeselectItemPacket>,
     IBatchAwareProcessor
 {
@@ -57,36 +55,26 @@ public sealed class InventoryProcessor :
 
     public void Process(SelectItemPacket packet)
     {
-        // Legacy-формат: только метаданные выбора; якорь и радиус эффекта
-        // приходят каталогом при входе в мир.
+        // Пакет выбора несёт полные данные превью выбранного предмета:
+        // метаданные, якорь сетки и параметры круга поражения.
         _model.ApplyItemMetadata(packet.Item, packet.Name, packet.Description);
-    }
-
-    public void Process(ItemCatalogPacket packet)
-    {
-        // Каталог при входе в мир: метаданные, якорь установки и параметры
-        // круга поражения всех типов сразу — радиусы голограмм и установленных
-        // пушек известны до всякого выбора.
-        foreach (ItemMetadataEntry entry in packet.Items)
-        {
-            _model.ApplyItemMetadata(entry.Item, entry.Name, entry.Description);
-            _placements.Apply(entry.Item, ToPlacement(entry));
-        }
+        _placements.Apply(packet.Item, ToPlacement(packet));
     }
 
     public void Process(DeselectItemPacket packet) =>
         _model.ClearSelection();
 
     /// <summary>
-    /// Запись каталога в модель превью. Признак неустанавливаемого предмета —
-    /// нулевая геометрия; признак эффекта — ненулевой радиус (в полуклетках):
-    /// за нулём блок эффекта на проводе не пишется.
+    /// Запись пакета выбора в модель превью. Признак неустанавливаемого
+    /// предмета — нулевая геометрия; признак эффекта — ненулевой радиус
+    /// (в полуклетках): за нулём блок эффекта на проводе не пишется, декодер
+    /// восстанавливает нули.
     /// </summary>
-    private static ItemPlacement ToPlacement(ItemMetadataEntry entry) => new(
-        entry.Distance,
-        entry.AnchorX,
-        entry.AnchorY,
-        entry.RadiusHalfCells > 0
-            ? new ItemEffect(entry.RadiusHalfCells * 0.5f, entry.CenterDistance)
+    private static ItemPlacement ToPlacement(SelectItemPacket packet) => new(
+        packet.Distance,
+        packet.AnchorX,
+        packet.AnchorY,
+        packet.RadiusHalfCells > 0
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, packet.CenterDistance)
             : null);
 }

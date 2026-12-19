@@ -85,8 +85,9 @@ API: `GetAssetBytesAsync(filename[, expectedETag])`, `GetAssetPathAsync`
 
 ## 6. Иконки предметов
 
-- `ItemRegistry` (`Game/Inventory/Catalog/`, `IItemCatalog`): каталог —
-  `ItemCatalogPacket`; **иконки приходят с сервера** — директория
+- `ItemRegistry` (`Game/Inventory/Catalog/`, `IItemCatalog`): имена и
+  описания — `SelectItemPacket` с локальным фолбэком `ItemInfoCatalog`;
+  **иконки приходят с сервера** — директория
   `Visual/Items/` (кандидаты имени camelCase/lowercase `.png`).
 - `GetIconAsync(ItemType)` — RAM-кэш + дедупликация in-flight задач;
   **staleness-guard**: подписка `AssetsChanged` выкидывает из кэша иконки,

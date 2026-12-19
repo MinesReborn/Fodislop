@@ -149,7 +149,7 @@ startup-ready → scenery → presentation-ready).
 | `LoadingTipProcessor` | LoadingTip | совет на экране входа (application-уровень) |
 | `PlayerInfoProcessor` | PlayerInfo, MovementSpeed, Teleport, RobotInfo, RobotPosition, AutoMineState, FriendlyFireState | спавн локального игрока (BotId), метаданные/позиции роботов → `IRobotService` |
 | `PlayerStatsProcessor` | Level, Health, Currency, Geology, Basket, MaxDepth, SkillProgress | `IPlayerStats` (batch-aware) |
-| `InventoryProcessor` | Inventory, SelectItem, DeselectItem, ItemCatalog | `IInventoryState`, `IItemPlacementState`, `IItemCatalog` |
+| `InventoryProcessor` | Inventory, SelectItem, DeselectItem | `IInventoryState`, `IItemPlacementState`, `IItemCatalog` |
 | `ClanProcessor` | ShowClan/HideClan | `SetClanId` |
 | `MissionProcessor`, `MissionArrowProcessor` | Mission*, MissionArrow | задания, стрелка на карте |
 | `PlayerIdentityProcessor` | PlayerInfo, Level | идентичность для бейджа меню (application-уровень) |

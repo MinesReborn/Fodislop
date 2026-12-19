@@ -191,40 +191,24 @@ public class InventoryProcessorTests
     }
 
     [Test]
-    public void Process_SelectItemPacket_DoesNotTouchPlacements()
+    public void Process_SelectItemPacket_AppliesPlacement()
     {
-        // Legacy-пакет выбора несёт только метаданные: якорь сетки и радиус
-        // эффекта приходят каталогом при входе в мир.
+        // Пакет выбора несёт полные данные превью: якорь сетки и круг
+        // поражения (Effect в полуклетках: 40 → 20).
         _processor.Process(new SelectItemPacket(
-            ItemType.Rem,
-            "Resp",
+            ItemType.Gun,
+            "Пушка",
             "desc",
-            2,
-            2,
-            1,
-            false,
-            new BitArray(new[] { 0b1010 })));
+            DX: 2,
+            DY: 2,
+            Distance: 2,
+            Rotating: false,
+            Highlight: new BitArray(4),
+            AnchorX: 1,
+            AnchorY: 1,
+            RadiusHalfCells: 40,
+            CenterDistance: 2));
 
-        Assert.That(_placements.TryGet(ItemType.Rem, out _), Is.False);
-    }
-
-    [Test]
-    public void Process_ItemCatalogPacket_PrefillsMetadataAndPlacement()
-    {
-        // Каталог при входе в мир префиллит метаданные, якорь и радиусы всех
-        // типов: радиус пушки известен без выбора предмета (Effect в
-        // полуклетках: 40 → 20).
-        _processor.Process(new ItemCatalogPacket(
-        [
-            new ItemMetadataEntry(ItemType.Rem, "Ремонт", "desc",
-                Distance: 0, AnchorX: 0, AnchorY: 0,
-                RadiusHalfCells: 0, CenterDistance: 0),
-            new ItemMetadataEntry(ItemType.Gun, "Пушка", "desc",
-                Distance: 2, AnchorX: 1, AnchorY: 1,
-                RadiusHalfCells: 40, CenterDistance: 2),
-        ]));
-
-        Assert.AreEqual("Ремонт", _model.GetItem(ItemType.Rem)?.Name);
         Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
         Assert.AreEqual(2, gun.AnchorDistance);
         Assert.AreEqual(1, gun.AnchorX);
@@ -237,16 +221,23 @@ public class InventoryProcessorTests
     }
 
     [Test]
-    public void Process_ItemCatalogPacket_BombCarriesEffectWithoutGeometry()
+    public void Process_SelectItemPacket_BombCarriesEffectWithoutGeometry()
     {
         // Бомбы едут с нулевой геометрией и эффектом: превью — круг в клетке
         // перед игроком (CenterDistance).
-        _processor.Process(new ItemCatalogPacket(
-        [
-            new ItemMetadataEntry(ItemType.PlasmBomb, "Плазменная бомба", "desc",
-                Distance: 0, AnchorX: 0, AnchorY: 0,
-                RadiusHalfCells: 7, CenterDistance: 1),
-        ]));
+        _processor.Process(new SelectItemPacket(
+            ItemType.PlasmBomb,
+            "Плазменная бомба",
+            "desc",
+            DX: 0,
+            DY: 0,
+            Distance: 0,
+            Rotating: false,
+            Highlight: new BitArray(0),
+            AnchorX: 0,
+            AnchorY: 0,
+            RadiusHalfCells: 7,
+            CenterDistance: 1));
 
         Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
         Assert.That(placement.Effect, Is.Not.Null);
@@ -265,7 +256,11 @@ public class InventoryProcessorTests
         DY: 0,
         Distance: 0,
         Rotating: false,
-        Highlight: new BitArray(0));
+        Highlight: new BitArray(0),
+        AnchorX: 0,
+        AnchorY: 0,
+        RadiusHalfCells: 0,
+        CenterDistance: 0);
 
     private sealed class StubItemCatalog : IItemCatalog
     {
