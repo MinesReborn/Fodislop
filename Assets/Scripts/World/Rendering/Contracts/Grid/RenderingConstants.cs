@@ -15,7 +15,6 @@ public static class RenderingConstants
     // оверлей-батча WorldEntityBatchRenderer порядок хэндла задаёт порядок
     // отрисовки, поэтому уровни разделены.
     public const int HOLOGRAM_FILL_SORTING_ORDER = 620;
-    public const int HOLOGRAM_RING_SORTING_ORDER = 621;
     public const int HOLOGRAM_SPRITE_SORTING_ORDER = 622;
     public const int PLACE_DENY_SORTING_ORDER = 623;
 

@@ -576,7 +576,7 @@
   "hud.movement_assist": "Movement assist",
   "hud.tooltip.movement_assist": "The robot detours obstacles on its path by itself",
   "hud.friendly_fire": "Friendly fire",
-  "hud.tooltip.friendly_fire": "Your guns set to hit allies will shoot you — level up under fire (L)",
+  "hud.tooltip.friendly_fire": "Your guns set to hit allies will shoot you — level up under fire",
   "settings.controls.key_movement_assist": "Movement assist",
   "settings.controls.key_friendly_fire": "Friendly fire",
   "hud.autodig": "Auto-dig",
@@ -705,7 +705,5 @@
   "hud.map.kind.clan": "Clan HQ",
   "hud.map.kind.other": "Building",
   "hud.map.kind.observatory": "Observatory",
-  "hud.map.kind.work_center": "Work center",
-  "mainmenu.dummy": "DUMMY",
-  "hud.map_mark_pin": "My marker"
+  "hud.map.kind.work_center": "Work center"
 }

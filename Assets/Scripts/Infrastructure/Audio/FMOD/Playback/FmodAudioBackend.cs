@@ -35,8 +35,13 @@ public sealed class FmodAudioBackend
     private const string DigEventPath = "event:/sfx/bz";
     private static readonly string[] s_uiEventPaths =
     {
-"event:/ui/hover", "event:/ui/click", "event:/ui/toggle_on", "event:/ui/toggle_off",
-"event:/ui/dropdown", "event:/ui/type", "event:/ui/celebrate",
+        "event:/ui/hover",
+        "event:/ui/click",
+        "event:/ui/toggle_on",
+        "event:/ui/toggle_off",
+        "event:/ui/dropdown",
+        "event:/ui/type",
+        "event:/ui/celebrate",
     };
 
     private static readonly FMOD.VECTOR s_forwardVector = new() { x = 0f, y = 0f, z = 1f };
@@ -151,6 +156,16 @@ public sealed class FmodAudioBackend
         _digSamplesRequested = false;
         RequestDigSamples();
         _uiSamplesRequested = false;
+        // Банки пересобраны: sample data старых описаний выгружается перед
+        // очисткой, иначе сэмплы прежних банков висят в памяти до Dispose.
+        foreach (FMOD.Studio.EventDescription description in _uiEventDescriptions)
+        {
+            if (description.isValid())
+            {
+                description.unloadSampleData();
+            }
+        }
+
         _uiEventDescriptions.Clear();
         RequestUiSamples();
         _busesMapped = false;

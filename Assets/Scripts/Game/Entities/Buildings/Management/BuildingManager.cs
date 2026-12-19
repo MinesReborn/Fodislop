@@ -11,7 +11,7 @@ using MinesServer.Data;
 
 namespace Kern.Game.Entities.Buildings;
 
-// Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): здания создаются фабрикой
+// Чистый сервис контейнера (docs/ARCHITECTURE.md): здания создаются фабрикой
 // под Runtime/Buildings, сам сервис объекта на сцене не имеет.
 // Кроме сущностей сервис хранит снимок данных каждого известного здания:
 // карта читает его (IKnownBuildingsReader), не трогая объекты сцены.

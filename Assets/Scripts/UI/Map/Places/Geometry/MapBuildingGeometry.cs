@@ -34,18 +34,15 @@ public enum BuildingMarkKind : byte
 /// </summary>
 public static class MapBuildingGeometry
 {
-    /// <summary>Зона поражения пушки, клетки. Как AGun.ZoneRadius на сервере: круг, dx² + dy² ≤ 20².</summary>
-    public const int GunRadiusCells = 20;
-
-    /// <summary>Радиус поездки телепорта, клетки — квадрат по обеим осям. Как ATeleport.TripRadius на сервере.</summary>
+    /// <summary>Радиус поездки телепорта, клетки — квадрат по обеим осям; как и на сервере.</summary>
     public const int TeleportTripRadiusCells = 1000;
 
     /// <summary>Не рисуем линий больше: сгусток телепортов превращает карту в паутину.</summary>
     public const int MaxTeleportLines = 400;
 
     /// <summary>
-    /// Категория значка. Имена категорий — как в окне «Мои здания» на сервере
-    /// (BuildingsScreen.BuildingInfo). «Прочее» — всё, что не перечислено: на карте это тоже
+    /// Категория значка. Имена категорий — как в окне «Мои здания» на сервере.
+    /// «Прочее» — всё, что не перечислено: на карте это тоже
     /// здание, но отдельного имени не заслуживает.
     /// </summary>
     public static BuildingMarkKind KindOf(BuildingType type) => type switch
@@ -116,14 +113,6 @@ public static class MapBuildingGeometry
         }
 
         return result.Count;
-    }
-
-    /// <summary>Клетка в зоне поражения пушки (круг в клетках).</summary>
-    public static bool IsInsideGunRadius(Vector2Int cell, Vector2Int gunCell, int radius = GunRadiusCells)
-    {
-        int dx = cell.x - gunCell.x;
-        int dy = cell.y - gunCell.y;
-        return dx * dx + dy * dy <= radius * radius;
     }
 
     /// <summary>

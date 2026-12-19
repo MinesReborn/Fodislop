@@ -136,7 +136,7 @@ internal sealed class WorldMapBuildingLayer
         p.strokeColor = s_gunRing;
         p.lineWidth = 1f;
         // Радиус зоны едет с самим зданием (BuildingPacket, EffectShape =
-        // Circle, значение из items.json Effect на сервере). Критерий один —
+        // Circle, значение Effect из серверного items.json). Критерий один —
         // наличие эффекта: тип здания на рисование круга не влияет.
         foreach (KnownBuilding building in _buildings)
         {

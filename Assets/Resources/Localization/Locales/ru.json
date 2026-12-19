@@ -576,7 +576,7 @@
   "hud.movement_assist": "Помощь в движении",
   "hud.tooltip.movement_assist": "Робот сам обходит препятствия на пути",
   "hud.friendly_fire": "Дружественный огонь",
-  "hud.tooltip.friendly_fire": "Свои пушки с настройкой «и своим» будут бить вас — качайтесь под обстрелом (L)",
+  "hud.tooltip.friendly_fire": "Свои пушки с настройкой «и своим» будут бить вас — качайтесь под обстрелом",
   "settings.controls.key_movement_assist": "Помощь в движении",
   "settings.controls.key_friendly_fire": "Дружественный огонь",
   "hud.autodig": "Автокопание",
@@ -705,7 +705,5 @@
   "hud.map.kind.clan": "Штаб клана",
   "hud.map.kind.other": "Здание",
   "hud.map.kind.observatory": "Обсерватория",
-  "hud.map.kind.work_center": "Рабочий центр",
-  "mainmenu.dummy": "DUMMY",
-  "hud.map_mark_pin": "Моя метка"
+  "hud.map.kind.work_center": "Рабочий центр"
 }

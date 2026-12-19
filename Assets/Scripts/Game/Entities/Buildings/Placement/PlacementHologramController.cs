@@ -241,7 +241,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
 
     /// <summary>
     /// Клетки, которые затронет предмет — круг радиуса effect.RadiusCells
-    /// вокруг клетки центра (dx²+dy² ≤ radius²), как серверный IterateCircle.
+    /// вокруг клетки центра (dx²+dy² ≤ radius², как и на сервере).
     /// Клетки вне карты пропускаются.
     /// </summary>
     private void CollectRadiusCells(Vector2Int anchorCell, float radiusCells)
@@ -284,12 +284,22 @@ public sealed class PlacementHologramController : ITickable, IDisposable
         }
         catch (OperationCanceledException)
         {
+            // Отмена не решает «спрайта нет»: при повторном выборе загрузка
+            // стартует заново — промах не кэшируется.
+            _spriteCache.Remove(item);
         }
-        catch (Exception exception)
+        catch (FileNotFoundException)
         {
             // Спрайта голограммы нет на сервере (файла нет или он пуст) —
             // превью здания скрыто; арт опционален, отсутствие — ожидаемое
             // состояние (как TryLoadOptionalTextureAsync у Building).
+            // Промах кэшируется: файл не появится посреди сцены.
+        }
+        catch (Exception exception)
+        {
+            // Любая другая ошибка — временная (порча, сбой диска): кэш
+            // откатывается, следующая попытка загрузки будет реальной.
+            _spriteCache.Remove(item);
             Debug.LogWarning(
                 $"[PlacementHologram] Optional hologram '{filename}' was skipped: {exception.Message}");
         }

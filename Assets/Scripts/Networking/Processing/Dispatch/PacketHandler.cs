@@ -21,7 +21,7 @@ using VContainer.Unity;
 
 namespace Kern.Networking.Processing;
 
-// Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): подписка на пакеты при
+// Чистый сервис контейнера (docs/ARCHITECTURE.md): подписка на пакеты при
 // старте scope, отписка при его уничтожении.
 public sealed class PacketHandler : IStartable, IDisposable
 {

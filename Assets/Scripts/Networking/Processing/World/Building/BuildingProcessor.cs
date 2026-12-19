@@ -20,7 +20,7 @@ public sealed class BuildingProcessor :
     }
 
     // Радиус кольца едет с самим зданием (EffectShape = Circle, значение
-    // из items.json Effect пушки на сервере); центр — клетка постройки.
+    // Effect пушки из серверного items.json); центр — клетка постройки.
     public void Process(BuildingPacket packet)
     {
         ItemEffect? effect = packet.EffectShape == BuildingEffectShape.Circle

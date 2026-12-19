@@ -576,7 +576,7 @@
   "hud.movement_assist": "移动辅助",
   "hud.tooltip.movement_assist": "机器人自动绕过路径上的障碍",
   "hud.friendly_fire": "友方火力",
-  "hud.tooltip.friendly_fire": "设置为可攻击友方的己方炮台将向你开火 — 在炮火中练级 (L)",
+  "hud.tooltip.friendly_fire": "设置为可攻击友方的己方炮台将向你开火 — 在炮火中练级",
   "settings.controls.key_movement_assist": "移动辅助",
   "settings.controls.key_friendly_fire": "友方火力",
   "hud.autodig": "自动挖掘",
@@ -705,7 +705,5 @@
   "hud.map.kind.clan": "公会总部",
   "hud.map.kind.other": "建筑",
   "hud.map.kind.observatory": "天文台",
-  "hud.map.kind.work_center": "工作中心",
-  "mainmenu.dummy": "本地模式",
-  "hud.map_mark_pin": "我的标记"
+  "hud.map.kind.work_center": "工作中心"
 }

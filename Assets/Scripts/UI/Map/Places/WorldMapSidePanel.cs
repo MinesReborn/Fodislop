@@ -389,7 +389,7 @@ internal sealed class WorldMapSidePanel : IDisposable
         }
     }
 
-    // Имена категорий — как в окне «Мои здания» на сервере (BuildingsScreen.BuildingInfo)
+    // Имена категорий — как в окне «Мои здания» на сервере
     private string KindName(BuildingMarkKind kind) => _loc.Get("hud.map.kind." + KindKey(kind));
 
     // Суффикс категории: ключ локали hud.map.kind.<суффикс> и класс цвета .map-kind--<суффикс>

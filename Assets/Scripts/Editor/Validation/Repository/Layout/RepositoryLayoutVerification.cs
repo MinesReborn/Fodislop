@@ -21,7 +21,7 @@ public static class RepositoryLayoutVerification
         }
 
         PlayerSettings.companyName = "KernVerification";
-        PlayerSettings.productName = "FodislopTaxonomyVerification";
+        PlayerSettings.productName = "KernTaxonomyVerification";
         AssetDatabase.SaveAssets();
 
         int textures = 0;

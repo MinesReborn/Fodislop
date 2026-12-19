@@ -23,7 +23,7 @@ static const float KERN_TERRAIN_BLINKING_ANIMATION_SPEED = 10.0;
 static const float KERN_TERRAIN_SHIMMER_ANIMATION_SPEED = 10.0;
 static const float KERN_TERRAIN_RAINBOW_ANIMATION_SPEED = 10.0;
 // Минимальная насыщенность радужной живки: базовая текстура может быть серой
-// (S ≈ 0),hue-вращение по серой базе не видно вовсе — насыщаем до яркого.
+// (S ≈ 0), hue-вращение по серой базе не видно вовсе — насыщаем до яркого.
 static const float KERN_TERRAIN_RAINBOW_MIN_SATURATION = 0.75f;
 
 // Анимация цвета клетки террейна для видимого пасса.

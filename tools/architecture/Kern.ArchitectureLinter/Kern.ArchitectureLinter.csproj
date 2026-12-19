@@ -77,8 +77,4 @@
     <Compile Include="SettingsProbe\**\*.cs" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="..\..\docs\architecture-rules.html" Pack="true" PackagePath="docs\architecture-rules.html" />
-  </ItemGroup>
-
 </Project>

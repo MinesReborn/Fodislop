@@ -98,6 +98,15 @@ namespace Kern.Game.Events.Playback
             _presentationState.Changed += Music.HandlePresentationChanged;
         }
 
+        [Inject]
+        private void SubscribeToWorldInit()
+        {
+            // Новый мир — новые ассеты серверного манифеста: отрицательный кэш
+            // ассета запрета установки живёт только до следующего WorldInit.
+            _mapManager.OnWorldInitialized -= ServerVisualEvent.ResetPlaceDenyCache;
+            _mapManager.OnWorldInitialized += ServerVisualEvent.ResetPlaceDenyCache;
+        }
+
         public void Play(AudioPacket packet)
         {
             if (packet.EventType == global::MinesServer.Data.AudioEventType.Music)

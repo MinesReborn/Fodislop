@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading;
 using Cysharp.Threading.Tasks;
 using MinesServer.Data;
 using Kern.Core.Interfaces;
@@ -37,7 +36,7 @@ public sealed class ItemRegistry : IItemCatalog
 
     public IEnumerable<ItemType> AllTypes => (ItemType[])System.Enum.GetValues(typeof(ItemType));
 
-    public UniTask<Texture2D?> GetIconAsync(ItemType type, CancellationToken cancellationToken = default)
+    public UniTask<Texture2D?> GetIconAsync(ItemType type)
     {
         if (_iconCache.TryGetValue(type, out Texture2D? cached))
         {
@@ -49,9 +48,9 @@ public sealed class ItemRegistry : IItemCatalog
             return pending.Task;
         }
 
-        // Загрузку не отменяем по токену вызывающего: слоты пересобираются при
-        // каждом изменении инвентаря, а байты всё равно лягут в кэш и пригодятся
-        // следующей перестройке. Отменять можно только ожидание, не загрузку.
+        // Загрузка без отмены: слоты пересобираются при каждом изменении
+        // инвентаря, а байты всё равно лягут в кэш и пригодятся следующей
+        // перестройке. Отменять ожидание нечему — результат нужен всегда.
         pending = new UniTaskCompletionSource<Texture2D?>();
         _iconTasks.Add(type, pending);
         LoadAndPublishIconAsync(type, pending).Forget();

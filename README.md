@@ -57,10 +57,11 @@ Standalone-инструменты требуют .NET 10. Локальный н�
 bash scripts/run-ci.sh
 ```
 
-Состав и ограничения — [`tools/README.md`](tools/README.md). GitHub Actions
-сейчас **не проверяет push и PR автоматически**: единственный workflow
-(`architecture-lint.yml`) — ручной `workflow_dispatch` с отключённым job.
-Unity runtime, GPU и production-сборка проверяются отдельно.
+Состав и ограничения — [`tools/README.md`](tools/README.md). Каждый push в
+`main` и каждый PR автоматически прогоняет [`unity-ci.yml`](.github/workflows/unity-ci.yml):
+Tests (editmode) и Build (StandaloneWindows64). `architecture-lint.yml` и
+`unity-image.yml` — ручные `workflow_dispatch`. GPU-прогон и PlayMode в CI
+не выполняются.
 
 ## Лицензия
 

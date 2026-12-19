@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Kern.UI.Input;
 
-// Чистый сервис контейнера: ни рендера, ни transform (docs/architecture/SCENE_STANDARD.md §1).
+// Чистый сервис контейнера: ни рендера, ни transform (docs/ARCHITECTURE.md).
 public sealed class UIInputManager
 {
     private readonly List<VisualElement> _modalStack = new();

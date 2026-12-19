@@ -501,7 +501,7 @@ namespace Kern.Bootstrap.Scenes
         private void ValidateServiceGroups()
         {
             // Группа существует, только пока в ней есть компонент, которому нужен
-            // GameObject. Сеть и геймплей — чистый C# в контейнере (docs/architecture/SCENE_STANDARD.md §1).
+            // GameObject. Сеть и геймплей — чистый C# в контейнере (docs/ARCHITECTURE.md).
             string[] requiredGroups = new[] {
 "World", "Rendering", "UI", "Audio"
  };

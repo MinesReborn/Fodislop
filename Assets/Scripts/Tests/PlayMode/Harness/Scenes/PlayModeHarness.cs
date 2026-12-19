@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Kern.Core;
 using Kern.Core.Interfaces;
-using Kern.Rendering;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +18,6 @@ using Object = UnityEngine.Object;
 
 using Kern.Bootstrap.Scenes;
 using Kern.Networking.Authentication;
-using Kern.UI.Menu;
 
 namespace Kern.Tests.PlayMode;
 
@@ -53,19 +51,6 @@ internal static class PlayModeHarness
             () => $"Scene='{bootstrap.CurrentSceneName}', " +
                 $"phase='{bootstrap.GetComponent<UIDocument>().rootVisualElement?.Q<Label>("BootstrapLoadingPhase")?.text}', " +
                 $"UniTaskLoop={PlayerLoopHelper.IsInjectedUniTaskPlayerLoop()}");
-    }
-
-    public static IEnumerator EnterMainGame(BootstrapLifetimeScope bootstrap)
-    {
-        // PlayMode tests must not inherit the developer's persisted graphics preset.
-        // Start world-entry checks with the standard production lighting preset.
-        bootstrap.Container.Resolve<IClientConfigManager>().SelectGraphicsPreset(GraphicsPreset.Standard);
-        if (bootstrap.CurrentSceneName != SceneNames.MainMenu)
-        {
-            yield return Await(bootstrap.TransitionAsync(SceneNames.MainMenu), UITimeoutSeconds);
-        }
-
-        yield return Await(bootstrap.TransitionAsync(SceneNames.MainGame), WorldTimeoutSeconds);
     }
 
     // Уничтожить объект Bootstrap мало: сцены, которые он загрузил, остаются
@@ -184,7 +169,7 @@ internal static class PlayModeHarness
         return null;
     }
 
-    // Сервисы сцены живут в её контейнере, а не на объектах (docs/architecture/SCENE_STANDARD.md §1).
+    // Сервисы сцены живут в её контейнере, а не на объектах (docs/ARCHITECTURE.md).
     public static T? ResolveInGame<T>()
         where T : class
     {

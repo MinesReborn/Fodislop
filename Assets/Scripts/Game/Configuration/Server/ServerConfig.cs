@@ -6,7 +6,7 @@ using Kern.Core.Interfaces;
 
 namespace Kern.Game.Configuration;
 
-// Чистый сервис контейнера: ни рендера, ни transform (docs/architecture/SCENE_STANDARD.md §1).
+// Чистый сервис контейнера: ни рендера, ни transform (docs/ARCHITECTURE.md).
 public sealed class ServerConfig : IServerConfig
 {
     public bool IsInitialized => true;

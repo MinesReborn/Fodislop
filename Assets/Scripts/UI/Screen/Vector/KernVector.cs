@@ -289,35 +289,41 @@ public static class KernVector
         if (s.ShapeColorShown == target)
         {
             s.ShapeTween?.Pause();
-            s.ShapeTween = null;
             return;
         }
 
         s.ShapeTweenFrom = s.ShapeColorShown;
         s.ShapeTweenStarted = Time.realtimeSinceStartupAsDouble;
-        s.ShapeTween?.Pause();
-        s.ShapeTween = element.schedule.Execute(() =>
+        // Один item на элемент: создаётся при первом твине, дальше Resume() —
+        // приостановленные items иначе копятся в планировщике элемента.
+        if (s.ShapeTween == null)
         {
-            float progress = (float)((Time.realtimeSinceStartupAsDouble - s.ShapeTweenStarted) / ShapeTweenSeconds);
-            if (progress >= 1f)
+            s.ShapeTween = element.schedule.Execute(() =>
             {
-                s.ShapeColorShown = target;
-                s.ShapeTween!.Pause();
-                s.ShapeTween = null;
-            }
-            else
-            {
-                float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress); // ease-out cubic
-                s.ShapeColorShown = Color.Lerp(s.ShapeTweenFrom, target, eased);
-            }
+                float progress = (float)((Time.realtimeSinceStartupAsDouble - s.ShapeTweenStarted) / ShapeTweenSeconds);
+                if (progress >= 1f)
+                {
+                    s.ShapeColorShown = s.ShapeColor!.Value;
+                    s.ShapeTween!.Pause();
+                }
+                else
+                {
+                    float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress); // ease-out cubic
+                    s.ShapeColorShown = Color.Lerp(s.ShapeTweenFrom, s.ShapeColor!.Value, eased);
+                }
 
-            if (element is TextElement)
-            {
-                RenderUnderlay(element, s);
-            }
+                if (element is TextElement)
+                {
+                    RenderUnderlay(element, s);
+                }
 
-            element.MarkDirtyRepaint();
-        }).Every(16);
+                element.MarkDirtyRepaint();
+            }).Every(16);
+        }
+        else
+        {
+            s.ShapeTween.Resume();
+        }
     }
 
     private static void OnGeometryChanged(GeometryChangedEvent evt)

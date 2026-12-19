@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.Threading;
 using Cysharp.Threading.Tasks;
 using Kern.Core.Interfaces;
 using Kern.Core.Models;
@@ -255,7 +254,7 @@ public class InventoryProcessorTests
 
         public string GetDescription(ItemType type) => string.Empty;
 
-        public UniTask<Texture2D?> GetIconAsync(ItemType type, CancellationToken cancellationToken = default) =>
+        public UniTask<Texture2D?> GetIconAsync(ItemType type) =>
             UniTask.FromResult<Texture2D?>(null);
     }
 }

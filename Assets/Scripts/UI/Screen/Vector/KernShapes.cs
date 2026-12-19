@@ -35,7 +35,7 @@ internal static class KernShapes
             w = Mathf.Max(w, 2f * g.Pixel);
         }
 
-        float e = 3f * Mathf.Max(1f, g.Pixel);   // толщина рамки на экране (3 px)
+        float e = 3f * Mathf.Max(1f, g.Pixel);   // порог ширины уголка (3 px на экране): толще — рисуется
         if (t > 0 && w > e && s.TickColor.a > 0)
         {
             p.fillColor = s.TickColor;
@@ -69,8 +69,6 @@ internal static class KernShapes
         Vector2 diagB = new Vector2(r.xMax, r.yMin + n);
         float ox = -0.70710678f * frame;
         float oy = 0.70710678f * frame;
-        float ix = -0.70710678f * frame;
-        float iy = 0.70710678f * frame;
 
         p.fillColor = s.Edge;
         p.BeginPath();

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Kern.Game.Entities.Robots;
 
-// Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): роботы создаются фабрикой
+// Чистый сервис контейнера (docs/ARCHITECTURE.md): роботы создаются фабрикой
 // под Runtime/Robots, сам сервис объекта на сцене не имеет.
 public sealed class RobotManager : IRobotService
 {

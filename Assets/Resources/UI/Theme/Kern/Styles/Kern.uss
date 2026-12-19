@@ -176,7 +176,6 @@
 /* Ховер поля: инпут в Unity 6 — picking-mode ignore, целью курсора является
    само поле, поэтому :hover берётся на поле, а красится вложенный инпут.
    Второй селектор — на случай пикабельного инпута в других версиях Unity. */
-.select:hover > .unity-base-popup-field__input:hover,
 .select:hover > .unity-base-popup-field__input,
 .select > .unity-base-popup-field__input:hover {
     border-color: var(--ash);

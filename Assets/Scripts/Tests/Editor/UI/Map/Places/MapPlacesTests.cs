@@ -210,17 +210,6 @@ public sealed class MapPlacesTests
     }
 
     [Test]
-    public void IsInsideGunRadius_MatchesServerCircle()
-    {
-        Vector2Int gun = new(100, 100);
-
-        Assert.That(MapBuildingGeometry.IsInsideGunRadius(new Vector2Int(120, 100), gun), Is.True, "На границе.");
-        Assert.That(MapBuildingGeometry.IsInsideGunRadius(new Vector2Int(121, 100), gun), Is.False, "За границей.");
-        Assert.That(MapBuildingGeometry.IsInsideGunRadius(new Vector2Int(114, 114), gun), Is.True, "14² + 14² = 392 ≤ 400.");
-        Assert.That(MapBuildingGeometry.IsInsideGunRadius(new Vector2Int(115, 115), gun), Is.False, "15² + 15² = 450 > 400.");
-    }
-
-    [Test]
     public void SegmentIntersectsRect_CullsLinesOutsideTheView()
     {
         Rect view = new Rect(0f, 0f, 100f, 100f);

@@ -124,8 +124,8 @@ internal sealed class PlayerHUDModeController : IDisposable
     public void UpdateMovementAssistButton(bool enabled) => _movementAssistButton?.EnableInClassList("is-on", enabled);
 
     // Бейджи клавиш следят за живым конфигом: переназначил в «Управлении» —
-    // чип на HUD показывает новую клавишу. Вызывается каждый кадр из HUD,
-    // запись — только по факту изменения (кэш имён).
+    // чип на HUD показывает новую клавишу. Вызывается из Initialize и по
+    // Changed конфига, запись — только по факту изменения (кэш имён).
     public void RefreshKeyBadges()
     {
         InterfaceSettings settings = _clientConfig.Config.Interface;
@@ -149,6 +149,7 @@ internal sealed class PlayerHUDModeController : IDisposable
         {
             player.OnAutoDigChanged -= UpdateAutoDigButton;
             player.OnFriendlyFireChanged -= UpdateFriendlyFireButton;
+            player.OnMovementAssistChanged -= UpdateMovementAssistButton;
         }
 
         _clientConfig.Changed -= RefreshKeyBadges;

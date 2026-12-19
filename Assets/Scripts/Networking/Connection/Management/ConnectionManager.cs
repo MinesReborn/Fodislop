@@ -395,8 +395,8 @@ namespace Kern.Networking.Connection
             string token = _tokens.Load();
             Debug.Log($"[Auth] Sending ClientHello with token: {(string.IsNullOrEmpty(token) ? "EMPTY" : "PRESENT")}");
 
-            // ClientHello несёт только метаданные наблюдаемости
-            // (protocol-trust-audit.md §1.4); сервер ветвится на них не вправе,
+            // ClientHello несёт только метаданные наблюдаемости; сервер
+            // ветвится на них не вправе,
             // доверие — исключительно AuthToken. Осознанные хардкоды:
             // - ClientVersion — константа клиента, синхронная с серверным
             //   гейтом актуальности (иначе OutdatedClientPacket (0));
