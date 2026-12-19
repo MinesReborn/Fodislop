@@ -1,6 +1,5 @@
 #nullable enable
 
-using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -203,7 +202,6 @@ public class InventoryProcessorTests
             DY: 2,
             Distance: 2,
             Rotating: false,
-            Highlight: new BitArray(4),
             AnchorX: 1,
             AnchorY: 1,
             RadiusHalfCells: 40,
@@ -233,7 +231,6 @@ public class InventoryProcessorTests
             DY: 0,
             Distance: 0,
             Rotating: false,
-            Highlight: new BitArray(0),
             AnchorX: 0,
             AnchorY: 0,
             RadiusHalfCells: 7,
@@ -256,7 +253,6 @@ public class InventoryProcessorTests
         DY: 0,
         Distance: 0,
         Rotating: false,
-        Highlight: new BitArray(0),
         AnchorX: 0,
         AnchorY: 0,
         RadiusHalfCells: 0,
