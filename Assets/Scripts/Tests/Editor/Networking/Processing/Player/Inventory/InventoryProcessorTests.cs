@@ -192,8 +192,8 @@ public class InventoryProcessorTests
     [Test]
     public void Process_SelectItemPacket_AppliesPlacement()
     {
-        // Пакет выбора несёт полные данные превью: якорь сетки и круг
-        // поражения (Effect в полуклетках: 40 → 20).
+        // Пакет выбора несёт полные данные превью: целевая клетка (якорь
+        // установки) и круг поражения (Effect в полуклетках: 40 → 20).
         _processor.Process(new SelectItemPacket(
             ItemType.Gun,
             "Пушка",
@@ -201,41 +201,36 @@ public class InventoryProcessorTests
             Distance: 2,
             AnchorX: 1,
             AnchorY: 1,
-            RadiusHalfCells: 40,
-            CenterDistance: 2));
+            RadiusHalfCells: 40));
 
         Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
-        Assert.AreEqual(2, gun.AnchorDistance);
+        Assert.AreEqual(2, gun.Distance);
         Assert.AreEqual(1, gun.AnchorX);
         Assert.AreEqual(1, gun.AnchorY);
         Assert.That(gun.Effect, Is.Not.Null);
         Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
-        Assert.AreEqual(2, gun.Effect.Value.CenterDistance);
-        // У ставящегося предмета центр превью — якорная клетка.
-        Assert.AreEqual(2, gun.EffectCenterDistance);
     }
 
     [Test]
     public void Process_SelectItemPacket_BombCarriesEffectWithoutGeometry()
     {
-        // Бомбы едут с нулевой геометрией и эффектом: превью — круг в клетке
-        // перед игроком (CenterDistance).
+        // У бомб нет футпринта: якорь нулевой, целевая клетка — клетка
+        // применения (1), превью — круг вокруг неё.
         _processor.Process(new SelectItemPacket(
             ItemType.PlasmBomb,
             "Плазменная бомба",
             "desc",
-            Distance: 0,
+            Distance: 1,
             AnchorX: 0,
             AnchorY: 0,
-            RadiusHalfCells: 7,
-            CenterDistance: 1));
+            RadiusHalfCells: 7));
 
         Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
+        Assert.AreEqual(1, placement.Distance);
+        Assert.AreEqual(0, placement.AnchorX);
+        Assert.AreEqual(0, placement.AnchorY);
         Assert.That(placement.Effect, Is.Not.Null);
         Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
-        Assert.AreEqual(1, placement.Effect.Value.CenterDistance);
-        // Центр превью бомбы — клетка перед игроком.
-        Assert.AreEqual(1, placement.EffectCenterDistance);
     }
 
     /// <summary>Метаданные без геометрии и эффекта — частый случай расходников.</summary>
@@ -246,8 +241,7 @@ public class InventoryProcessorTests
         Distance: 0,
         AnchorX: 0,
         AnchorY: 0,
-        RadiusHalfCells: 0,
-        CenterDistance: 0);
+        RadiusHalfCells: 0);
 
     private sealed class StubItemCatalog : IItemCatalog
     {

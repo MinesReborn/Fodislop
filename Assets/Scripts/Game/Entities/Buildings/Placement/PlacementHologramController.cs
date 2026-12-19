@@ -115,7 +115,7 @@ public sealed class PlacementHologramController : ITickable, IDisposable
 
         PlacementHologramCatalog.HologramKind kind = PlacementHologramCatalog.GetKind(
             sprite != null, placement.Effect);
-        int anchorDistance = placement.EffectCenterDistance;
+        int anchorDistance = placement.Distance;
 
         Vector2Int anchorCell = player.Position +
             PlayerDirectionMapping.DirectionToDigOffset(player.LastDirection) * anchorDistance;

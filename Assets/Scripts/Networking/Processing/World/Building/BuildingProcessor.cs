@@ -20,12 +20,11 @@ public sealed class BuildingProcessor :
     }
 
     // Радиус кольца едет с самим зданием (EffectShape = Circle, значение
-    // из items.json Effect пушки на сервере); CenterDistance для стоящего
-    // пака не существует, поэтому в ItemEffect он нулевой.
+    // из items.json Effect пушки на сервере); центр — клетка постройки.
     public void Process(BuildingPacket packet)
     {
         ItemEffect? effect = packet.EffectShape == BuildingEffectShape.Circle
-            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, CenterDistance: 0)
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f)
             : null;
         _buildingManager.AddOrUpdateBuilding(packet.X, packet.Y, packet.BuildingCode, packet.Variant, packet.LinkedClan, effect);
     }

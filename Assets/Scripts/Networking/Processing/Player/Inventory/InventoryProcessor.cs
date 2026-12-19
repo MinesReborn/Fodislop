@@ -65,16 +65,15 @@ public sealed class InventoryProcessor :
         _model.ClearSelection();
 
     /// <summary>
-    /// Запись пакета выбора в модель превью. Признак неустанавливаемого
-    /// предмета — нулевая геометрия; признак эффекта — ненулевой радиус
-    /// (в полуклетках): за нулём блок эффекта на проводе не пишется, декодер
-    /// восстанавливает нули.
+    /// Запись пакета выбора в модель превью. Целевая клетка одна на предмет:
+    /// якорь установки либо (у бомб) клетка применения. Признак эффекта —
+    /// ненулевой радиус (в полуклетках).
     /// </summary>
     private static ItemPlacement ToPlacement(SelectItemPacket packet) => new(
         packet.Distance,
         packet.AnchorX,
         packet.AnchorY,
         packet.RadiusHalfCells > 0
-            ? new ItemEffect(packet.RadiusHalfCells * 0.5f, packet.CenterDistance)
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f)
             : null);
 }
