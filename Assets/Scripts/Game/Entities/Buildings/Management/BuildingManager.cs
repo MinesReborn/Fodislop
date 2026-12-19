@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Lifecycle;
+using Kern.Core.Models;
 using Kern.World;
 using UnityEngine;
 using MinesServer.Data;
