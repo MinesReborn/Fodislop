@@ -55,7 +55,12 @@ namespace Kern.Game.Player.Actions
         // находит верхний пикабельный элемент, но среди них встречаются
         // невидимые слои на весь экран (подписи мира, слои чата) - они не
         // рисуются и не интерактивны, клик обязан проходить сквозь них в мир.
-        // Поэтому UI - это интерактивный контрол или элемент с отрисовкой.
+        // Поэтому смотрим цель и её предков: интерфейс - это интерактивный
+        // контрол или элемент с отрисовкой. Прозрачная часть контрола (поле
+        // галочки между квадратом и подписью, отступы панелей) - тоже
+        // интерфейс: поверх неё стоит рисующий предок (например, затемнение
+        // окна карты). Корень не считается: клик мимо всего интерфейса
+        // обязан уйти в мир.
         private bool IsEventTargetUI(object? target)
         {
             if (target is not VisualElement element ||
@@ -65,6 +70,24 @@ namespace Kern.Game.Player.Actions
                 return false;
             }
 
+            for (VisualElement? current = element; current != null; current = current.parent)
+            {
+                if (current == _uiEventRoot)
+                {
+                    return false;
+                }
+
+                if (IsInteractiveOrPainted(current))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsInteractiveOrPainted(VisualElement element)
+        {
             if (element is Button)
             {
                 return true;

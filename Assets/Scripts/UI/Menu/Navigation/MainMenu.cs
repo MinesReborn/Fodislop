@@ -11,7 +11,6 @@ using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
 using VContainer;
-using Stopwatch = System.Diagnostics.Stopwatch;
 
 using Kern.Networking.Gateways;
 using Kern.Networking.Status;
@@ -47,8 +46,6 @@ namespace Kern.UI.Menu
         [Inject]
         private IConnectionService _connection = null!;
         [Inject]
-        private IWorldEntryPreparation _worldEntryPreparation = null!;
-        [Inject]
         private IWorldLoadProgress _loadProgress = null!;
         [Inject]
         private IClientConfigManager _clientConfig = null!;
@@ -69,6 +66,8 @@ namespace Kern.UI.Menu
         [Inject]
         private IAudioSystem _audio = null!;
         [Inject]
+        private Kern.UI.Sound.UISoundPlayer _uiSound = null!;
+        [Inject]
         private Kern.Rendering.Display.DisplayManager _display = null!;
 
         // Окно настроек — общее с игрой; в меню живых систем графики нет, выбор сохраняется в конфиг
@@ -80,7 +79,7 @@ namespace Kern.UI.Menu
             _serverStatusPresenter = new MenuServerStatusPresenter(_loc, _operations, _clientConfig);
             _identityPresenter = new MenuPlayerIdentityPresenter(_loc, _playerStats);
             _worldEntry = new MenuWorldEntryController(_loc, _sceneNavigator, _connection,
-                _worldEntryPreparation, _loadProgress, _operations, _windowCommands,
+                _loadProgress, _operations, _windowCommands,
                 _loaderPanel, _modalManager, _localPlayer, _presenter,
                 () => destroyCancellationToken);
         }
@@ -182,6 +181,7 @@ namespace Kern.UI.Menu
                 _root,
                 _clientConfig!,
                 _audio,
+                _uiSound,
                 _display,
                 new Kern.UI.Settings.ConfigSettingsApply(_clientConfig!),
                 _loc,

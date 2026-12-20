@@ -178,6 +178,8 @@ namespace Kern.UI.Chat
             }
 
             RecordIfSlow(nameof(ShowLocalChat), showStart);
+            Kern.Diagnostics.Frames.FrameEventLog.Record(
+                $"Chat.LocalBubble bot={packet.BotId} «{(packet.Text.Length > 40 ? packet.Text[..40] + "…" : packet.Text)}»");
             _activeBubbles.Add(bubble);
         }
 

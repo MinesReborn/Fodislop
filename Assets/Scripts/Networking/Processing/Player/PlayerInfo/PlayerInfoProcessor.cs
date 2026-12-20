@@ -17,6 +17,7 @@ public sealed class PlayerInfoProcessor :
     IPacketProcessor<RobotInfoPacket>,
     IPacketProcessor<RobotPositionPacket>,
     IPacketProcessor<AutoMineStatePacket>,
+    IPacketProcessor<FriendlyFireStatePacket>,
     IBatchAwareProcessor
 {
     private readonly IRobotService _robotManager;
@@ -129,6 +130,15 @@ public sealed class PlayerInfoProcessor :
         if (player != null)
         {
             player.AutoDig = packet.Enabled;
+        }
+    }
+
+    public void Process(FriendlyFireStatePacket packet)
+    {
+        var player = _localPlayer.Current;
+        if (player != null)
+        {
+            player.FriendlyFire = packet.Enabled;
         }
     }
 

@@ -37,6 +37,12 @@ internal sealed class SettingsAudioPage
     {
         foreach (AudioBusRegistry.BusBinding binding in AudioBusRegistry.Buses)
         {
+            // Голос и окружение: шины без контента в игре — ползунки не показываем
+            if (binding.Bus is Kern.Audio.Core.AudioBusType.Voice or Kern.Audio.Core.AudioBusType.Ambience)
+            {
+                continue;
+            }
+
             AudioBusRegistry.BusBinding bus = binding;
             SettingRangeAttribute range = SettingSchema.RangeOf<Kern.Core.AudioSettings>(bus.VolumeField.Name);
             page.Add(SettingsFields.Range(

@@ -26,11 +26,23 @@ public sealed class FmodAudioBackend
     private bool _degraded;
     private FMOD.Studio.EventDescription _digEventDescription;
     private bool _digSamplesRequested;
+    private readonly List<FMOD.Studio.EventDescription> _uiEventDescriptions = new();
+    private bool _uiSamplesRequested;
     private readonly Dictionary<string, FmodLoadedBank> _persistentBanks = new(StringComparer.Ordinal);
     private bool _ready;
 
     private const string MasterBusPath = "bus:/";
     private const string DigEventPath = "event:/sfx/bz";
+    private static readonly string[] s_uiEventPaths =
+    {
+        "event:/ui/hover",
+        "event:/ui/click",
+        "event:/ui/toggle_on",
+        "event:/ui/toggle_off",
+        "event:/ui/dropdown",
+        "event:/ui/type",
+        "event:/ui/celebrate",
+    };
 
     private static readonly FMOD.VECTOR s_forwardVector = new() { x = 0f, y = 0f, z = 1f };
     private static readonly FMOD.VECTOR s_upVector = new() { x = 0f, y = 1f, z = 0f };
@@ -97,6 +109,7 @@ public sealed class FmodAudioBackend
                 await SyncPersistentBanksAsync(assetLoader, banks, cancellationToken);
 
                 RequestDigSamples();
+                RequestUiSamples();
                 FMOD.RESULT result = _digEventDescription.getSampleLoadingState(out FMOD.Studio.LOADING_STATE state);
                 if (result != FMOD.RESULT.OK || state == FMOD.Studio.LOADING_STATE.ERROR)
                 {
@@ -142,6 +155,19 @@ public sealed class FmodAudioBackend
 
         _digSamplesRequested = false;
         RequestDigSamples();
+        _uiSamplesRequested = false;
+        // Банки пересобраны: sample data старых описаний выгружается перед
+        // очисткой, иначе сэмплы прежних банков висят в памяти до Dispose.
+        foreach (FMOD.Studio.EventDescription description in _uiEventDescriptions)
+        {
+            if (description.isValid())
+            {
+                description.unloadSampleData();
+            }
+        }
+
+        _uiEventDescriptions.Clear();
+        RequestUiSamples();
         _busesMapped = false;
         _buses.Clear();
         MapBuses(system);
@@ -286,6 +312,39 @@ public sealed class FmodAudioBackend
         _digSamplesRequested = true;
     }
 
+    // UI-звуки не критичны: отсутствие события в банках (старый банк без
+    // event:/ui/*) не валит готовность аудио — просто остаёмся без звука UI.
+    private void RequestUiSamples()
+    {
+        if (_uiSamplesRequested)
+        {
+            return;
+        }
+
+        _uiSamplesRequested = true;
+        foreach (string path in s_uiEventPaths)
+        {
+            if (FMODUnity.RuntimeManager.StudioSystem.getEvent(path, out FMOD.Studio.EventDescription description) !=
+                FMOD.RESULT.OK)
+            {
+                Debug.LogWarning($"[FmodAudioBackend] UI-событие '{path}' отсутствует в банках — звуки UI молчат.");
+                continue;
+            }
+
+            // Как с dig: AutomaticSampleLoading выключен, поэтому держим
+            // описание события, чтобы завершение одного выстрела не выгрузило
+            // сэмплы следующего.
+            if (description.loadSampleData() == FMOD.RESULT.OK)
+            {
+                _uiEventDescriptions.Add(description);
+            }
+            else
+            {
+                Debug.LogWarning($"[FmodAudioBackend] Не удалось пре-лоад сэмплов '{path}'.");
+            }
+        }
+    }
+
     private void MapBuses(AudioSystem system)
     {
         if (_busesMapped)
@@ -379,6 +438,17 @@ public sealed class FmodAudioBackend
             _digEventDescription = default;
             _digSamplesRequested = false;
         }
+
+        foreach (FMOD.Studio.EventDescription description in _uiEventDescriptions)
+        {
+            if (description.isValid())
+            {
+                description.unloadSampleData();
+            }
+        }
+
+        _uiEventDescriptions.Clear();
+        _uiSamplesRequested = false;
 
         _paused = false;
         _buses.Clear();

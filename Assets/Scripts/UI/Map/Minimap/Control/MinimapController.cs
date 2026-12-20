@@ -43,6 +43,15 @@ namespace Kern.UI.Map
 
         [Inject]
         private MapManager _mapManager = null!;
+
+        // Места на миникарте: свои метки и известные здания — точками поверх клеток
+        [Inject]
+        private MapPlacesState _places = null!;
+        [Inject]
+        private IKnownBuildingsReader _knownBuildings = null!;
+        [Inject]
+        private IKnownBuildingsChanges _knownBuildingsChanges = null!;
+        private bool _knownBuildingsDirty;
         private IWorldLayer<CellType>? _cellLayer;
         private int _worldWidth;
         private int _worldHeight;
@@ -88,6 +97,9 @@ namespace Kern.UI.Map
             PlayerBinding.Subscribe();
             _mapStorage.CellChanged += OnCellChanged;
             _mapStorage.RegionChanged += OnRegionChanged;
+            _places.Marks.Changed += OnPlacesChanged;
+            _places.LayersChanged += OnPlacesChanged;
+            _knownBuildingsChanges.Changed += OnKnownBuildingsChanged;
 
             if (_mapManager != null)
             {
@@ -155,7 +167,9 @@ namespace Kern.UI.Map
                     _lastRefreshHadLoadedCells);
             }
         }
-        protected void Update() => _refreshLoop.Process(
+        protected void Update()
+        {
+            _refreshLoop.Process(
                 _doc,
                 _ui,
                 _mapModeState,
@@ -172,6 +186,16 @@ namespace Kern.UI.Map
                 _reinitializeWorldState,
                 _refreshTexture,
                 _setVisible);
+
+            // Здания приходят пачками (каждый шаг — пакеты района): без троттлинга каждый
+            // пакет-кадр давал compute-диспетч, загрузку оверлей-текстуры и перерисовку UI.
+            // Точки обновляет та же политика, что и клетки, — не чаще 0,1 с.
+            if (_knownBuildingsDirty && _refreshPolicy.CanRefresh(Time.time))
+            {
+                _knownBuildingsDirty = false;
+                RefreshOutsidePolicy();
+            }
+        }
         private void ReinitializeWorldState()
         {
             _ready = false;
@@ -398,9 +422,16 @@ namespace Kern.UI.Map
             _cellInvalidation.OnRegionChanged(startX, startY, width, height, _cellLayer);
         }
 
-        // Маршрут стартовал или снят: мгновенная перерисовка миникарты, чтобы
-        // нить пути появилась/исчезла без ожидания троттлинга политики.
-        private void OnWalkerPathChanged(IReadOnlyList<Vector2Int>? _)
+        // Маршрут стартовал или снят, метка поставлена, перекрашена или снята, слой выключен:
+        // мгновенная перерисовка миникарты, чтобы нить пути и точки появились/исчезли
+        // без ожидания троттлинга политики.
+        private void OnWalkerPathChanged(IReadOnlyList<Vector2Int>? _) => RefreshOutsidePolicy();
+
+        private void OnPlacesChanged() => RefreshOutsidePolicy();
+
+        private void OnKnownBuildingsChanged() => _knownBuildingsDirty = true;
+
+        private void RefreshOutsidePolicy()
         {
             if (!isActiveAndEnabled || !_ready || !_presentationState.IsStable || _mapModeState.IsOpen)
             {
@@ -414,6 +445,7 @@ namespace Kern.UI.Map
             }
         }
 
+        // Слой меток или зданий выключен в «Показывать» — на миникарте его точек тоже нет.
         private bool RefreshTexture(int playerX, int playerY, bool drawPlayerMarker = true) =>
             _textureRenderer != null && _presentationState != null
                 ? _textureRenderer.TryRender(
@@ -426,6 +458,8 @@ namespace Kern.UI.Map
                     _cellSampler,
                     PlayerBinding.PathWalker,
                     PlayerBinding.ClickPath,
+                    _places.IsVisible(MapLayers.Marks) ? _places.Marks.Marks : null,
+                    _places.IsVisible(MapLayers.Buildings) ? _knownBuildings.Snapshot() : null,
                     _ui is null ? null : _ui.MarkDirty,
                     drawPlayerMarker)
                 : false;
@@ -440,6 +474,17 @@ namespace Kern.UI.Map
             if (_presentationState != null)
             {
                 _presentationState.Changed -= OnPresentationStateChanged;
+            }
+
+            if (_places != null)
+            {
+                _places.Marks.Changed -= OnPlacesChanged;
+                _places.LayersChanged -= OnPlacesChanged;
+            }
+
+            if (_knownBuildingsChanges != null)
+            {
+                _knownBuildingsChanges.Changed -= OnKnownBuildingsChanged;
             }
 
             _playerBindingInstance?.Unsubscribe();

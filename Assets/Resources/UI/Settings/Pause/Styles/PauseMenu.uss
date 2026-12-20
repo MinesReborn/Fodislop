@@ -34,80 +34,93 @@
     margin-bottom: 12px;
 }
 
-#MainMenuButton {
+/* Опасное действие — красная подпись (текст кнопки задаёт локализация) */
+.pause-action--danger {
+    color: var(--state-danger-glow);
+}
+
+#ResetAuthButton {
     margin-bottom: 0;
 }
 
 
 
+/* Подтверждение опасного действия (сброс авторизации и т.п.) — стиль диалога
+   паузы: непрозрачный корпус, рамка шва, кость в заголовке, опасное действие —
+   рамкой и текстом --danger (токены KernTokens, не легаси-имена) */
 .pause-confirm-overlay {
     position: absolute;
     left: 0;
-    right: 0;
     top: 0;
+    right: 0;
     bottom: 0;
-    background-color: var(--surface-inset);
-    align-items: center;
     justify-content: center;
+    align-items: center;
+    background-color: var(--scrim-strong);
 }
 
 .pause-confirm-panel {
-    background-color: var(--surface-panel);
-    border-width: var(--border-width-thin);
-    border-color: var(--border-cyan);
-    border-radius: var(--radius-md);
-    padding: var(--space-9) var(--space-13);
+    width: 360px;
+    padding: 20px 20px 16px;
     flex-direction: column;
-    align-items: center;
-    min-width: 300px;
+    background-color: var(--graphite-solid);
+    border-width: 1px;
+    border-color: var(--seam-strong);
 }
 
 .pause-confirm-title {
-    font-size: var(--size-lg);
+    margin-bottom: 8px;
+    font-size: var(--t-6);
     -unity-font-style: bold;
-    color: var(--accent-gold);
-    margin-bottom: var(--space-6);
+    color: var(--bone);
+    white-space: normal;
 }
 
 .pause-confirm-desc {
-    font-size: var(--size-md);
-    color: var(--text-primary);
+    margin-bottom: 16px;
+    font-size: var(--t-small);
+    color: var(--mist);
     white-space: normal;
-    margin-bottom: var(--space-9);
-    -unity-text-align: middle-center;
 }
 
 .pause-confirm-buttons {
     flex-direction: row;
-    justify-content: center;
+    justify-content: flex-end;
 }
 
+/* Опасное подтверждение: рамка и текст --danger, фон прозрачный */
 .pause-btn-confirm {
-    background-color: var(--state-danger-glow);
-    border-width: var(--border-width-thin);
-    border-color: var(--state-magma-glow);
-    border-radius: var(--radius-sm);
-    padding: var(--space-4) var(--space-9);
-    min-width: 100px;
-    color: var(--text-primary);
-    font-size: var(--size-md);
+    height: var(--row);
+    margin-left: 8px;
+    padding: 0 16px;
+    border-width: 1px;
+    border-radius: 0;
+    border-color: var(--danger);
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--danger);
+    font-size: var(--t-small);
     -unity-text-align: middle-center;
-    margin-right: var(--space-5);
 }
 
+.pause-btn-confirm:hover {
+    border-color: var(--danger-hover);
+    background-color: rgba(255, 63, 106, 0.12);
+}
+
+/* Отмена — нейтральная клавиша (макет .btn): лунка, рамка шва, кость */
 .pause-btn {
-    background-color: var(--surface-raised);
-    border-width: var(--border-width-thin);
-    border-color: var(--border-subtle);
-    border-radius: var(--radius-sm);
-    padding: var(--space-4) var(--space-9);
-    min-width: 180px;
-    margin-bottom: var(--space-5);
-    color: var(--text-primary);
-    font-size: var(--size-md);
+    height: var(--row);
+    padding: 0 16px;
+    border-width: 1px;
+    border-radius: 0;
+    border-color: var(--seam-strong);
+    background-color: var(--well);
+    color: var(--bone);
+    font-size: var(--t-small);
     -unity-text-align: middle-center;
 }
 
 .pause-btn:hover {
-    background-color: var(--accent-cyan-wash);
+    border-color: var(--bone);
+    background-color: var(--plate);
 }

@@ -1,4 +1,5 @@
 using NCalc;
+using NCalc.Domain;
 using NCalc.Factories;
 using SmartFormat.Core.Extensions;
 using SmartFormat.Core.Parsing;
@@ -26,6 +27,14 @@ namespace SmartFormat.Extensions
     /// </remarks>
     public class LogiCalcFormatter : IFormatter
     {
+        // Кэш распарсенных выражений: строка выражения содержит только имена
+        // параметров, значения подставляются на каждом вызове. Вызовы идут из
+        // главного потока (биндинг окон), ёмкость ограничена по образцу
+        // дедупликации аудио-событий.
+        private const int ParsedExpressionCapacity = 256;
+        private static readonly Dictionary<string, LogicalExpression> ParsedExpressions =
+            new(StringComparer.Ordinal);
+
         ///<inheritdoc/>
         public string Name { get; set; } = "calc";
 
@@ -81,10 +90,21 @@ namespace SmartFormat.Extensions
 
             try
             {
-                // Parse and evaluate the NCalc expression
-                var options = ExpressionOptions.NoCache;
-                var context = new ExpressionContext(options, CultureInfo.InvariantCulture);
-                var logExpr = LogicalExpressionFactory.Create(expressionStr, context);
+                // Parse and evaluate the NCalc expression; дерево выражения
+                // переиспользуется между вызовами — меняются только параметры.
+                if (!ParsedExpressions.TryGetValue(expressionStr, out var logExpr))
+                {
+                    var options = ExpressionOptions.NoCache;
+                    var context = new ExpressionContext(options, CultureInfo.InvariantCulture);
+                    logExpr = LogicalExpressionFactory.Create(expressionStr, context);
+                    if (ParsedExpressions.Count >= ParsedExpressionCapacity)
+                    {
+                        ParsedExpressions.Clear();
+                    }
+
+                    ParsedExpressions[expressionStr] = logExpr;
+                }
+
                 var nCalcExpr = new Expression(logExpr);
 
                 foreach (var kvp in parameters)

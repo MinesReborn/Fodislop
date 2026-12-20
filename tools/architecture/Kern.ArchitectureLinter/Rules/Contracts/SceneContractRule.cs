@@ -30,7 +30,7 @@ public sealed class SceneContractRule : IRule
         }),
         ("Assets/Scenes/MainGame.unity", "GameLifetimeScope", new[] { "GameLifetimeScope" }, new Dictionary<string, string[]>
         {
-            // Networking и Gameplay — чистый C# в контейнере (SCENE_STANDARD.md §1).
+            // Networking и Gameplay — чистый C# в контейнере (docs/ARCHITECTURE.md).
             ["World"] = new[] { "MapManager", "WorldBackgroundSetup", "WorldTextureManager" },
             ["Rendering"] = new[] { "TerrainRenderer", "WorldEntityBatchRenderer", "PostProcessController", "LightingEngine", "SurfaceRenderer", "CameraFollow", "VisualEffectPool" },
             ["Audio"] = new[] { "ServerEventPlaybackManager" },

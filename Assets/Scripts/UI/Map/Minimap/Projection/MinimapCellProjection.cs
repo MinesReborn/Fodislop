@@ -33,4 +33,20 @@ internal static class MinimapCellProjection
             serverX - centerX + upperHalfSize,
             centerY + lowerHalfSize - serverY);
     }
+
+    /// <summary>
+    /// Знак клетки за краем поля прижимается к краю: метка дальше видимого всё равно
+    /// показывает направление (макет world.js drawMinimap). Отступ в один пиксель держит
+    /// знак 3×3 целиком. True — клетка была за краем поля.
+    /// </summary>
+    public static bool ClampToEdge(ref Vector2Int pixel, int size)
+    {
+        int min = 1;
+        int max = size - 2;
+        bool outside = pixel.x < min || pixel.x > max || pixel.y < min || pixel.y > max;
+        pixel = new Vector2Int(
+            Mathf.Clamp(pixel.x, min, max),
+            Mathf.Clamp(pixel.y, min, max));
+        return outside;
+    }
 }

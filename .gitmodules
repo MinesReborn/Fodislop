@@ -1,3 +1,5 @@
 [submodule "Packages/MinesServerNetworking"]
 	path = Packages/MinesServerNetworking
+	# Указатель — ba4cde3 (merge PR #18): расширения SelectItemPacket/BuildingPacket
+	# влиты в апстрим, дерево совпадает с бывшим головным коммитом форка.
 	url = https://github.com/MinesReborn/MinesServerNetworking

@@ -6,27 +6,11 @@ using System.Net.Sockets;
 using Kern.Core;
 
 namespace Kern.Networking.Connection;
-public enum ConnectionTransportKind
-{
-    Dummy,
-    Tcp,
-}
 
 public static class ConnectionTransportConfig
 {
     public const string DefaultServerHost = ClientConfigurationDefaults.DefaultServerHost;
     public const int DefaultServerPort = ClientConfigurationDefaults.DefaultServerPort;
-
-    public static ConnectionTransportKind SelectTransport(bool useDummyConnection)
-    {
-#if UNITY_ANDROID && !UNITY_EDITOR
-        return ConnectionTransportKind.Dummy;
-#else
-        return useDummyConnection
-            ? ConnectionTransportKind.Dummy
-            : ConnectionTransportKind.Tcp;
-#endif
-    }
 
     public static bool TryResolveEndpoint(
         string? host,

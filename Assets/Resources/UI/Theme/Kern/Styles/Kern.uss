@@ -2,7 +2,7 @@
    вкладки листа, поле-строка, список, переключатель, ползунок, галочка, шкала ступенями.
    Значения — вычисленные стили стенда (index.html, ?still=1); токены — KernTokens.uss. */
 
-/* ── Фон экранов вне игры: виньетка bg.svg и точки по сетке клеток мира ── */
+/* ── Фон экранов вне игры: ровный воид и точки по сетке клеток мира ── */
 .screen-space {
     position: absolute;
     left: 0;
@@ -10,8 +10,6 @@
     right: 0;
     bottom: 0;
     background-color: var(--void);
-    /* Виньетка bg.svg: радиальный градиент USS (центр 62 % / 50 %, #14121d → void) */
-    background-image: radial-gradient(ellipse farthest-side at 62% 50%, #14121d 0%, #06050a 100%);
 }
 
 .screen-space__dots {
@@ -175,8 +173,15 @@
     display: none;
 }
 
+/* Ховер поля: инпут в Unity 6 — picking-mode ignore, целью курсора является
+   само поле, поэтому :hover берётся на поле, а красится вложенный инпут.
+   Второй селектор — на случай пикабельного инпута в других версиях Unity. */
+.select:hover > .unity-base-popup-field__input,
 .select > .unity-base-popup-field__input:hover {
     border-color: var(--ash);
+    /* Осветление всей плиты при наведении, как у клавиш .btn (--plate-hover):
+       текст значения — текущий выбор — остаётся ярким bone. */
+    background-color: var(--plate-hover);
 }
 
 /* ── Переключатель: дорожка 44 × 24, квадратный бегунок 16 px (screens.css .switch, micro.css .switch:checked) ── */
@@ -213,12 +218,24 @@
 .switch:checked > .unity-toggle__input {
     border-color: var(--bone);
     background-color: rgba(216, 213, 238, 0.1);
-    --hatch-color: rgba(216, 213, 238, 0.1);
+    --hatch-color: rgba(216, 213, 238, 0.25);
 }
 
 .switch:checked .unity-toggle__checkmark {
     left: 23px;
     background-color: var(--bone);
+}
+
+/* Ховер переключателя: дорожка светлеет, как плита клавиш; у включённого —
+   рамка остаётся костяной, заливка чуть ярче покоя (bone .1 → .16) */
+.switch > .unity-toggle__input:hover {
+    border-color: var(--ash);
+    background-color: var(--plate-hover);
+}
+
+.switch:checked > .unity-toggle__input:hover {
+    border-color: var(--bone);
+    background-color: rgba(216, 213, 238, 0.16);
 }
 
 /* ── Галочка с подписью (screens.css .check) ── */
@@ -274,15 +291,28 @@
 
 .range__slider .unity-base-slider__tracker {
     height: 6px;
-    margin-top: -3px;
+    margin: -3px 4px 0 4px; /* ширина = размах рисок (.range__ticks: 4 px от краёв) */
     border-width: 0;
     border-radius: 0;
     background-color: var(--well);
     --rules-color: rgba(216, 213, 238, 0.1);
 }
 
-/* Пройденная часть дорожки — мглой (Slider fill="true") */
+/* Встроенную заливку движка прячем — движок перезаписывает её ширину после
+   нашего синка; рисуем свою (.range__fill) */
 .range__slider .unity-base-slider__fill {
+    display: none;
+}
+
+/* Своя заливка дорожки: слой под бегунком, ширину ведёт KernRange; по
+   вертикали — ровно по треку (6 px, центр), как unity-tracker */
+.range__fill {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    right: 0;
     background-color: var(--mist);
     border-radius: 0;
 }
@@ -424,4 +454,43 @@
 
 .unity-scroll-view .unity-scroller--vertical .unity-base-slider__dragger-border {
     display: none;
+}
+
+/* ── Контекстное меню у курсора (systems.css .kmenu): колодец, рамка вторичного, строки 32 px ── */
+.kmenu {
+    background-color: var(--well-solid);
+    border-width: 1px;
+    border-color: var(--ash);
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.kmenu-item {
+    min-height: 32px;
+    padding: 0 16px 0 24px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--mist);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+}
+
+.kmenu-item:hover {
+    background-color: var(--plate-hover);
+    color: var(--bone);
+}
+
+/* Разрушительное действие — опасностью, как кнопка «Удалить» */
+.kmenu-item.is-danger {
+    color: var(--danger);
+}
+
+.kmenu-item.is-danger:hover {
+    color: var(--danger-hover);
 }

@@ -24,7 +24,6 @@ public sealed class ApplicationBootstrap : IStartable
     private readonly IRuntimeAssetPaths _runtimeAssetPaths;
     private readonly IShaderWarmupService _shaderWarmup;
     private readonly ILocalizationService _localization;
-    private readonly IWorldEntryPreparation _worldEntryPreparation;
 
     public ApplicationBootstrap(
         BootstrapLifetimeScope scope,
@@ -33,8 +32,7 @@ public sealed class ApplicationBootstrap : IStartable
         AsyncOperationSupervisor operations,
         IRuntimeAssetPaths runtimeAssetPaths,
         IShaderWarmupService shaderWarmup,
-        ILocalizationService localization,
-        IWorldEntryPreparation worldEntryPreparation)
+        ILocalizationService localization)
     {
         _scope = scope;
         _clientConfig = clientConfig;
@@ -43,7 +41,6 @@ public sealed class ApplicationBootstrap : IStartable
         _runtimeAssetPaths = runtimeAssetPaths;
         _shaderWarmup = shaderWarmup;
         _localization = localization;
-        _worldEntryPreparation = worldEntryPreparation;
     }
 
     public void Start()
@@ -85,11 +82,6 @@ public sealed class ApplicationBootstrap : IStartable
             await _runtimeAssetPaths.EnsureReadyAsync();
 
             string targetScene = ResolveInitialScene();
-            if (targetScene == SceneNames.MainGame)
-            {
-                await _worldEntryPreparation.EnsureReadyAsync(scopeToken);
-            }
-
             await _scope.TransitionAsync(targetScene, scopeToken);
         }
         catch (OperationCanceledException) when (scopeToken.IsCancellationRequested)

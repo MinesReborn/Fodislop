@@ -35,6 +35,7 @@ using Kern.Core.Rendering;
 using Kern.Diagnostics.Scenes;
 using Kern.Game.Configuration;
 using Kern.Game.Entities.Buildings;
+using Kern.Game.Entities.Buildings.Placement;
 using Kern.Game.Entities.Robots;
 using Kern.Game.Events.Playback;
 using Kern.Game.Player.Actions;
@@ -177,6 +178,7 @@ namespace Kern.Bootstrap.Scenes
                 .AsSelf();
             builder.Register<GraphicsSettingsController>(Lifetime.Singleton);
             builder.Register<MapModeState>(Lifetime.Singleton);
+            builder.Register<MapPlacesState>(Lifetime.Singleton);
             builder.Register<ChatEventGateway>(Lifetime.Singleton);
             builder.RegisterEntryPoint<WorldLabels>().As<IWorldLabels>();
         builder.Register<ServerWindowPresenter>(Lifetime.Singleton);
@@ -204,6 +206,10 @@ namespace Kern.Bootstrap.Scenes
             builder.RegisterEntryPoint<GameManager>().AsSelf();
             RegisterManager<VisualEffectPool>(builder, "Rendering").AsImplementedInterfaces().AsSelf();
             builder.Register<BuildingManager>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
+            builder.Register<ItemPlacementState>(Lifetime.Singleton)
+                .As<IItemPlacementState>()
+                .AsSelf();
+            builder.RegisterEntryPoint<PlacementHologramController>().AsSelf();
             builder.Register<RobotManager>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
             RegisterManager<WorldEntityBatchRenderer>(builder, "Rendering");
 
@@ -220,6 +226,9 @@ namespace Kern.Bootstrap.Scenes
             RegisterManager<SurfaceRenderer>(builder, "Rendering");
             RegisterManager<CameraFollow>(builder, "Rendering");
             RegisterManager<PlayerHUDView>(builder, "UI");
+            // UI-звуки на игровую панель: hover/клик/тумблер для HUD, паузы,
+            // настроек и серверных окон — один хук на верхний уровень панели.
+            builder.RegisterEntryPoint<Kern.UI.Sound.UISoundBinder>();
             RegisterManager<InventoryView>(builder, "UI");
             RegisterManager<PauseMenu>(builder, "UI");
             RegisterManager<MinimapController>(builder, "UI");
@@ -492,7 +501,7 @@ namespace Kern.Bootstrap.Scenes
         private void ValidateServiceGroups()
         {
             // Группа существует, только пока в ней есть компонент, которому нужен
-            // GameObject. Сеть и геймплей — чистый C# в контейнере (docs/architecture/SCENE_STANDARD.md §1).
+            // GameObject. Сеть и геймплей — чистый C# в контейнере (docs/ARCHITECTURE.md).
             string[] requiredGroups = new[] {
 "World", "Rendering", "UI", "Audio"
  };

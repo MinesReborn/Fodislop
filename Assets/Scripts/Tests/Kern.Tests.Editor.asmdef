@@ -13,7 +13,6 @@
         "Kern.UI",
         "Kern.Editor",
         "Kern.Contracts",
-        "Kern.Dummy",
         "Kern.Persistence",
         "Kern.Networking",
         "Kern.AssetPipeline",

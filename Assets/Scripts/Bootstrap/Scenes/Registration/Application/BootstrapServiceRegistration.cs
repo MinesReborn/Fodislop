@@ -26,7 +26,6 @@ using Kern.Game.Player.Stats;
 using Kern.Infrastructure.Audio;
 using Kern.Networking.Authentication;
 using Kern.Networking.Gateways;
-using Kern.Networking.Dummy;
 using Kern.Networking.Processing;
 using Kern.Rendering.Display;
 using Kern.UI.Menu;
@@ -62,17 +61,9 @@ internal static class BootstrapServiceRegistration
                 _ => new RuntimeAssetPaths(),
                 Lifetime.Singleton).As<IRuntimeAssetPaths>();
 
-            // DummyConnection emulates the game server in dummy mode. External
-            // identity providers do not route authentication through it.
-            builder.Register<RealtimeDummyClock>(Lifetime.Singleton).As<IDummyClock>();
-            builder.Register<DummyConnection>(Lifetime.Singleton).AsSelf().AsImplementedInterfaces();
             builder.Register<ConnectionTransportFactory>(Lifetime.Singleton);
-            builder.Register<DummyWorldMapSource>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<Kern.Networking.Dummy.WorldEntryPreparation>()
-                .As<IWorldEntryPreparation>();
             builder.Register<GameTokenStore>(Lifetime.Singleton).As<IGameTokenStore>();
             builder.Register<RuntimeDebugSettings>(Lifetime.Singleton).As<IRuntimeDebugSettings>();
-            builder.Register<DummyScenarioSettings>(Lifetime.Singleton).As<IDummyScenarioSettings>();
 
             // Application-tier session state: NetworkService (Bootstrap) and
             // Game-tier processors both resolve the same local-player state.

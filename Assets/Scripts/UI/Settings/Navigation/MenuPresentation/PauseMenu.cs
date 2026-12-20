@@ -23,6 +23,8 @@ using VContainer;
 using Kern.Rendering.Display;
 using Kern.UI.Input;
 using Kern.UI.Localization;
+using Kern.UI.Map;
+using Kern.UI.Sound;
 using Kern.UI.Screens;
 using Kern.UI.ServerWindows;
 
@@ -54,6 +56,10 @@ namespace Kern.UI.Settings
 
         private VisualElement? _menuPanel;
         private TemplateContainer? _menuTree;
+
+        // Клиентские оверлеи поверх меню (подтверждения и т.п.) в порядке
+        // открытия: ESC закрывает самый последний живой, не хардкодом по имени.
+        private readonly List<VisualElement> _escOverlays = new();
         private VisualElement? _mainPage;
         private bool _isOpen;
         private SettingsWindow? _settings;
@@ -65,6 +71,8 @@ namespace Kern.UI.Settings
         [Inject]
         private IAudioSystem _audioSystem = null!;
         [Inject]
+        private UISoundPlayer _uiSound = null!;
+        [Inject]
         private IInputBlocker _inputBlocker = null!;
         [Inject]
         private UIInputManager _uiInput = null!;
@@ -72,6 +80,8 @@ namespace Kern.UI.Settings
         private IPlayerStats _playerStats = null!;
         [Inject]
         private TouchCommands _touchCommands = null!;
+        [Inject]
+        private MapModeState _mapModeState = null!;
         private bool _touchSubscribed;
 
         protected void Start()
@@ -87,8 +97,17 @@ namespace Kern.UI.Settings
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 // Escape в открытом чате принадлежит чату, даже если его
-                // Update в этом кадре ещё не выполнялся.
-                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsEscapeConsumedThisFrame))
+                // Update в этом кадре ещё не выполнялся. Печать в другом текстовом
+                // поле HUD (имя метки карты) — тоже не повод открывать паузу.
+                if (!_isOpen && (_uiInput.IsChatFocused || _uiInput.IsTextInputFocused || _uiInput.IsEscapeConsumedThisFrame))
+                {
+                    return;
+                }
+
+                // Открытая карта мира забирает Escape себе — гасит карту или её
+                // контекстное меню, — каким бы ни был порядок Update. Поверх карты
+                // может стоять серверное окно: его Escape по-прежнему закрывает.
+                if (!_isOpen && _mapModeState.IsOpen && !TryDismissServerModal())
                 {
                     return;
                 }
@@ -119,6 +138,13 @@ namespace Kern.UI.Settings
                 return;
             }
 
+            // Верхний открытый оверлей — первый владелец ESC: закрыт будет он,
+            // пауза за ним остаётся открытой.
+            if (CloseTopEscOverlay())
+            {
+                return;
+            }
+
             // Показанное серверное окно — верхний владелец Escape: оно
             // модальное и держит IInputBlocker.IsInputBlocked, а закрыть его
             // больше нечем. Escape в паузе не открывает меню поверх
@@ -129,6 +155,33 @@ namespace Kern.UI.Settings
             }
 
             ToggleMenu();
+        }
+
+        /// <summary>Поставить оверлей наверх стека ESC-закрываемых.</summary>
+        private void TrackEscOverlay(VisualElement overlay)
+        {
+            _escOverlays.Remove(overlay);
+            _escOverlays.Add(overlay);
+        }
+
+        /// <summary>Закрыть самый последний открытый оверлей; мёртвые записи
+        /// (закрыты кликом «Отмена» и т.п.) пропускаются.</summary>
+        private bool CloseTopEscOverlay()
+        {
+            while (_escOverlays.Count > 0)
+            {
+                VisualElement top = _escOverlays[^1];
+                _escOverlays.RemoveAt(_escOverlays.Count - 1);
+                if (top.panel == null)
+                {
+                    continue;
+                }
+
+                top.RemoveFromHierarchy();
+                return true;
+            }
+
+            return false;
         }
 
         private bool TryDismissServerModal()
@@ -170,6 +223,7 @@ namespace Kern.UI.Settings
                 _clientConfig.Config == null ? "ClientConfig" :
                 _networkService == null ? nameof(INetworkService) :
                 _audioSystem == null ? nameof(IAudioSystem) :
+                _uiSound == null ? nameof(UISoundPlayer) :
                 _inputBlocker == null ? nameof(IInputBlocker) :
                 _lightingEngine == null ? nameof(LightingEngine) :
                 _postProcessController == null ? nameof(PostProcessController) :
@@ -232,6 +286,7 @@ namespace Kern.UI.Settings
                 _doc.rootVisualElement,
                 _clientConfig,
                 _audioSystem,
+                _uiSound,
                 _displayManager,
                 new GameSettingsApply(_graphicsSettings),
                 _loc,
@@ -295,7 +350,14 @@ namespace Kern.UI.Settings
                 throw new InvalidOperationException(
                     "[PauseMenu] Resources/UI/Settings/Pause/Templates/PauseMenu.uxml is required.");
             PauseMenuViewState view = new PauseMenuViewBuilder(_mainMenuNavigation, _loc)
-                .Build(template, root, CloseMenu, OpenSettings, OpenHotkeys);
+                .Build(template, root, CloseMenu, OpenSettings, () =>
+                {
+                    VisualElement? overlay = PauseMenuConfirmation.ConfirmAuthReset(_doc, OnResetAuthConfirmed, _loc);
+                    if (overlay != null)
+                    {
+                        TrackEscOverlay(overlay);
+                    }
+                });
 
             _menuTree = view.MenuTree;
             _menuPanel = view.MenuPanel;
@@ -411,13 +473,12 @@ namespace Kern.UI.Settings
             _settings?.Open();
         }
 
-        // «Горячие клавиши» — серверное окно клавиш: привязки цифр 1–9 и 0 хранит
-        // и исполняет сервер, клиент только пересылает цифру.
-        // Пауза закрывается — окно сервера блокирует ввод, и Escape гасит уже его.
-        private void OpenHotkeys()
+        // Подтверждённый сброс: сервер аннулирует ключ сессии и кикает —
+        // клиент авторизуется заново по паролю (штатный поток «нет токена»).
+        private void OnResetAuthConfirmed()
         {
             CloseMenu();
-            _networkService.Send(new OpenSettingsClickPacket());
+            _networkService?.SendAction(new MinesServer.Networking.Client.Packets.Actions.ResetAuthPacket());
         }
 
         private void OnSettingsClosed()

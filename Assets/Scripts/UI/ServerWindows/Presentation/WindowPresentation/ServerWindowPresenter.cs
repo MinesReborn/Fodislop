@@ -66,6 +66,9 @@ public sealed class ServerWindowPresenter : IDisposable
         _commands = commands;
         _presentationState = presentationState;
         _modalWindowHandler = new ModalWindowHandler(document, uiInputManager, assetLoader, webAssetLoader, operations);
+        // Прогрев биндинг-стопки (SmartFormat+NCalc) — под экраном загрузки сцены,
+        // иначе первое окно с {:calc}-шаблонами (бокс, маркет) фризило на 3–4 с.
+        WindowBinding.Prewarm();
         _commands.OpenRequested += Open;
         _commands.CloseRequested += Close;
         _commands.ModalRequested += ShowModal;
@@ -347,6 +350,8 @@ public sealed class ServerWindowPresenter : IDisposable
         _commands.SetServerWindowVisibility(true);
         Debug.Log($"[PacketUI] Открыто окно '{packet.WindowTag}' ({packet.Width}x{packet.Height}): " +
             $"элементов {elementCount}; сборка {buildMs} мс.");
+        Kern.Diagnostics.Frames.FrameEventLog.Record(
+            $"ServerWindow.Open '{packet.WindowTag}' сборка {buildMs} мс, элементов {elementCount}");
         LogImageUris(packet);
     }
 
@@ -461,6 +466,7 @@ public sealed class ServerWindowPresenter : IDisposable
         state.Overlay.RemoveFromHierarchy();
         _openWindows.RemoveAt(_openWindows.Count - 1);
         _commands.SetServerWindowVisibility(HasOpenWindows);
+        Kern.Diagnostics.Frames.FrameEventLog.Record($"ServerWindow.Close '{state.Tag}'");
     }
 
     private void ShowLink(string url)

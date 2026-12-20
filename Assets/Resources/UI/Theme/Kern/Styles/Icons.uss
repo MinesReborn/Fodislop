@@ -48,6 +48,7 @@
 .ico--multi { background-image: resource("UI/Theme/Kern/Icons/Hud/multi"); }
 .ico--next { background-image: resource("UI/Theme/Kern/Icons/Hud/next"); }
 .ico--offline { background-image: resource("UI/Theme/Kern/Icons/Hud/offline"); }
+.ico--palette { background-image: resource("UI/Theme/Kern/Icons/Hud/palette"); }
 .ico--paste { background-image: resource("UI/Theme/Kern/Icons/Hud/paste"); }
 .ico--pause { background-image: resource("UI/Theme/Kern/Icons/Hud/pause"); }
 .ico--play { background-image: resource("UI/Theme/Kern/Icons/Hud/play"); }

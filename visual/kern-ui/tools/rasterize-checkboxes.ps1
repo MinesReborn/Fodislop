@@ -1,3 +1,5 @@
+﻿param([string]$OutDir = "")
+
 Add-Type -AssemblyName System.Drawing
 
 # Растры чекбокса макета (visual/kern-ui: screens.css .check, micro.css input[type=checkbox]):
@@ -29,7 +31,11 @@ function New-Checkbox([bool]$checked, [string]$outPath) {
     Write-Host "saved $outPath"
 }
 
-$dir = "C:\Users\Melon\Desktop\NewMinesServer\MinesServer\assets\gui\check"
+if ([string]::IsNullOrWhiteSpace($OutDir)) {
+    $OutDir = Join-Path $PSScriptRoot "out"
+    Write-Host "OutDir not set - writing to $OutDir"
+}
+$dir = $OutDir
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 New-Checkbox $false "$dir\generic_off.png"
 New-Checkbox $true "$dir\generic_on.png"

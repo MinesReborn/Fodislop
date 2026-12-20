@@ -17,7 +17,14 @@ public sealed class RobotMovement
     // (шагов в секунду из кулдауна карты), но не выше потолка.
     private const float BasePositionResponsePerSecond = 5f;
     private const float MaxPositionResponsePerSecond = 18f;
-    private const float RotationResponsePerSecond = 10f;
+
+    // Поворот — 12/с как в Mines Original (RobotScript.PositionUpdate:
+    // num4 = 12f * unscaledDeltaTime). У нас поднят до 30/с: шаг каденции
+    // ждёт подтверждения сервера и идёт чаще, чем раз в 0,25 с, — при 12/с
+    // спрайт не успевал доворачиваться до следующего шага и вечно смотрел
+    // в сторону ПРЕДЫДУЩЕЙ оси змейки, что читалось как «езда задом».
+    // 30/с доводит 90° за ~0,1 с, 180° за ~0,2 с — внутри одного шага.
+    private const float RotationResponsePerSecond = 30f;
 
     private Vector3 _targetPosition;
     private Vector3 _serverPosition;
@@ -109,10 +116,21 @@ public sealed class RobotMovement
         // to a long frame. There is no spring velocity or distance-based gain.
         _smoothPosition = Vector3.Lerp(
             _smoothPosition, _targetPosition, PositionResponsePerSecond * deltaTime);
-        _smoothRotation = Quaternion.Slerp(
-            _smoothRotation,
-            Quaternion.Euler(0f, 0f, _targetAngle),
-            RotationResponsePerSecond * deltaTime);
+
+        // Поворот по короткой дуге вместо Slerp. Один и тот же поворот живёт в
+        // нескольких представлениях (270 ≡ -90), змейка шагов их перемешивает,
+        // а Slerp при разнице около 180° выбирает сторону вращения численно
+        // нестабильно: робот докручивался длинной дугой через противоположную
+        // сторону и останавливался лицом не туда ("едет задним ходом").
+        // DeltaAngle всегда даёт разницу в пределах ±180°, поэтому какое бы
+        // представление цели ни пришло (шаг, снапшот, SnapTo с euler-ридбеком),
+        // доворот всегда короткий и одинаковый.
+        float rotationDelta = Mathf.DeltaAngle(_smoothRotation.eulerAngles.z, _targetAngle);
+        float rotationResponse = Mathf.Clamp01(RotationResponsePerSecond * deltaTime);
+        _smoothRotation = Quaternion.Euler(
+            0f,
+            0f,
+            _smoothRotation.eulerAngles.z + rotationDelta * rotationResponse);
 
         // The existing tail simulation consumes actual visual root velocity.
         // Never feed logical step cadence into the body's visual response.

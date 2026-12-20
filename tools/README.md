@@ -59,9 +59,9 @@ DisplayTests, TerrainTests, WorldLightingExchangeTests и FrameHarness.Tests;
 - `generators/Kern.CellPalette` — обновление цветов клеток в конфигурации мира.
 
 Команды `Kern.DesignSystem compare-components` и `check-fit` требуют карту
-`visual/kern-ui/component-map.json`. В текущем checkout её нет, поэтому они не
-пересобирают отчёты component drift/layout fit; сохранённые отчёты в
-`docs/design/` помечены как исторические.
+`visual/kern-ui/component-map.json`. В текущем checkout её нет, поэтому эти
+команды не пересобирают отчёты component drift/layout fit; исторические отчёты
+удалены вместе со старой документацией.
 
 ```sh
 dotnet run --project tools/generators/Kern.UIAssets/Kern.UIAssets.csproj -- all
@@ -74,8 +74,8 @@ wrapper не обходит отсутствующую menu dependency даже 
 
 ## Terrain и lighting
 
-Нормативные Terrain/Lighting требования и review gates описаны в
-[`TERRAIN_LIGHTING_STANDARD.md`](../docs/architecture/TERRAIN_LIGHTING_STANDARD.md).
+Нормативные Terrain/Lighting требования и обмен через `ITerrainLightingExchange`
+описаны в [`../docs/WORLD_AND_RENDERING.md`](../docs/WORLD_AND_RENDERING.md).
 Первый исполняемый слой сравнительного harness реализован в `Kern.FrameHarness`:
 он анализирует captures и сравнивает before/after; опциональный JSON-экспорт
 существующего PlayMode benchmark. Полный replay и production/GPU-проверки пока
@@ -95,5 +95,5 @@ wrapper не обходит отсутствующую menu dependency даже 
 - `bin/`, `obj/` и `TestResults/` — generated output, не исходники.
 - Tool не доказывает production-поведение Unity, если он не проходит через
   реальный production path; особенно это относится к GPU/visual claims.
-- Общая архитектурная карта находится в
-  [`../.agents/repository-map.md`](../.agents/repository-map.md).
+- Общая архитектурная карта — в [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)
+  и [`../AI_CONTEXT.md`](../AI_CONTEXT.md).

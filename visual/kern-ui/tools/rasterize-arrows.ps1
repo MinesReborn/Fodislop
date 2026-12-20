@@ -1,3 +1,5 @@
+﻿param([string]$OutDir = "")
+
 Add-Type -AssemblyName System.Drawing
 
 # Шевроны главного действия (visual/kern-ui index.html symbol #i-arrows, systems.css .btn-arrows):
@@ -22,7 +24,12 @@ foreach ($offset in @(0, 7, 14)) {
 }
 
 $g.Dispose()
-$out = "C:\Users\Melon\Desktop\NewMinesServer\MinesServer\assets\UI\brand\arrows.png"
+if ([string]::IsNullOrWhiteSpace($OutDir)) {
+    $OutDir = Join-Path $PSScriptRoot "out"
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    Write-Host "OutDir not set - writing to $OutDir"
+}
+$out = Join-Path $OutDir "arrows.png"
 $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 Write-Host "saved $out"

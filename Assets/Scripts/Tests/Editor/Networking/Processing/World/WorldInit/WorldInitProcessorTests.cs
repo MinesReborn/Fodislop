@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Kern.Core.Interfaces;
 using Kern.Infrastructure.Audio;
+using Kern.Core.Models;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Connection;
 using MinesServer.Networking.Server.Packets.Information;
@@ -217,7 +218,7 @@ public class WorldInitProcessorTests
             ClearAllBuildingsCalled = true;
         }
 
-        public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan) { }
+        public void AddOrUpdateBuilding(ushort x, ushort y, BuildingType buildingType, byte variant, byte linkedClan, ItemEffect? effect) { }
         public void RemoveBuilding(ushort x, ushort y) { }
     }
 
@@ -250,9 +251,13 @@ public class WorldInitProcessorTests
         public Direction LastDirection => Direction.Down;
         public bool IgnoreCollision { get; set; }
         public bool AutoDig { get; set; }
+        public bool FriendlyFire { get; set; }
+        public bool MovementAssist { get; set; }
         public event Action<Vector2Int, Vector2Int>? OnPlayerMoved { add { } remove { } }
         public event Action? OnPlayerTeleported { add { } remove { } }
         public event Action<bool>? OnAutoDigChanged { add { } remove { } }
+        public event Action<bool>? OnFriendlyFireChanged { add { } remove { } }
+        public event Action<bool>? OnMovementAssistChanged { add { } remove { } }
 
         public void UpdateServerPosition(Vector2Int position, bool teleport = false, Direction? rotation = null)
         {
@@ -266,7 +271,7 @@ public class WorldInitProcessorTests
             HasServerPosition = false;
         }
 
-        public void ConfirmDigAction(ushort x, ushort y) { }
+        public void ConfirmDigAction() { }
         public bool TryGetDigDirection(ushort x, ushort y, out Direction direction)
         {
             direction = default;

@@ -35,7 +35,7 @@ internal static class KernShapes
             w = Mathf.Max(w, 2f * g.Pixel);
         }
 
-        float e = Mathf.Max(1f, g.Pixel);   // толщина рамки на экране
+        float e = 3f * Mathf.Max(1f, g.Pixel);   // порог ширины уголка (3 px на экране): толще — рисуется
         if (t > 0 && w > e && s.TickColor.a > 0)
         {
             p.fillColor = s.TickColor;
@@ -56,19 +56,28 @@ internal static class KernShapes
             FillRect(p, g, r.xMin + 1, r.yMin + 1, r.width - n - 1, 1);
         }
 
-        // Рамка: верх до среза, правый край от среза, низ, левый край; диагональ среза — линией той же толщины
+        // Рамка 1 px цвета шва (--panel-edge); диагональ среза — той же линией
+        float frame = Mathf.Max(1f, g.Pixel);
         p.fillColor = s.Edge;
-        FillRect(p, g, r.xMin, r.yMin, r.width - n, 1);
-        FillRect(p, g, r.xMax - 1, r.yMin + n, 1, r.height - n);
-        FillRect(p, g, r.xMin, r.yMax - 1, r.width, 1);
-        FillRect(p, g, r.xMin, r.yMin, 1, r.height);
+        FillRect(p, g, r.xMin, r.yMin, r.width - n, frame);                          // верх
+        FillRect(p, g, r.xMin, r.yMax - frame, r.width, frame);                      // низ
+        FillRect(p, g, r.xMin, r.yMin + frame, frame, r.height - 2 * frame);         // лево
+        FillRect(p, g, r.xMax - frame, r.yMin + n, frame, r.height - n - frame);     // право
+
         float line = Mathf.Max(1f, g.Pixel);
-        p.strokeColor = s.Edge;
-        p.lineWidth = 1.4f * line;
+        Vector2 diagA = new Vector2(r.xMax - n, r.yMin);
+        Vector2 diagB = new Vector2(r.xMax, r.yMin + n);
+        float ox = -0.70710678f * frame;
+        float oy = 0.70710678f * frame;
+
+        p.fillColor = s.Edge;
         p.BeginPath();
-        p.MoveTo(new Vector2(r.xMax - n, r.yMin + (line * .5f)));
-        p.LineTo(new Vector2(r.xMax - (line * .5f), r.yMin + n));
-        p.Stroke();
+        p.MoveTo(diagA);
+        p.LineTo(diagB);
+        p.LineTo(diagB + new Vector2(ox, oy));
+        p.LineTo(diagA + new Vector2(ox, oy));
+        p.ClosePath();
+        p.Fill();
     }
 
     // Рамка элемента (USS border) по пикселям экрана: UI Toolkit рисует её в долях пикселя, и при масштабе 0.667
@@ -182,24 +191,55 @@ internal static class KernShapes
 
     }
 
-    // Пунктир по нижнему краю (border-bottom: 1px dashed): штрих dash, просвет gap
+    // Пунктир по нижнему краю (border-bottom: 1px dashed): штрих dash, просвет gap.
+    // Считается в пикселях экрана целыми периодами: у дробного масштаба независимый
+    // снап каждого штриха давал неровные просветы — целые периоды выравнивают их
     public static void DashedBottom(Painter2D p, Rect r, float dash, float gap, Color color, KernPixelGrid g)
     {
-        p.fillColor = color;
-        for (float x = r.xMin; x < r.xMax; x += dash + gap)
-        {
-            FillRect(p, g, x, r.yMax - 1, Mathf.Min(dash, r.xMax - x), 1);
-        }
+        float x0d = Mathf.Round((g.Origin.x + r.xMin) * g.Scale);
+        float x1d = Mathf.Round((g.Origin.x + r.xMax) * g.Scale);
+        float widthDev = Mathf.Max(1f, x1d - x0d);
+        float periodRaw = (dash + gap) * g.Scale;
+        int count = Mathf.Max(1, Mathf.RoundToInt(widthDev / periodRaw));
+        int periodDev = Mathf.Max(2, Mathf.RoundToInt(periodRaw));
+        int dashDev = Mathf.Max(1, Mathf.RoundToInt(periodDev * (dash / (dash + gap))));
 
+        p.fillColor = color;
+        int dashCount = Mathf.CeilToInt(widthDev / periodDev);
+        for (int i = 0; i < dashCount; i++)
+        {
+            float xDev = x0d + i * periodDev;
+            float x = xDev / g.Scale - g.Origin.x;
+            // Последний штрих обрезается по краю строки: пунктир доходит до конца
+            float wDev = Mathf.Min(dashDev, x1d - xDev);
+            float w = wDev / g.Scale;
+            FillRect(p, g, x, r.yMax - 1, w, 1);
+        }
     }
 
-    // Вертикальный пунктир по левому краю (repeating-linear-gradient: прозрачно gap, цвет dash)
+    // Вертикальный пунктир по левому краю (repeating-linear-gradient: прозрачно gap, цвет dash) —
+    // целые периоды в пикселях экрана, как DashedBottom; последний штрих — до конца
     public static void DashedLeft(Painter2D p, Rect r, float dash, float gap, Color color, KernPixelGrid g)
     {
+        float y0d = Mathf.Round((g.Origin.y + r.yMin) * g.Scale);
+        float y1d = Mathf.Round((g.Origin.y + r.yMax) * g.Scale);
+        float heightDev = Mathf.Max(1f, y1d - y0d);
+        float periodRaw = (dash + gap) * g.Scale;
+        int count = Mathf.Max(1, Mathf.RoundToInt(heightDev / periodRaw));
+        int periodDev = Mathf.Max(2, Mathf.RoundToInt(periodRaw));
+        int dashDev = Mathf.Max(1, Mathf.RoundToInt(periodDev * (dash / (dash + gap))));
+        int gapDev = Mathf.Max(1, Mathf.RoundToInt(gap * g.Scale));
+
         p.fillColor = color;
-        for (float y = r.yMin + gap; y < r.yMax; y += dash + gap)
+        int dashCount = Mathf.CeilToInt(heightDev / periodDev);
+        for (int i = 0; i < dashCount; i++)
         {
-            FillRect(p, g, r.xMin, y, 1, Mathf.Min(dash, r.yMax - y));
+            float yDev = y0d + gapDev + i * periodDev;
+            float y = yDev / g.Scale - g.Origin.y;
+            // Последний штрих обрезается по краю: пунктир доходит до конца
+            float hDev = Mathf.Min(dashDev, y1d - yDev);
+            float h = hDev / g.Scale;
+            FillRect(p, g, r.xMin, y, 1, h);
         }
 
     }

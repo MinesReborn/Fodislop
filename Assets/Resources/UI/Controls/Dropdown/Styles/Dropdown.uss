@@ -1,0 +1,72 @@
+/* Выпадающий список — попап-меню DropdownField. Меню строит GenericDropdownMenu:
+   корень и пункты несут семейство классов unity-base-dropdown (__container-outer,
+   __container-inner, __item, __content...), собранные конкатенацией в рантайме.
+   unity-theme://default рисует меню светлым (белое на белом поверх Kern), поэтому
+   палитра перекрывается здесь: фон — непрозрачный корпус панели, пункты — bone,
+   наведение — plate-hover. Импорт идёт после unity-theme в KernTheme.tss — при
+   равной специфичности побеждает позднее правило. Селекторы unity-base-popup-field
+   оставлены для совместимости со старыми версиями Unity. */
+
+.unity-base-dropdown__container-outer,
+.unity-base-popup-field__menu {
+    margin: 0;
+    padding: 0;
+    border-width: 1px;
+    border-radius: 0;
+    border-color: var(--seam-strong);
+    background-color: var(--graphite-solid);
+}
+
+.unity-base-dropdown__container-inner {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* Список пунктов — ScrollView дефолтной темы рисует собственный белый фон
+   поверх перекрашенного контейнера: делаем прозрачным, тон скина держит
+   container-outer. */
+.unity-base-dropdown .unity-scroll-view,
+.unity-base-dropdown .unity-scroll-view__content-viewport,
+.unity-base-dropdown .unity-list-view {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.unity-base-dropdown__item,
+.unity-base-popup-field__item {
+    height: 40px;
+    margin: 0;
+    padding: 0 var(--sp-6);
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--bone);
+    -unity-font-definition: var(--face-text);
+    font-size: var(--t-body);
+    -unity-text-align: middle-left;
+    letter-spacing: 1px;
+    transition-property: background-color, color;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease);
+}
+
+.unity-base-dropdown__item:hover,
+.unity-base-popup-field__item:hover {
+    background-color: var(--plate-hover);
+    color: var(--bone);
+}
+
+.unity-base-dropdown__item--selected,
+.unity-base-popup-field__item--selected {
+    background-color: var(--plate);
+    border-left-width: 2px;
+    border-left-color: var(--signal);
+}
+
+.unity-base-dropdown__item--selected:hover,
+.unity-base-popup-field__item--selected:hover {
+    background-color: var(--plate-hover);
+}
+
+.unity-base-dropdown__content {
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--bone);
+}

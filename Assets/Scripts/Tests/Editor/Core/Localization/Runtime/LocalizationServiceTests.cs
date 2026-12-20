@@ -98,6 +98,7 @@ public class LocalizationServiceTests
     private sealed class StubClientConfigManager : IClientConfigManager
     {
         public ClientConfig Config { get; } = new();
+        public event Action? Changed { add { } remove { } }
         public string ConfigFilePath => string.Empty;
         public GraphicsPreset SelectedGraphicsPreset => GraphicsPreset.Classic;
         public void EnsureInitialized() { }

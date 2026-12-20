@@ -16,17 +16,12 @@ public sealed class TextureDeliveryCatalogData
     /// <summary>Textures shipped as client-owned content, such as UI, item icons and the surface scene.</summary>
     public IReadOnlyDictionary<string, string> Embedded { get; }
 
-    /// <summary>Local world textures used by DummyConnection; online worlds use their server asset manifest.</summary>
-    public IReadOnlyDictionary<string, string> DummyWorld { get; }
-
     internal TextureDeliveryCatalogData(
         IDictionary<string, string> all,
-        IDictionary<string, string> embedded,
-        IDictionary<string, string> dummyWorld)
+        IDictionary<string, string> embedded)
     {
         All = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(all, StringComparer.Ordinal));
         Embedded = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(embedded, StringComparer.Ordinal));
-        DummyWorld = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(dummyWorld, StringComparer.Ordinal));
     }
 }
 
@@ -35,7 +30,6 @@ public static class TextureDeliveryCatalog
 {
     public const string AssetPath = "Assets/Settings/Build/Textures/TextureDeliveryCatalog.json";
     private const string EmbeddedGroup = "Embedded";
-    private const string DummyWorldGroup = "DummyWorld";
 
     [Serializable]
     private sealed class Document
@@ -61,7 +55,6 @@ public static class TextureDeliveryCatalog
         }
         var all = new Dictionary<string, string>(StringComparer.Ordinal);
         var embedded = new Dictionary<string, string>(StringComparer.Ordinal);
-        var dummyWorld = new Dictionary<string, string>(StringComparer.Ordinal);
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Entry entry in document.Entries)
@@ -84,20 +77,19 @@ public static class TextureDeliveryCatalog
             Dictionary<string, string> group = entry.Delivery switch
             {
                 EmbeddedGroup => embedded,
-                DummyWorldGroup => dummyWorld,
                 _ => throw new InvalidDataException(
                     $"Texture delivery catalog has an unknown group '{entry.Delivery}' for '{entry.Source}'."),
             };
             group.Add(entry.Source, entry.Published);
         }
 
-        if (embedded.Count == 0 || dummyWorld.Count == 0)
+        if (embedded.Count == 0)
         {
             throw new InvalidDataException(
-                $"Texture delivery catalog must contain both Embedded and DummyWorld assets: {path}");
+                $"Texture delivery catalog must contain Embedded assets: {path}");
         }
 
-        return new TextureDeliveryCatalogData(all, embedded, dummyWorld);
+        return new TextureDeliveryCatalogData(all, embedded);
     }
 
     public static bool IsRelativeAssetPath(string path)

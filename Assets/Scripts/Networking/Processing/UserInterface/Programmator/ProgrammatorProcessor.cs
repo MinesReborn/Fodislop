@@ -87,7 +87,6 @@ public sealed class ProgrammatorProcessor : IStartable, IDisposable
     // Кнопка «Программы» в HUD и «К списку» в редакторе (G7-C): источник списка
     // — сервер. Ответ сервера — OpenProgrammatorPacket (грид открывается по
     // OpenRequested), выбор программы ходит ElementClickPacket'ом openprog:{i}.
-    // DummyConnection отвечает тем же пакетом — путь един для сети и оффлайна.
     public void RequestProgramList() => _networkService.Send(new OpenProgramListClickPacket());
 
     public void QueryMemory(IReadOnlyList<string> variables, ushort arrayStart, ushort arrayStop) =>

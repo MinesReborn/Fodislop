@@ -6,6 +6,7 @@ using MinesServer.Networking.Server.Packets.Utilities;
 
 using Kern.Networking.Gateways;
 
+
 namespace Kern.Networking.Processing;
 
 public sealed class WindowPacketProcessor :

@@ -75,6 +75,12 @@ internal sealed class MinimapView : IDisposable
         // в серверную клетку относительно центра (робота) делает контроллер.
         image.RegisterCallback<ClickEvent>(evt =>
         {
+            // Правая кнопка по миникарте робота не ведёт (как ЛКМ по миру — только левая).
+            if (evt.button != 0)
+            {
+                return;
+            }
+
             Rect bound = image.worldBound;
             if (bound.width <= 0f || bound.height <= 0f)
             {

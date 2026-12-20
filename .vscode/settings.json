@@ -99,7 +99,7 @@
   "csharp.semanticHighlighting.enabled": true,
   "csharp.format.enable": true,
   "dotnet.backgroundAnalysis.analyzerDiagnosticsScope": "openFiles",
-  "dotnet.defaultSolution": "Fodislop.slnx",
+  "dotnet.defaultSolution": "Kern.slnx",
   "csharp.analyzerDiagnosticScope": "openFiles",
   "csharp.enableImportCompletion": true,
   "csharp.enableEditorConfigSupport": true,

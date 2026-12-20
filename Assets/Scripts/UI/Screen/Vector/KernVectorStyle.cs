@@ -32,10 +32,27 @@ internal sealed class KernVectorStyle
 
     public bool ShapeEnabled { get; set; }
     public Color? ShapeColor { get; set; }
+
+    // Подводка (белый/цветной спад слева направо, вкладки): цвет задаётся USS
+    // с альфой из макета, печётся KernVector запечёнными sRGB-пикселями.
+    public Color? SheenColor { get; set; }
+    public float SheenLength { get; set; } = 100f;
+
+    // Плавный тон формы: между ShapeColor (цель из USS) и ShapeColorShown
+    // (отрисованный) живёт твин --dur-fast — см. KernVector.TweenShapeColor.
+    public Color ShapeColorShown { get; set; }
+    public bool ShapeColorShownValid { get; set; }
+    public Color ShapeTweenFrom { get; set; }
+    public double ShapeTweenStarted { get; set; }
+    public IVisualElementScheduledItem? ShapeTween { get; set; }
     public Color ShapeBorderColor { get; set; }
     public float ShapeBorderWidth { get; set; }
     public float ShapeNotch { get; set; } = 8f;
     public bool ShapeBottomRight { get; set; }
+
+    // Указатель на элементе / кнопка нажата: заливка пакета уступает USS :hover/:active
+    public bool PointerOver { get; set; }
+    public bool PointerDownNow { get; set; }
 
     public Color? QuantColor { get; set; }
     public float QuantCell { get; set; } = 6f;

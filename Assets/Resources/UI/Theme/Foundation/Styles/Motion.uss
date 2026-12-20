@@ -1,0 +1,30 @@
+/* Плавный тон — файл, на который ссылается комментарий в Button.uss (motion.css
+   макета): ховер и нажатие перетекают за --dur-fast по --ease вместо
+   мгновенного переключения. Только цвет, рамка и текст: геометрия не
+   анимируется — волосяные рамки 1 px остаются пиксель-точными. Ползунки
+   (.packet-slider) и ячейки сеток программатора (.programmator-cell,
+   .prog-joy-item) намеренно не включены: там отклик должен быть мгновенным. */
+
+/* Все кнопки движка разом: .btn и варианты, .btn--primary, .keycap, .rail-btn,
+   .seg__btn, .seg-tab, .settings-tab, .pause-btn*, .packet-button*,
+   .prog-*-btn, .icon-btn, .sys-btn, .chat-color-btn, .toggle и прочие. */
+.unity-button,
+/* Некнопочные интерактивные строки и элементы: */
+.chat-line--clickable,
+.chat-list-row,
+.chat-peek,
+.inv-expand,
+.kmenu-item,
+.link,
+.map-pin,
+.map-tool,
+.packet-window-action,
+.prog-list-row,
+.prog-palette-item,
+/* Поле-список и переключатель: */
+.select > .unity-base-popup-field__input,
+.switch > .unity-toggle__input {
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease);
+}

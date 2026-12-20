@@ -89,8 +89,15 @@ public class Tooltip
 
         element.RegisterCallback<MouseEnterEvent>(evt =>
         {
-            var screenPos = evt.mousePosition;
-            tooltip.Show(textProvider(), screenPos);
+            // Пустой текст — подсказки нет: скрываем, а не рисуем пустую панель.
+            var text = textProvider();
+            if (string.IsNullOrEmpty(text))
+            {
+                tooltip.Hide();
+                return;
+            }
+
+            tooltip.Show(text, evt.mousePosition);
         });
 
         element.RegisterCallback<MouseMoveEvent>(evt =>

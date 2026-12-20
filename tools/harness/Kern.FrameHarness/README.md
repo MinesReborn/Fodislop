@@ -77,7 +77,7 @@ Postprocessing включён для явно зарегистрированно
 проверяют bloom/vignette/eigengrau при авторских intensities; отдельное окно
 отключает весь URP postprocessing при нулевых custom effects. Frame stamps
 проверяют, что необходимые scene/display production passes действительно записаны.
-См. docs/architecture/POSTPROCESS_BENCHMARK.html.
+Ссылка на старый бенчмарк-отчёт (docs/architecture/POSTPROCESS_BENCHMARK.html) удалена вместе со старой документацией; покрытие и GPU timings — вывод самого harness.
 
 Аллокации выводятся отдельно по steady/cold/reanchor: среднее B/frame,
 p50/p95/p99/max в байтах и decimal MB/s для полной выборки. `gcAllocBytes`

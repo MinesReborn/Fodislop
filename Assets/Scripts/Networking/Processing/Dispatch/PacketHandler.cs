@@ -21,7 +21,7 @@ using VContainer.Unity;
 
 namespace Kern.Networking.Processing;
 
-// Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): подписка на пакеты при
+// Чистый сервис контейнера (docs/ARCHITECTURE.md): подписка на пакеты при
 // старте scope, отписка при его уничтожении.
 public sealed class PacketHandler : IStartable, IDisposable
 {
@@ -171,6 +171,7 @@ public sealed class PacketHandler : IStartable, IDisposable
         On<MaxDepthPacket>(_playerStats.Process);
 
         On<AutoMineStatePacket>(_playerInfo.Process);
+        On<FriendlyFireStatePacket>(_playerInfo.Process);
         On<SkillProgressPacket>(_playerStats.Process);
         On<TeleportPacket>(_playerInfo.Process);
         On<ChatMessageListPacket>(_chat.Process);

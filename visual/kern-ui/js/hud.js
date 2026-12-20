@@ -192,7 +192,7 @@
     const rows = [...CHANNELS.map(([tag, name]) => [tag, `${tag} – ${name}`, last(chat[tag]), chanUnread[tag]]), ['PM', 'Личные', pmLast, pmUnread]];
     $('chatList').innerHTML = rows.map(([tag, name, m, n]) => `<li><button type="button" data-chan="${tag}" class="${tag === state.channel ? 'is-on' : ''}"><b>${name}</b>${n ? `<i>${n}</i>` : ''}<span>${m ? `${esc(m.nick)}: ${esc(m.text)}` : 'Сообщений нет'}</span></button></li>`).join('');
   }
-  const showChatList = on => { $('chatList').hidden = !on; $('chatListBtn').setAttribute('aria-expanded', String(on)); if (on) renderChatList(); };
+  const showChatList = on => { if (on) { $('chatColorPop').hidden = true; $('chatColorBtn').setAttribute('aria-expanded', 'false'); } $('chatList').hidden = !on; $('chatListBtn').setAttribute('aria-expanded', String(on)); if (on) renderChatList(); };
   const nickLink = (nick, c) => `<b class="nick-link" data-nick="${esc(nick)}" style="color:${c}">${esc(nick)}</b>`;
   const esc = s => s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
   function renderChat() {
@@ -226,12 +226,42 @@
     state.chat = mode;
     $('hud').dataset.chat = mode;
     press($('touchChat'), mode === 1);
-    if (mode === 1) setTimeout(() => $('chatInput').focus(), 0); else $('chatInput').blur();
+    if (mode === 1) setTimeout(() => $('chatInput').focus(), 0); else {
+      $('chatInput').blur();
+      // Свернули чат — поповеры закрываются (как ClosePopups в клиенте)
+      $('chatColorPop').hidden = true;
+      $('chatColorBtn').setAttribute('aria-expanded', 'false');
+    }
   }
   $('chatPeek').onclick = () => setChat(1);
   $('chatListBtn').onclick = () => showChatList($('chatList').hidden);
   $('chatList').onclick = e => { const b = e.target.closest('[data-chan]'); if (!b) return; state.channel = b.dataset.chan; if (state.channel === 'PM') state.pm = null; showChatList(false); renderChat(); };
   $('chatClose').onclick = () => setChat(0);
+
+  // ── Цвет сообщений: палитра сервера (Account.ChatColor), выбор красит ник и текст ──
+  // В игре выбор шлёт ChangeChatColorPacket; превью показывает, как ляжет строка в ленту
+  const CHAT_COLORS = [
+    { code: 0, hex: '#ffb2b2', name: 'Светло-розовый' }, { code: 2, hex: '#ffe0b2', name: 'Светло-песочный' },
+    { code: 5, hex: '#badb9a', name: 'Светло-салатовый' }, { code: 7, hex: '#9adba0', name: 'Нежно-зелёный' },
+    { code: 8, hex: '#b2ffd1', name: 'Морозная мята' }, { code: 9, hex: '#9adbc8', name: 'Бирюзовый' },
+    { code: 10, hex: '#b2ffff', name: 'Ледяной голубой' }, { code: 11, hex: '#9ac8db', name: 'Небесно-голубой' },
+    { code: 12, hex: '#b2d1ff', name: 'Лавандовый' }, { code: 14, hex: '#c2b2ff', name: 'Лиловый' },
+    { code: 16, hex: '#f0b2ff', name: 'Розовая фуксия' }, { code: 18, hex: '#ffb2e0', name: 'Розово-лавандовый' },
+  ];
+  let chatColor = null; // null — цвет ещё не выбирали (сервер умолчанию знает сам)
+  function renderChatColors() {
+    $('chatColorGrid').innerHTML = CHAT_COLORS.map(c =>
+      `<button type="button" class="chat-color-swatch${chatColor === c ? ' is-on' : ''}" title="${esc(c.name)}" data-code="${c.code}"><i style="background:${c.hex}"></i></button>`).join('');
+    const p = $('chatColorPreview');
+    if (chatColor) { p.hidden = false; p.innerHTML = `${nickLink('Шахтёр', chatColor.hex)}: <span style="color:${chatColor.hex}">${esc('Привет из чата!')}</span>`; }
+    else p.hidden = true;
+  }
+  $('chatColorBtn').onclick = () => { const on = $('chatColorPop').hidden; if (on) showChatList(false); $('chatColorPop').hidden = !on; $('chatColorBtn').setAttribute('aria-expanded', String(on)); if (on) renderChatColors(); };
+  $('chatColorGrid').onclick = e => {
+    const b = e.target.closest('[data-code]'); if (!b) return;
+    chatColor = CHAT_COLORS.find(c => c.code === Number(b.dataset.code));
+    renderChatColors();
+  };
   document.querySelectorAll('.chat-tab').forEach(b => b.onclick = () => { state.channel = b.dataset.tag; if (b.dataset.tag === 'PM') state.pm = null; renderChat(); });
   $('chatLog').addEventListener('click', e => {
     const th = e.target.closest('[data-pm]'); if (th) { state.pm = th.dataset.pm; renderChat(); return; }

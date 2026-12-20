@@ -141,8 +141,10 @@ public sealed class ProgrammatorGrid : IDisposable
 
             if (!_isOpen)
             {
+                // P в другом текстовом поле HUD (имя метки карты) — печать, не запрос списка.
                 if (Keyboard.current.pKey.wasPressedThisFrame &&
                     !_uiInput.IsChatFocused &&
+                    !_uiInput.IsTextInputFocused &&
                     !_uiInput.IsPauseMenuOpen)
                 {
                     _protocol.RequestProgramList();

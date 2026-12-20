@@ -2,13 +2,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using Kern.Core;
 using Kern.Core.Interfaces;
 using Kern.Core.Localization;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using Kern.UI.Sound;
 
 namespace Kern.UI.Settings;
 
@@ -23,6 +23,7 @@ internal sealed class SettingsControlsPage
     private readonly ICollection<Action> _refreshers;
     private readonly ILocalizationService _loc;
     private readonly Action<bool> _setCapturing;
+    private readonly UISoundPlayer _uiSound;
 
     private readonly List<(KeyAction Action, Button Key)> _keys = new();
     private VisualElement? _page;
@@ -35,13 +36,15 @@ internal sealed class SettingsControlsPage
         IClientConfigManager config,
         ICollection<Action> refreshers,
         ILocalizationService loc,
-        Action<bool> setCapturing)
+        Action<bool> setCapturing,
+        UISoundPlayer uiSound)
     {
         _doc = doc;
         _config = config;
         _refreshers = refreshers;
         _loc = loc;
         _setCapturing = setCapturing;
+        _uiSound = uiSound;
     }
 
     public void Build(VisualElement page)
@@ -51,12 +54,6 @@ internal sealed class SettingsControlsPage
         {
             page.Add(KeyRowElement(row));
         }
-
-        page.Add(SettingsFields.Switch(
-            _loc.Get("settings.controls.movement_assist"),
-            () => _config.Config.Interface.MovementAssist,
-            value => _config.UpdateSection(config => config.Interface, settings => settings.MovementAssist = value),
-            _refreshers));
 
         foreach (KeyRow row in SettingsKeyActions.Actions)
         {
@@ -132,16 +129,8 @@ internal sealed class SettingsControlsPage
             _loc);
     }
 
-    // Имя клавиши для показа: стрелки — значками, «LeftShift» — «Left Shift», не назначена — словом
-    private string FormatKey(string keyName) => keyName switch
-    {
-        "None" => _loc.Get("settings.controls.unassigned"),
-        "UpArrow" => "↑",
-        "DownArrow" => "↓",
-        "LeftArrow" => "←",
-        "RightArrow" => "→",
-        _ => Regex.Replace(keyName, @"\B[A-Z]", " $0"),
-    };
+    // Имя клавиши для показа — общий форматтер (настройки и бейджи HUD)
+    private string FormatKey(string keyName) => SettingsKeyActions.Format(_loc, keyName);
 
     private void BeginCapture(KeyAction action, Button key)
     {
@@ -202,6 +191,10 @@ internal sealed class SettingsControlsPage
         {
             if (control.wasPressedThisFrame)
             {
+                // Нажатие клавиши в режиме перехвата — печать (type_01); звук
+                // на само нажатие: и успешная привязка, и зарезервированная
+                // клавиша дают отклик.
+                _uiSound.PlayType();
                 AssignKey(control.keyCode);
                 return;
             }

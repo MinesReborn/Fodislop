@@ -13,7 +13,7 @@ internal static class PauseMenuMainPage
         ILocalizationService loc,
         Action onResume,
         Action onOpenSettings,
-        Action onOpenHotkeys,
+        Action onResetAuth,
         Action onExitToMainMenu)
     {
         var resumeButton = menuTree.Q<Button>("ResumeButton") ??
@@ -26,10 +26,10 @@ internal static class PauseMenuMainPage
         settingsButton.clicked += onOpenSettings;
         settingsButton.text = loc.Get("pause.settings");
 
-        var hotkeysButton = menuTree.Q<Button>("HotkeysButton") ??
-            throw new InvalidOperationException("[PauseMenu] HotkeysButton is missing from PauseMenu.uxml.");
-        hotkeysButton.clicked += onOpenHotkeys;
-        hotkeysButton.text = loc.Get("pause.hotkeys");
+        var resetAuthButton = menuTree.Q<Button>("ResetAuthButton") ??
+            throw new InvalidOperationException("[PauseMenu] ResetAuthButton is missing from PauseMenu.uxml.");
+        resetAuthButton.clicked += onResetAuth;
+        resetAuthButton.text = loc.Get("pause.reset_auth");
 
         var mainMenuButton = menuTree.Q<Button>("MainMenuButton") ??
             throw new InvalidOperationException("[PauseMenu] MainMenuButton is missing from PauseMenu.uxml.");

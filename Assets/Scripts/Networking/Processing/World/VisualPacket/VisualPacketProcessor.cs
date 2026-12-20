@@ -20,9 +20,16 @@ public sealed class VisualPacketProcessor : IPacketProcessor<VisualPacket>
 
     public void Process(VisualPacket packet)
     {
-        if (packet.EffectType == VisualEffect.Bz)
+        // Подтверждением копания служит сам факт Bz от своего бота: сервер
+        // отвечает эффектом на каждую принятую попытку, но клетку эффекта
+        // вычисляет как «клетку перед собой» по своей позиции и направлению,
+        // которые при активном движении расходятся с клиентским предсказанием.
+        // Сравнение по клетке оставляло ожидание висеть навсегда. Bz чужих
+        // роботов подтверждением не является.
+        if (packet.EffectType == VisualEffect.Bz &&
+            _localPlayer.Current is { } local && local.BotId == packet.TargetBotId)
         {
-            _localPlayer.Current?.ConfirmDigAction(packet.X, packet.Y);
+            local.ConfirmDigAction();
         }
 
         _visualService.PlayEffect(packet);

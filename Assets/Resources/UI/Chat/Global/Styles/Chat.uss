@@ -216,6 +216,8 @@
 
 .chat-form {
     flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
     padding: 8px 12px 10px;
     border-top-width: 1px;
     border-color: var(--seam);
@@ -223,6 +225,7 @@
 
 /* Поле ввода чата (и «сказать рядом»): лунка, в фокусе — сигнал слева */
 .chat-input {
+    flex-grow: 1;
     height: 34px;
     margin: 0;
     padding: 0;
@@ -326,6 +329,113 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* ── Цвет сообщений: кнопка у поля ввода и поповер со свотчами ── */
+/* Кнопка — в ряду ввода справа; размеры и ховер — как у кнопок шапки */
+.chat-color-btn {
+    width: var(--row);
+    height: 34px;
+    margin: 0 0 0 8px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.chat-color-btn > .ico {
+    width: 20px;
+    height: 20px;
+}
+
+.chat-color-btn:hover {
+    background-color: var(--plate-hover);
+}
+
+.chat-color-btn:hover > .ico {
+    -unity-background-image-tint-color: var(--bone);
+}
+
+/* Поповер: поверх ленты, над строкой ввода (высота формы ≈ 53 px + зазор).
+   Отступ 1 px — внутри рамки колонки: абсолютные отступы считаются от внешнего края */
+.chat-color-pop {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 56px;
+    padding: 10px 12px 12px;
+    border-width: 1px;
+    border-color: var(--seam-strong);
+    background-color: var(--graphite-solid);
+}
+
+.chat-color-pop__title {
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: var(--t-4);
+    -unity-font-style: bold;
+    color: var(--mist);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Сетка свотчей: зазоры — маргины кнопок, не внутренние поля (паттерн .map-mark-colors) */
+.chat-color-pop__grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+/* Свотч: цвет — фон самой кнопки (класс .chat-color--cN), зазор между кнопками —
+   маргин; выбор — костяная рамка (как .map-mark-color.is-selected у меток карты).
+   Геометрия — во всех состояниях: сброс .chat-column Button:hover/:active/:focus
+   (margin: 0) иначе сдвигал кнопку при наведении */
+.chat-color-pop .chat-color-swatch,
+.chat-color-pop .chat-color-swatch:hover,
+.chat-color-pop .chat-color-swatch:active,
+.chat-color-pop .chat-color-swatch:focus {
+    width: 24px;
+    height: 24px;
+    margin: 0 8px 6px 0;
+    padding: 0;
+    border-width: 2px;
+    border-radius: 0;
+    border-color: transparent;
+}
+
+/* Прозрачный фон — только в покое: hover-правило с фоном здесь же затирало бы
+   класс цвета .chat-color--cN (оно выше по специфичности и стоит раньше в файле) */
+.chat-color-pop .chat-color-swatch {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.chat-color-swatch.is-on {
+    border-color: var(--bone);
+}
+
+/* Палитра пикера — зеркало ChatColorPalette (на сервере ProtocolChat.ChatColor):
+   правка цвета — и здесь, и в C# (USS-токены из кода не читаются) */
+.chat-color-pop .chat-color--c0 { background-color: rgb(255, 178, 178); }
+.chat-color-pop .chat-color--c2 { background-color: rgb(255, 224, 178); }
+.chat-color-pop .chat-color--c5 { background-color: rgb(186, 219, 154); }
+.chat-color-pop .chat-color--c7 { background-color: rgb(154, 219, 160); }
+.chat-color-pop .chat-color--c8 { background-color: rgb(178, 255, 209); }
+.chat-color-pop .chat-color--c9 { background-color: rgb(154, 219, 200); }
+.chat-color-pop .chat-color--c10 { background-color: rgb(178, 255, 255); }
+.chat-color-pop .chat-color--c11 { background-color: rgb(154, 200, 219); }
+.chat-color-pop .chat-color--c12 { background-color: rgb(178, 209, 255); }
+.chat-color-pop .chat-color--c14 { background-color: rgb(194, 178, 255); }
+.chat-color-pop .chat-color--c16 { background-color: rgb(240, 178, 255); }
+.chat-color-pop .chat-color--c18 { background-color: rgb(255, 178, 224); }
+
+/* Превью: строка «Ник: текст» в выбранном цвете — как ляжет в ленту */
+.chat-color-pop__preview {
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border-width: 1px;
+    border-color: var(--seam);
+    background-color: var(--well);
+    font-size: var(--t-4);
+    color: var(--bone);
+    white-space: normal;
 }
 
 /* ── Локальный чат («сказать рядом», клавиша T): строка по центру ── */

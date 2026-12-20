@@ -1,9 +1,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
-using System.IO;
-using Kern.World;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -152,74 +149,4 @@ public sealed class AnimationContainerDecoderTests
             UnityEngine.Object.DestroyImmediate(texture);
         }
     }
-
-    [Test]
-    public void DecodeAnimationSprites_ActualPngCell_SuccessfullyDecodes()
-    {
-        string cellPath = Path.Combine(Application.dataPath, "Textures/Server/Cells/Structures/Storage/Box.png");
-        if (!File.Exists(cellPath))
-        {
-            Assert.Ignore($"Asset not found at {cellPath}");
-        }
-
-        byte[] bytes = File.ReadAllBytes(cellPath);
-        var result = AssetCacheDecoder.DecodeAnimationSprites(bytes, "Cells/Box");
-
-        Assert.That(result.Sprites, Is.Not.Null);
-        Assert.That(result.Sprites.Length, Is.EqualTo(4));
-        Assert.That(result.FrameHeight, Is.EqualTo(32));
-        Assert.That(result.FrameCount, Is.EqualTo(4));
-        Assert.That(result.FPS, Is.EqualTo(5f));
-        Assert.That(result.Atlas, Is.Not.Null);
-
-        UnityEngine.Object.DestroyImmediate(result.Atlas);
-    }
-
-    [Test]
-    public void DecodeAnimationSprites_ActualPngVisualEffect_SuccessfullyDecodes()
-    {
-        string visualEffectPath = Path.Combine(Application.dataPath, "Textures/Server/Visual/bz/bz.png");
-        if (!File.Exists(visualEffectPath))
-        {
-            Assert.Ignore($"Asset not found at {visualEffectPath}");
-        }
-
-        byte[] bytes = File.ReadAllBytes(visualEffectPath);
-        var result = AssetCacheDecoder.DecodeAnimationSprites(bytes, "Visual/Effects/bz");
-
-        Assert.That(result.Sprites, Is.Not.Null);
-        Assert.That(result.Sprites.Length, Is.EqualTo(15));
-        Assert.That(result.FrameEmission.Length, Is.EqualTo(15));
-        Assert.That(result.FrameEmission.Any(frame => frame.Radiance.maxColorComponent > 0f), Is.True);
-        Assert.That(result.FrameEmission.All(frame => float.IsFinite(frame.Centroid.x) && float.IsFinite(frame.Centroid.y)), Is.True);
-        Assert.That(result.FrameHeight, Is.EqualTo(64));
-        Assert.That(result.FrameCount, Is.EqualTo(15));
-        Assert.That(result.FPS, Is.EqualTo(30f));
-        Assert.That(result.Atlas, Is.Not.Null);
-
-        UnityEngine.Object.DestroyImmediate(result.Atlas);
-    }
-    [Test]
-    public void TextureFirstMiningDecode_PreservesEmissionMetadataBeforeDroppingCpuPixels()
-    {
-        string path = Path.Combine(Application.dataPath, "Textures/Server/Visual/bz/bz.png");
-        Assert.That(File.Exists(path), Is.True);
-        var result = AssetCacheDecoder.DecodeTexture(File.ReadAllBytes(path), "Visual/Effects/bz");
-        try
-        {
-            Assert.That(result.FrameEmission.Length, Is.EqualTo(15));
-            Assert.That(result.FrameEmission.Any(frame => frame.Radiance.maxColorComponent > 0f), Is.True);
-            Assert.That(result.FrameEmission.All(frame => Mathf.Abs(frame.Centroid.x) <= 0.5f &&
-                Mathf.Abs(frame.Centroid.y) <= 1f), Is.True);
-            if (Kern.AssetPipeline.Loading.RuntimeTextureFactory.SupportsTexture2DGPUCopy)
-            {
-                Assert.That(result.Texture!.isReadable, Is.False);
-            }
-        }
-        finally
-        {
-            UnityEngine.Object.DestroyImmediate(result.Texture);
-        }
-    }
-
 }

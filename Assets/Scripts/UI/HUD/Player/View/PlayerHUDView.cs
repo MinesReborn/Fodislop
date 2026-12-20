@@ -54,6 +54,8 @@ namespace Kern.UI.HUD
         private Kern.Core.Interfaces.IInputBlocker _inputBlocker = null!;
         [Inject]
         private Kern.Core.Interfaces.ILocalPlayerState _localPlayer = null!;
+        [Inject]
+        private Kern.Core.Interfaces.IClientConfigManager _clientConfig = null!;
         private PlayerHUDModeController? _modeController;
         private VisualElement? _hudContent;
         private TemplateContainer? _hudRoot;
@@ -390,11 +392,13 @@ namespace Kern.UI.HUD
 
             UILocalizer.Apply(tree, _loc);
 
-            // Квадратик у #ID NAME (знак клана) открывает окно умений робота:
-            // корневой клик с тегом «up», сервер открывает просмотр без действий
-            // здания UP. Сам знак клана остаётся картинкой; кланы — из консоли.
-            Button clanButton = tree.Q<Button>("ClanButton") ??
-                throw new InvalidOperationException("[PlayerHUD] ClanButton is missing from PlayerHUD.uxml.");
+            // Иконка клана у полоски здоровья (.clan-btn) открывает окно
+            // собственного клана: корневой клик с тегом «up», сервер открывает
+            // просмотр без действий здания UP. Список всех кланов («КЛАНЫ»,
+            // .sys-btn в верхнем ряду) — в PlayerHUDPopups.
+            Button clanButton = tree.Query<Button>("ClanButton")
+                .Where(button => button.classList.Contains("clan-btn"))
+                .First() ?? throw new InvalidOperationException("[PlayerHUD] Clan .clan-btn is missing from PlayerHUD.uxml.");
             clanButton.clicked += () => _networkService?.Send(
                 new ElementClickPacket(UpScreenRootTag, 0, Array.Empty<StringPairPacket>()));
             _clanIcon = tree.Q<VisualElement>("ClanIcon") ??
@@ -424,7 +428,7 @@ namespace Kern.UI.HUD
                 throw new InvalidOperationException("[PlayerHUD] SkillContainer is missing from PlayerHUD.uxml.");
             _skillGrid.Initialize(_skillContainer);
 
-            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _networkService);
+            _modeController = new PlayerHUDModeController(_localPlayer, _loc, _clientConfig, _networkService);
             _modeController.Initialize(tree, _tooltip!);
 
             // Кнопки чата в HUD нет: глобальный чат открывается по TAB
@@ -434,6 +438,7 @@ namespace Kern.UI.HUD
                 packet => _networkService?.SendAction(packet),
                 packet => _networkService?.Send(packet),
                 packet => _networkService?.Send(packet),
+                packet => _networkService?.Send(packet),
                 packet => _networkService?.Send(packet));
             _popups.Initialize(tree);
 
@@ -441,7 +446,7 @@ namespace Kern.UI.HUD
             _missionPanel = new PlayerHUDMissionPanel(_loc, _assetLoader, _webAssetLoader, _operations);
             _missionPanel.Initialize(tree);
 
-            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree);
+            _statsPresenter = new PlayerHUDStatsPresenter(_model, _basketView, tree, _tooltip);
 
             _depthOverlay = new PlayerHUDDepthOverlay(_model, _localPlayer);
             _depthOverlay.Initialize(tree);

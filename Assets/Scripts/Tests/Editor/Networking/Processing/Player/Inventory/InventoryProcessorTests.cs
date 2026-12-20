@@ -1,8 +1,9 @@
 #nullable enable
 
-using System.Collections;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Kern.Core.Interfaces;
+using Kern.Core.Models;
 using Kern.Game.Inventory;
 using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Inventory;
@@ -26,13 +27,15 @@ public class InventoryProcessorTests
     };
 
     private InventoryModel _model = null!;
+    private ItemPlacementState _placements = null!;
     private InventoryProcessor _processor = null!;
 
     [SetUp]
     public void SetUp()
     {
         _model = new InventoryModel();
-        _processor = new InventoryProcessor(_model, new StubItemCatalog(s_knownTypes));
+        _placements = new ItemPlacementState();
+        _processor = new InventoryProcessor(_model, _placements, new StubItemCatalog(s_knownTypes));
     }
 
     [Test]
@@ -116,15 +119,7 @@ public class InventoryProcessorTests
     {
         _model.ApplyFullSnapshot(new Dictionary<ItemType, long> { { ItemType.Rem, 1 } });
 
-        var packet = new SelectItemPacket(
-            ItemType.Rem,
-            "Super Pickaxe",
-            "Mines instantly",
-            0,
-            0,
-            0,
-            false,
-            new BitArray(8));
+        var packet = MetadataPacket(ItemType.Rem, "Super Pickaxe", "Mines instantly");
 
         _processor.Process(packet);
 
@@ -144,15 +139,7 @@ public class InventoryProcessorTests
         });
         _model.ApplyItemMetadata(ItemType.Battery, "Scanner", "Scans nearby objects");
 
-        _processor.Process(new SelectItemPacket(
-            ItemType.Rem,
-            "Super Pickaxe",
-            "Mines instantly",
-            0,
-            0,
-            0,
-            false,
-            new BitArray(8)));
+        _processor.Process(MetadataPacket(ItemType.Rem, "Super Pickaxe", "Mines instantly"));
 
         Assert.AreEqual("Super Pickaxe", _model.GetItem(ItemType.Rem)!.Name);
         Assert.AreEqual("Mines instantly", _model.GetItem(ItemType.Rem)!.Description);
@@ -163,15 +150,7 @@ public class InventoryProcessorTests
     [Test]
     public void Process_SelectItemPacket_IgnoresUnknownType()
     {
-        var packet = new SelectItemPacket(
-            ItemType.Nano,
-            "x",
-            "y",
-            0,
-            0,
-            0,
-            false,
-            new BitArray(8));
+        var packet = MetadataPacket(ItemType.Nano, "x", "y");
 
         Assert.DoesNotThrow(() => _processor.Process(packet));
         Assert.IsNull(_model.GetItem(ItemType.Nano));
@@ -199,7 +178,7 @@ public class InventoryProcessorTests
         _processor.BeginBatch();
         _processor.Process(new InventoryPacket(new Dictionary<ItemType, long> { { ItemType.Rem, 1 } }));
         _processor.Process(new InventoryPacket(new Dictionary<ItemType, long> { { ItemType.Battery, 5 } }));
-        _processor.Process(new SelectItemPacket(ItemType.Rem, "Custom Rem", "Custom Desc", 0, 0, 0, false, new BitArray(8)));
+        _processor.Process(MetadataPacket(ItemType.Rem, "Custom Rem", "Custom Desc"));
         Assert.AreEqual(0, itemsChangedCount);
 
         _processor.EndBatch();
@@ -208,6 +187,60 @@ public class InventoryProcessorTests
         Assert.AreEqual(5, _model.GetQuantity(ItemType.Battery));
         Assert.AreEqual("Custom Rem", _model.GetItem(ItemType.Rem)?.Name);
     }
+
+    [Test]
+    public void Process_SelectItemPacket_AppliesPlacement()
+    {
+        // Пакет выбора несёт полные данные превью: целевая клетка (якорь
+        // установки) и круг поражения (Effect в полуклетках: 40 → 20).
+        _processor.Process(new SelectItemPacket(
+            ItemType.Gun,
+            "Пушка",
+            "desc",
+            Distance: 2,
+            AnchorX: 1,
+            AnchorY: 1,
+            RadiusHalfCells: 40));
+
+        Assert.That(_placements.TryGet(ItemType.Gun, out ItemPlacement gun), Is.True);
+        Assert.AreEqual(2, gun.Distance);
+        Assert.AreEqual(1, gun.AnchorX);
+        Assert.AreEqual(1, gun.AnchorY);
+        Assert.That(gun.Effect, Is.Not.Null);
+        Assert.AreEqual(20f, gun.Effect!.Value.RadiusCells);
+    }
+
+    [Test]
+    public void Process_SelectItemPacket_BombCarriesEffectWithoutGeometry()
+    {
+        // У бомб нет футпринта: якорь нулевой, целевая клетка — клетка
+        // применения (1), превью — круг вокруг неё.
+        _processor.Process(new SelectItemPacket(
+            ItemType.PlasmBomb,
+            "Плазменная бомба",
+            "desc",
+            Distance: 1,
+            AnchorX: 0,
+            AnchorY: 0,
+            RadiusHalfCells: 7));
+
+        Assert.That(_placements.TryGet(ItemType.PlasmBomb, out ItemPlacement placement), Is.True);
+        Assert.AreEqual(1, placement.Distance);
+        Assert.AreEqual(0, placement.AnchorX);
+        Assert.AreEqual(0, placement.AnchorY);
+        Assert.That(placement.Effect, Is.Not.Null);
+        Assert.AreEqual(3.5f, placement.Effect!.Value.RadiusCells);
+    }
+
+    /// <summary>Метаданные без геометрии и эффекта — частый случай расходников.</summary>
+    private static SelectItemPacket MetadataPacket(ItemType item, string name, string description) => new(
+        item,
+        name,
+        description,
+        Distance: 0,
+        AnchorX: 0,
+        AnchorY: 0,
+        RadiusHalfCells: 0);
 
     private sealed class StubItemCatalog : IItemCatalog
     {
@@ -221,6 +254,7 @@ public class InventoryProcessorTests
 
         public string GetDescription(ItemType type) => string.Empty;
 
-        public Texture2D? GetIcon(ItemType type) => null;
+        public UniTask<Texture2D?> GetIconAsync(ItemType type) =>
+            UniTask.FromResult<Texture2D?>(null);
     }
 }

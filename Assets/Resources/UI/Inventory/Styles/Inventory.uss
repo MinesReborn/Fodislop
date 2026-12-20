@@ -58,8 +58,9 @@
 }
 
 .inv-slot__icon {
-    width: var(--ctl-l);
-    height: var(--ctl-l);
+    /* 56px: слот xxl минус 8px полей; var() внутри calc() USS не читает */
+    width: var(--ctl-inv-icon);
+    height: var(--ctl-inv-icon);
     -unity-background-scale-mode: scale-to-fit;
 }
 

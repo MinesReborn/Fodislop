@@ -87,7 +87,15 @@ namespace Kern.UI.Map
                 !_inputBlocker.IsInputBlockedExcludingMapMode &&
                 !_uiInput.IsEscapeConsumedThisFrame)
             {
-                _mapModeState.SetOpen(false);
+                // Одно нажатие — один владелец (см. UIInputManager): сперва гаснет
+                // контекстное меню карты, следующим нажатием — сама карта. Пауза на
+                // это нажатие не открывается.
+                if (!_mapRenderer.CloseContextMenu())
+                {
+                    _mapModeState.SetOpen(false);
+                }
+
+                _uiInput.ConsumeEscape();
                 return;
             }
 

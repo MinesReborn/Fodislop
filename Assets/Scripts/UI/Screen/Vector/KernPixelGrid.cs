@@ -23,6 +23,10 @@ internal readonly struct KernPixelGrid
     // Пиксель экрана в единицах панели
     public float Pixel => 1f / _scale;
 
+    // Масштаб и начало сетки — для расчётов в пикселях экрана (пунктиры)
+    public float Scale => _scale;
+    public Vector2 Origin => _origin;
+
     // Масштаб не целый: целые единицы панели ложатся между пикселями экрана
     public bool Fractional => Mathf.Abs(_scale - Mathf.Round(_scale)) > .01f;
 

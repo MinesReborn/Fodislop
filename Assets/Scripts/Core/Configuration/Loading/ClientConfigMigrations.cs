@@ -323,6 +323,43 @@ internal static class ClientConfigMigrations
             // Уровень чёрного и яркость SDR появились нейтральными: картинка не меняется до калибровки
             config.Display.BlackLevel = DisplaySettings.DefaultBlackLevel;
             config.Display.Brightness = DisplaySettings.DefaultBrightness;
+            schema = 54;
+        }
+
+        if (schema == 54)
+        {
+            // Кэш цвета сообщений в чате появился «не выбирали»: отсутствие
+            // поля в старом конфиге не должно подсвечивать свотч 0, потому
+            // что JsonUtility даёт отсутствующему int значение 0 (розовый).
+            if (!sourceJson.Contains("\"ChatColor\"", StringComparison.Ordinal))
+            {
+                config.Interface.ChatColor = InterfaceSettings.DefaultChatColor;
+            }
+
+            schema = 55;
+        }
+
+        if (schema == 55)
+        {
+            // Клавиша «Дружественного огня» появилась позже самой схемы 55:
+            // конфиги, сохранённые промежуточной сборкой, не содержат поля.
+            if (!sourceJson.Contains("\"KeyFriendlyFire\"", StringComparison.Ordinal))
+            {
+                config.Interface.KeyFriendlyFire = InterfaceSettings.DefaultKeyFriendlyFire;
+            }
+
+            schema = 56;
+        }
+
+        if (schema == 56)
+        {
+            // Клавиша «Помощи в движении» появилась позже самой схемы 56:
+            // конфиги, сохранённые промежуточной сборкой, не содержат поля.
+            if (!sourceJson.Contains("\"KeyMovementAssist\"", StringComparison.Ordinal))
+            {
+                config.Interface.KeyMovementAssist = InterfaceSettings.DefaultKeyMovementAssist;
+            }
+
             schema = ClientConfig.CurrentSchemaVersion;
         }
 

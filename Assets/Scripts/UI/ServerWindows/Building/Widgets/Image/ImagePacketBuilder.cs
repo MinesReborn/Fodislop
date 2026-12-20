@@ -20,6 +20,10 @@ public class ImagePacketBuilder : PacketUIBuilderBase<ImagePacket>
         VisualElement element = BuildUriImage(imagePacket.URI, builder);
         element.style.width = imagePacket.Width;
         element.style.height = imagePacket.Height;
+        // Картинка не сжимается флексом: в док-колонках остаток места иначе
+        // съедает высоту иконки, и фон рисуется сплющенным. Размер элемента
+        // жёстко задан шириной/высотой пакета, поэтому пропорции сохраняются.
+        element.style.flexShrink = 0;
 
         // Кликабельность картинки определяет OnClickContext (слоты апгрейда —
         // иконка и есть кнопка). Картинка без действия не должна ловить клики:

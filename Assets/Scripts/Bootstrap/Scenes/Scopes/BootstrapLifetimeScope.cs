@@ -27,7 +27,6 @@ using Kern.Game.Player.Stats;
 using Kern.Infrastructure.Audio;
 using Kern.Networking.Authentication;
 using Kern.Networking.Gateways;
-using Kern.Networking.Dummy;
 using Kern.Networking.Processing;
 using Kern.Rendering.Display;
 using Kern.UI.Menu;
@@ -291,7 +290,6 @@ namespace Kern.Bootstrap.Scenes
                     string.Equals(sceneName, SceneNames.MainGame, StringComparison.Ordinal) &&
                     ex is TimeoutException &&
                     _connectionManager.IsWorldStartupPending &&
-                    !_connectionManager.IsDummy &&
                     _connectionManager.IsConnected;
                 if (worldStartupTimedOut)
                 {
@@ -300,10 +298,10 @@ namespace Kern.Bootstrap.Scenes
                 else if (string.Equals(sceneName, SceneNames.MainGame, StringComparison.Ordinal) &&
                          !_connectionManager.IsAutoReconnecting)
                 {
-                    // The connection and DummyConnection outlive the candidate
-                    // scene. If world initialization times out, keeping that
-                    // transport alive would make the next Connect() a no-op
-                    // after its WorldInit packet was already lost with this scope.
+                    // The connection outlives the candidate scene. If world
+                    // initialization times out, keeping that transport alive
+                    // would make the next Connect() a no-op after its WorldInit
+                    // packet was already lost with this scope.
                     try
                     {
                         _connectionManager.Disconnect();
@@ -482,6 +480,10 @@ namespace Kern.Bootstrap.Scenes
             RegisterAuthored(builder, _connectionManager, nameof(_connectionManager));
             RegisterAuthored(builder, _networkService, nameof(_networkService));
             RegisterAuthored(builder, _audioSystem, nameof(_audioSystem));
+            // Клиентские UI-звуки (hover/click/toggle): события event:/ui/*
+            // живут в Master.bank, воспроизведение через шину bus:/ui. Один
+            // синглтон на приложение — меню и игра наследуют его от Bootstrap.
+            builder.Register<Kern.UI.Sound.UISoundPlayer>(Lifetime.Singleton);
             RegisterAuthored(builder, _clientConfigManager, nameof(_clientConfigManager));
             RegisterAuthored(builder, _clientAssetLoader, nameof(_clientAssetLoader));
             RegisterAuthored(builder, _textureStorageManager, nameof(_textureStorageManager));

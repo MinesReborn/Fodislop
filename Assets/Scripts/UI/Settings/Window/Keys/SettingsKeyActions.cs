@@ -1,7 +1,9 @@
 #nullable enable
 
 using System;
+using System.Text.RegularExpressions;
 using Kern.Core;
+using Kern.Core.Localization;
 
 namespace Kern.UI.Settings;
 
@@ -19,6 +21,19 @@ internal readonly record struct KeyRow(string LabelKey, KeyAction Primary, KeyAc
 // у движения и поворота по две клавиши, остальные действия — по одной.
 internal static class SettingsKeyActions
 {
+    /// <summary>Имя клавиши для показа игроку: стрелки — значками,
+    /// «LeftShift» — «Left Shift», не назначена — словом из локализации.
+    /// Общий формат кейкапов настроек и бейджей тумблеров HUD.</summary>
+    public static string Format(ILocalizationService loc, string keyName) => keyName switch
+    {
+        "None" => loc.Get("settings.controls.unassigned"),
+        "UpArrow" => "↑",
+        "DownArrow" => "↓",
+        "LeftArrow" => "←",
+        "RightArrow" => "→",
+        _ => Regex.Replace(keyName, @"\B[A-Z]", " $0"),
+    };
+
     public static readonly KeyAction KeyMoveUp = new("settings.controls.key_move_up", s => s.KeyMoveUp, (s, k) => s.KeyMoveUp = k, InterfaceSettings.DefaultKeyMoveUp);
     public static readonly KeyAction KeyMoveDown = new("settings.controls.key_move_down", s => s.KeyMoveDown, (s, k) => s.KeyMoveDown = k, InterfaceSettings.DefaultKeyMoveDown);
     public static readonly KeyAction KeyMoveLeft = new("settings.controls.key_move_left", s => s.KeyMoveLeft, (s, k) => s.KeyMoveLeft = k, InterfaceSettings.DefaultKeyMoveLeft);
@@ -32,6 +47,8 @@ internal static class SettingsKeyActions
     public static readonly KeyAction KeyFastMove = new("settings.controls.key_fast_move", s => s.KeyFastMove, (s, k) => s.KeyFastMove = k, InterfaceSettings.DefaultKeyFastMove);
     public static readonly KeyAction KeyDig = new("settings.controls.key_dig", s => s.KeyDig, (s, k) => s.KeyDig = k, InterfaceSettings.DefaultKeyDig);
     public static readonly KeyAction KeyAutoDig = new("settings.controls.key_autodig", s => s.KeyAutoDig, (s, k) => s.KeyAutoDig = k, InterfaceSettings.DefaultKeyAutoDig);
+    public static readonly KeyAction KeyFriendlyFire = new("settings.controls.key_friendly_fire", s => s.KeyFriendlyFire, (s, k) => s.KeyFriendlyFire = k, InterfaceSettings.DefaultKeyFriendlyFire);
+    public static readonly KeyAction KeyMovementAssist = new("settings.controls.key_movement_assist", s => s.KeyMovementAssist, (s, k) => s.KeyMovementAssist = k, InterfaceSettings.DefaultKeyMovementAssist);
     public static readonly KeyAction KeyGeo = new("settings.controls.key_geo", s => s.KeyGeo, (s, k) => s.KeyGeo = k, InterfaceSettings.DefaultKeyGeo);
     public static readonly KeyAction KeyHeal = new("settings.controls.key_heal", s => s.KeyHeal, (s, k) => s.KeyHeal = k, InterfaceSettings.DefaultKeyHeal);
     public static readonly KeyAction KeyBuildCyan = new("settings.controls.key_build_cyan", s => s.KeyBuildCyan, (s, k) => s.KeyBuildCyan = k, InterfaceSettings.DefaultKeyBuildCyan);
@@ -54,6 +71,8 @@ internal static class SettingsKeyActions
         KeyFastMove,
         KeyDig,
         KeyAutoDig,
+        KeyMovementAssist,
+        KeyFriendlyFire,
         KeyGeo,
         KeyHeal,
         KeyBuildCyan,
@@ -78,6 +97,8 @@ internal static class SettingsKeyActions
     {
         new("settings.controls.key_dig", KeyDig, null),
         new("settings.controls.key_autodig", KeyAutoDig, null),
+        new("settings.controls.key_movement_assist", KeyMovementAssist, null),
+        new("settings.controls.key_friendly_fire", KeyFriendlyFire, null),
         new("settings.controls.key_geo", KeyGeo, null),
         new("settings.controls.key_heal", KeyHeal, null),
         new("settings.controls.key_build_cyan", KeyBuildCyan, null),

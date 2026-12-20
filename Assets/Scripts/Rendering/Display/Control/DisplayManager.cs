@@ -12,7 +12,7 @@ using VContainer.Unity;
 
 namespace Kern.Rendering.Display
 {
-    // Чистый сервис контейнера (docs/architecture/SCENE_STANDARD.md §1): настройки вывода
+    // Чистый сервис контейнера (docs/ARCHITECTURE.md): настройки вывода
     // применяются при старте scope.
     public sealed class DisplayManager : IStartable
     {

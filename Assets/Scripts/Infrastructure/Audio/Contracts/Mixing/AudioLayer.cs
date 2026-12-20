@@ -54,4 +54,11 @@ public struct AudioLayer
         Pitch = 1f,
         IsSpatial = false,
     };
+    public static AudioLayer UIDefault() => new()
+    {
+        Bus = AudioBusType.UI,
+        Volume = 1f,
+        Pitch = 1f,
+        IsSpatial = false,
+    };
 }

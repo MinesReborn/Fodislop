@@ -25,8 +25,18 @@
         <ui:ScrollView name="ChatScroll" class="chat-log" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" />
         <ui:VisualElement class="chat-form">
             <ui:TextField name="ChatInput" class="chat-input" placeholder-text="chat.input_placeholder" />
+            <!-- Цвет сообщений: поповер со свотчами палитры поверх поля (GlobalChatColorPresenter) -->
+            <ui:Button name="ChatColorButton" class="icon-btn chat-color-btn" tooltip="chat.color.title" picking-mode="Position">
+                <ui:VisualElement class="ico ico--palette" picking-mode="Ignore" />
+            </ui:Button>
         </ui:VisualElement>
         <!-- Все каналы: метка, название, последнее сообщение, непрочитанное -->
         <ui:ScrollView name="ChatListScroll" class="chat-list" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" style="display: none;" />
+        <!-- Цвет сообщений: свотчи палитры, превью строки; открывается кнопкой у поля ввода -->
+        <ui:VisualElement name="ChatColorPop" class="chat-color-pop" style="display: none;">
+            <ui:Label name="ChatColorTitle" class="chat-color-pop__title" text="chat.color.title" />
+            <ui:VisualElement name="ChatColorGrid" class="chat-color-pop__grid" picking-mode="Position" />
+            <ui:Label name="ChatColorPreview" class="chat-color-pop__preview" text="" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

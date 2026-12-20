@@ -12,8 +12,6 @@
     align-items: center;
     justify-content: center;
     background-color: var(--void);
-    /* Виньетка bg.svg: радиальный градиент USS (центр 62 % / 50 %, #14121d → void) */
-    background-image: radial-gradient(ellipse farthest-side at 62% 50%, #14121d 0%, #06050a 100%);
 }
 
 /* Точки по сетке клеток мира: клетка 32 px, кость 8 % (bg.svg) */

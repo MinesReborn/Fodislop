@@ -16,10 +16,6 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
 {
     private const string EmbeddedTexturesFolderName = "EmbeddedTextures";
     private const string EmbeddedTextureManifestFilename = "EmbeddedTextures.manifest";
-    private const string DummyWorldTexturesFolderName = "DummyWorldTextures";
-    private const string DummyWorldTextureManifestFilename = "DummyWorldTextures.manifest";
-    private const string AudioFolderName = "Audio";
-    private const string AudioManifestFilename = "Audio.manifest";
     private readonly string? _textureRootOverride;
 #if UNITY_EDITOR
     private readonly Lazy<TextureDeliveryCatalogData> _textureDeliveryCatalog = new(() =>
@@ -28,11 +24,8 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
     private IReadOnlyDictionary<string, byte[]> _textureBytes =
         new Dictionary<string, byte[]>(StringComparer.Ordinal);
     private IReadOnlyList<string> _embeddedTextureFilenames = Array.Empty<string>();
-    private IReadOnlyList<string> _dummyWorldTextureFilenames = Array.Empty<string>();
-    private IReadOnlyList<string> _audioBankFilenames = Array.Empty<string>();
     private readonly SemaphoreSlim _ensureReadyGate = new(1, 1);
     private bool _isReady;
-    private bool _audioBanksReady;
 
     public RuntimeAssetPaths()
     {
@@ -66,7 +59,6 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
     {
         Dictionary<string, byte[]> loadedTextures = new(StringComparer.Ordinal);
         IReadOnlyList<string> embeddedFilenames;
-        IReadOnlyList<string> dummyWorldFilenames;
 
         if (_textureRootOverride != null)
         {
@@ -84,7 +76,6 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
                     filename.Replace('/', Path.DirectorySeparatorChar)),
                 loadedTextures);
             embeddedFilenames = filenames;
-            dummyWorldFilenames = Array.Empty<string>();
         }
 #if UNITY_EDITOR
         else
@@ -94,10 +85,6 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
                 source,
                 _textureDeliveryCatalog.Value.Embedded,
                 loadedTextures);
-            dummyWorldFilenames = await LoadTextureGroupFromEditorAsync(
-                source,
-                _textureDeliveryCatalog.Value.DummyWorld,
-                loadedTextures);
         }
 #else
         else
@@ -106,36 +93,19 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
                 EmbeddedTextureManifestFilename,
                 EmbeddedTexturesFolderName,
                 loadedTextures);
-            dummyWorldFilenames = await LoadStreamingTextureGroupAsync(
-                DummyWorldTextureManifestFilename,
-                DummyWorldTexturesFolderName,
-                loadedTextures);
         }
 #endif
 
-        if (embeddedFilenames.Count == 0 && dummyWorldFilenames.Count == 0)
+        if (embeddedFilenames.Count == 0)
         {
             throw new InvalidDataException("The runtime texture manifest contains no textures.");
         }
 
-        var allFilenames = new HashSet<string>(embeddedFilenames, StringComparer.OrdinalIgnoreCase);
-        foreach (string filename in dummyWorldFilenames)
-        {
-            if (!allFilenames.Add(filename))
-            {
-                throw new InvalidDataException(
-                    $"Texture path '{filename}' appears in both local texture groups.");
-            }
-        }
-
         _textureBytes = AddExtensionlessAliases(loadedTextures);
         _embeddedTextureFilenames = embeddedFilenames;
-        _dummyWorldTextureFilenames = dummyWorldFilenames;
     }
 
     public IReadOnlyList<string> GetEmbeddedTextureFilenames() => _embeddedTextureFilenames;
-
-    public IReadOnlyList<string> GetDummyWorldTextureFilenames() => _dummyWorldTextureFilenames;
 
 #if UNITY_EDITOR
     private static string GetTextureDeliveryCatalogPath() => Path.Combine(
@@ -202,81 +172,10 @@ public sealed class RuntimeAssetPaths : IRuntimeAssetPaths
         return filenames;
     }
 
-    public async UniTask<IReadOnlyList<string>> GetAudioBankFilenamesAsync()
-    {
-        await EnsureReadyAsync();
-        await _ensureReadyGate.WaitAsync();
-        try
-        {
-            if (!_audioBanksReady)
-            {
-                _audioBankFilenames = await LoadAudioBankFilenamesAsync();
-                _audioBanksReady = true;
-            }
-
-            return _audioBankFilenames;
-        }
-        finally
-        {
-            _ensureReadyGate.Release();
-        }
-    }
-
     public byte[]? GetTextureBytes(string relativePath)
     {
         string validatedPath = ValidateRelativePath(relativePath);
         return _textureBytes.TryGetValue(validatedPath, out byte[]? bytes) ? bytes : null;
-    }
-
-    public async UniTask<byte[]?> GetAudioBankBytesAsync(string relativePath)
-    {
-        string validatedPath = ValidateRelativePath(relativePath);
-        if (!validatedPath.StartsWith($"{AudioFolderName}/", StringComparison.Ordinal) ||
-            Path.GetExtension(validatedPath) != ".bank" ||
-            !(await GetAudioBankFilenamesAsync()).Contains(validatedPath, StringComparer.Ordinal))
-        {
-            return null;
-        }
-
-        return await ReadStreamingBytesAsync(validatedPath);
-    }
-
-    private static async UniTask<IReadOnlyList<string>> LoadAudioBankFilenamesAsync()
-    {
-#if UNITY_EDITOR
-        string audioRoot = Path.Combine(Application.streamingAssetsPath, AudioFolderName);
-        if (!Directory.Exists(audioRoot))
-        {
-            return Array.Empty<string>();
-        }
-
-        return Directory.EnumerateFiles(audioRoot, "*.bank", SearchOption.AllDirectories)
-            .Select(path =>
-                $"{AudioFolderName}/{Path.GetRelativePath(audioRoot, path).Replace('\\', '/')}")
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .ToArray();
-#else
-        string manifestPath = $"{AudioFolderName}/{AudioManifestFilename}";
-        string[] manifestLines;
-        try
-        {
-            manifestLines = await ReadStreamingTextAsync(manifestPath);
-        }
-        catch (IOException)
-        {
-            return Array.Empty<string>();
-        }
-
-        return manifestLines
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0)
-            .Select(ValidateRelativePath)
-            .Where(filename => Path.GetExtension(filename) == ".bank")
-            .Select(filename => $"{AudioFolderName}/{filename}")
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(filename => filename, StringComparer.Ordinal)
-            .ToArray();
-#endif
     }
 
     private static async UniTask LoadFilesAsync(

@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,7 +51,13 @@ public sealed class FmodBankBuilder : IPreprocessBuildWithReport
 
         if (SkipCompileRequested())
         {
-            Log($"[FmodBankBuilder] Compilation skipped: using committed banks from '{sourceDir}'.");
+            // Пропуск валиден только для CI без FMOD Studio. В обычном
+            // окружении эта переменная молча оставляет старые банки — свежие
+            // события не доезжают до игры, поэтому подсвечиваем громко.
+            Debug.LogWarning(
+                $"[FmodBankBuilder] Compilation SKIPPED ({SkipCompileEnvironmentVariable}=" +
+                $"{Environment.GetEnvironmentVariable(SkipCompileEnvironmentVariable)}): " +
+                $"using committed banks from '{sourceDir}'. New FMOD events will NOT reach the game.");
         }
         else
         {
@@ -74,12 +81,14 @@ public sealed class FmodBankBuilder : IPreprocessBuildWithReport
 
         Directory.CreateDirectory(targetDir);
         int syncedCount = 0;
+        var syncedFileNames = new List<string>();
         foreach (var bankFile in bankFiles)
         {
             var fileName = Path.GetFileName(bankFile);
             var destPath = Path.Combine(targetDir, fileName);
 
             File.Copy(bankFile, destPath, true);
+            syncedFileNames.Add(fileName);
             syncedCount++;
             Log($"Copied bank: '{fileName}' -> '{destPath}'");
         }
@@ -91,8 +100,31 @@ public sealed class FmodBankBuilder : IPreprocessBuildWithReport
             return;
         }
 
+        MirrorBanksToStreamingAssetsRoot(targetDir, syncedFileNames);
+
         AssetDatabase.Refresh();
         Log($"Successfully synchronized {syncedCount} FMOD bank(s) to '{StreamingAssetsAudioPath}'.");
+    }
+
+    // FMOD-интеграция при автозагрузке (Settings: MasterBanks: [Master],
+    // TargetBankFolder пуст) читает банки из КОРНЯ StreamingAssets, а не из
+    // Audio/. Без зеркалирования пересобранный банк попадал бы только в
+    // Audio/, и FMOD продолжал бы играть старый корневый (свежие события,
+    // например UI-звуки, не доходили бы до игры).
+    private static void MirrorBanksToStreamingAssetsRoot(string sourceDir, List<string> fileNames)
+    {
+        var rootDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Assets/StreamingAssets"));
+        foreach (var fileName in fileNames)
+        {
+            var rootPath = Path.Combine(rootDir, fileName);
+            if (!File.Exists(rootPath))
+            {
+                continue;
+            }
+
+            File.Copy(Path.Combine(sourceDir, fileName), rootPath, true);
+            Log($"Mirrored bank to StreamingAssets root: '{fileName}'");
+        }
     }
 
     private static bool SkipCompileRequested() =>
@@ -199,6 +231,25 @@ public sealed class FmodBankBuilder : IPreprocessBuildWithReport
         if (File.Exists(windows))
         {
             return windows;
+        }
+
+        // Инсталлятор с версией в имени папки: FMOD SoundSystem\FMOD Studio 2.03.xx\
+        foreach (var programDir in new[] { @"C:\Program Files", @"C:\Program Files (x86)" })
+        {
+            var soundSystem = Path.Combine(programDir, "FMOD SoundSystem");
+            if (!Directory.Exists(soundSystem))
+            {
+                continue;
+            }
+
+            var candidate = Directory.GetDirectories(soundSystem, "FMOD Studio*")
+                .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
+                .Select(directory => Path.Combine(directory, "fmodstudiocl.exe"))
+                .FirstOrDefault(File.Exists);
+            if (candidate != null)
+            {
+                return candidate;
+            }
         }
 
         return null;

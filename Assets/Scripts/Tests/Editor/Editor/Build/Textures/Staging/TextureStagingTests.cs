@@ -5,6 +5,7 @@ using Kern.AssetPipeline.Loading;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Kern.Editor;
 using NUnit.Framework;
 
@@ -43,8 +44,8 @@ public sealed class TextureStagingTests
     [Test]
     public void ProductionCatalogContainsEveryAuthoredTextureWithUniquePublishedIdentity()
     {
-            IReadOnlyDictionary<string, string> catalog =
-                TextureDeliveryCatalog.Read(TextureDeliveryCatalog.AssetPath).All;
+        IReadOnlyDictionary<string, string> catalog =
+            TextureDeliveryCatalog.Read(TextureDeliveryCatalog.AssetPath).All;
         string root = Path.GetFullPath("Assets/Textures");
         foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
         {
@@ -57,6 +58,9 @@ public sealed class TextureStagingTests
             Assert.That(catalog.ContainsKey(relative), Is.True, relative);
         }
 
-        Assert.That(catalog["Server/Cells/Crystals/Blue/Blue.png"], Is.EqualTo("Visual/Cells/Blue.png"));
+        // Каждая published-идентичность встречается ровно один раз: две записи,
+        // пишущие один файл, молча перезаписали бы друг друга в билде.
+        string[] published = catalog.Values.ToArray();
+        Assert.That(published.Distinct().Count(), Is.EqualTo(published.Length));
     }
 }

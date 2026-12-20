@@ -12,34 +12,19 @@ namespace Kern.Networking.Connection;
 public sealed class ConnectionTransportFactory
 {
     private readonly IClientConfigManager _clientConfigManager;
-    private readonly IDummyConnection _dummyConnection;
-    public ConnectionTransportFactory(
-    IClientConfigManager clientConfigManager,
-    IDummyConnection dummyConnection)
+
+    public ConnectionTransportFactory(IClientConfigManager clientConfigManager)
     {
         _clientConfigManager = clientConfigManager;
-        _dummyConnection = dummyConnection;
     }
 
     public IServerConnection Create()
     {
-        ClientConfig? config = _clientConfigManager.Config;
-        if (config == null)
-        {
-            Debug.LogWarning(
-                "[Connection] Client config is not initialized yet; using the Bootstrap-registered DummyConnection.");
-            return _dummyConnection;
-        }
+        ClientConfig? config = _clientConfigManager.Config ??
+            throw new InvalidOperationException(
+                "[Connection] Client config is not initialized yet; it must be loaded before opening a connection.");
 
         ConnectionSettings settings = config.Connection;
-        if (ConnectionTransportConfig.SelectTransport(settings.UseDummyConnection) ==
-            ConnectionTransportKind.Dummy)
-        {
-            Debug.Log(
-                "[Connection] Transport: DummyConnection (dummy stub). Set UseDummyConnection=false in client config for the real server.");
-            return _dummyConnection;
-        }
-
         if (!ConnectionTransportConfig.TryResolveEndpoint(
                 settings.ServerHost,
                 settings.ServerPort,

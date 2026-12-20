@@ -2,6 +2,8 @@
 
 using System.Linq;
 using Kern.Core.Interfaces;
+using Kern.Core.Models;
+using MinesServer.Data;
 using MinesServer.Networking.Server.Packets.Inventory;
 
 namespace Kern.Networking.Processing;
@@ -11,8 +13,9 @@ namespace Kern.Networking.Processing;
 /// A packet whose <c>Changes</c> contains at least one entry per known item
 /// type is an authoritative full snapshot (server sends every type, zeros
 /// included); a smaller packet is a partial update and is merged instead.
-/// The server's metadata packet is keyed by <see cref="SelectItemPacket.Item"/>,
-/// not by a client slot, so it is applied directly to that type.
+/// <c>SelectItemPacket</c> carries the full preview data of the selected
+/// item (name, description, placement geometry and the effect block) and is
+/// stored in <see cref="IItemPlacementState"/> for the placement hologram.
 /// </summary>
 public sealed class InventoryProcessor :
     IPacketProcessor<InventoryPacket>,
@@ -21,10 +24,12 @@ public sealed class InventoryProcessor :
     IBatchAwareProcessor
 {
     private readonly IInventoryState _model;
+    private readonly IItemPlacementState _placements;
     private readonly IItemCatalog _catalog;
-    public InventoryProcessor(IInventoryState model, IItemCatalog catalog)
+    public InventoryProcessor(IInventoryState model, IItemPlacementState placements, IItemCatalog catalog)
     {
         _model = model;
+        _placements = placements;
         _catalog = catalog;
         _knownTypeCount = _catalog.AllTypes.Count();
         _batchModel = _model as IBatchAwareProcessor;
@@ -48,9 +53,27 @@ public sealed class InventoryProcessor :
         _model.MergeChanges(packet.Changes);
     }
 
-    public void Process(SelectItemPacket packet) =>
+    public void Process(SelectItemPacket packet)
+    {
+        // Пакет выбора несёт полные данные превью выбранного предмета:
+        // метаданные, якорь сетки и параметры круга поражения.
         _model.ApplyItemMetadata(packet.Item, packet.Name, packet.Description);
+        _placements.Apply(packet.Item, ToPlacement(packet));
+    }
 
     public void Process(DeselectItemPacket packet) =>
         _model.ClearSelection();
+
+    /// <summary>
+    /// Запись пакета выбора в модель превью. Целевая клетка одна на предмет:
+    /// якорь установки либо (у бомб) клетка применения. Признак эффекта —
+    /// ненулевой радиус (в полуклетках).
+    /// </summary>
+    private static ItemPlacement ToPlacement(SelectItemPacket packet) => new(
+        packet.Distance,
+        packet.AnchorX,
+        packet.AnchorY,
+        packet.RadiusHalfCells > 0
+            ? new ItemEffect(packet.RadiusHalfCells * 0.5f)
+            : null);
 }

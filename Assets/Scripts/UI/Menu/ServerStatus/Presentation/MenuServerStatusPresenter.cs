@@ -49,14 +49,12 @@ internal sealed class MenuServerStatusPresenter
         /// <summary>
         /// Состояния бейджа сервера. «Нет интернета» и «сервер недоступен» — разные
         /// случаи: первый лечится сетью на устройстве, второй — только сервером.
-        /// Dummy-песочница вообще не про сеть: у неё ни онлайна, ни пинга.
         /// </summary>
         internal enum ServerStatusKind
         {
             Online,
             NoInternet,
             ServerUnavailable,
-            Dummy,
         }
 
         internal ServerStatusKind _status = ServerStatusKind.Online;
@@ -71,12 +69,6 @@ internal sealed class MenuServerStatusPresenter
         {
             if (_onlineBadge == null || _loc == null || loadingActive)
             {
-                return;
-            }
-
-            if (UsesDummyTransport())
-            {
-                ApplyBadge(ServerStatusKind.Dummy);
                 return;
             }
 
@@ -176,20 +168,10 @@ internal sealed class MenuServerStatusPresenter
                     _onlineBadge.AddToClassList(UnavailableBadgeClass);
                     _onlineBadge.text = _loc.Get("mainmenu.server_unavailable");
                     break;
-                case ServerStatusKind.Dummy:
-                    _onlineBadge.RemoveFromClassList(UnavailableBadgeClass);
-                    _onlineBadge.text = _loc.Get("mainmenu.dummy");
-                    break;
                 default:
                     _onlineBadge.RemoveFromClassList(UnavailableBadgeClass);
                     break;
             }
-        }
-
-        private bool UsesDummyTransport()
-        {
-            ClientConfig? config = _clientConfig != null ? _clientConfig.Config : null;
-            return config == null || config.Connection.UseDummyConnection;
         }
 
         [Serializable]

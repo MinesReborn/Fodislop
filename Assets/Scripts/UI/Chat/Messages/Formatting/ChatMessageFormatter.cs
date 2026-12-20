@@ -92,6 +92,23 @@ internal static class ChatMessageFormatter
         return sb.ToString();
     }
 
+    // Строка-превью пикера цвета: «Ник: текст» тем цветом, каким строка ляжет
+    // в ленту (ник жирным и текст — одним выбранного цветом, как на проводе)
+    public static string FormatColorPreview(System.Drawing.Color color, string nick, string text)
+    {
+        var sb = new StringBuilder(128);
+        sb.Append("<b><color=#");
+        AppendHex(sb, color);
+        sb.Append('>');
+        AppendPlainText(sb, nick);
+        sb.Append("</color></b>: <color=#");
+        AppendHex(sb, color);
+        sb.Append('>');
+        AppendPlainText(sb, text);
+        sb.Append("</color>");
+        return sb.ToString();
+    }
+
     private static void AppendBody(StringBuilder sb, ChatMessagePacket msg)
     {
         sb.Append("<b><color=#");

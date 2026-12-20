@@ -51,4 +51,6 @@ description: >-
 
 ## Documents
 
-- Files in `docs/` must be self-contained HTML with inline `<style>`, no Markdown, no external dependencies.
+- Project documentation is Markdown in `docs/` (`ARCHITECTURE.md`, `UI_SYSTEM.md`,
+  `ASSETS_AND_CACHE.md`, `WORLD_AND_RENDERING.md`) plus `AI_CONTEXT.md` at the root;
+  keep edits minimal and in the matching document.

@@ -34,6 +34,8 @@ public static class KernVector
     private static readonly CustomStyleProperty<Color> s_panelTickColor = new("--panel-tick-color");
     private static readonly CustomStyleProperty<Color> s_shapeColor = new("--shape-color");
     private static readonly CustomStyleProperty<float> s_shapeNotch = new("--shape-notch");
+    private static readonly CustomStyleProperty<Color> s_sheenColor = new("--sheen-color");
+    private static readonly CustomStyleProperty<float> s_sheenLength = new("--sheen-length");
     private static readonly CustomStyleProperty<string> s_shapeCorner = new("--shape-corner");
     private static readonly CustomStyleProperty<Color> s_quantColor = new("--quant-color");
     private static readonly CustomStyleProperty<float> s_quantCell = new("--quant-cell");
@@ -76,6 +78,31 @@ public static class KernVector
                 return;
             }
         }
+
+        // Состояния наведения/нажатия красят USS-правила (:hover/:active задают
+        // --shape-color): события указателя перечитывают свойства и на время
+        // наведения делают заливку пакета неактивной.
+        element.RegisterCallback<PointerEnterEvent>(_ =>
+        {
+            style.PointerOver = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerLeaveEvent>(_ =>
+        {
+            style.PointerOver = false;
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerDownEvent>(_ =>
+        {
+            style.PointerDownNow = true;
+            Read(element, style);
+        });
+        element.RegisterCallback<PointerUpEvent>(_ =>
+        {
+            style.PointerDownNow = false;
+            Read(element, style);
+        });
 
         ReadShapeDecoration(element, style);
         RenderUnderlay(element, style);
@@ -177,6 +204,7 @@ public static class KernVector
         s.ShapeBorderColor = default;
         s.ShapeBorderWidth = 0f;
         ReadShapeDecoration(element, s);
+        TweenShapeColor(element, s);
         s.QuantColor = TryGetColor(c, s_quantColor, out Color quant) ? quant : null;
         s.QuantCell = c.TryGetValue(s_quantCell, out float cell) ? cell : 6f;
         s.QuantGap = c.TryGetValue(s_quantGap, out float gap) ? gap : 2f;
@@ -186,6 +214,8 @@ public static class KernVector
         s.TickColor = TryGetColor(c, s_tickColor, out Color tickMark) && tickMark.a > 0 ? tickMark : null;
         s.CheckColor = TryGetColor(c, s_checkColor, out Color check) && check.a > 0 ? check : null;
         s.ChevronColor = TryGetColor(c, s_chevronColor, out Color chevron) ? chevron : null;
+        s.SheenColor = TryGetColor(c, s_sheenColor, out Color sheen) ? sheen : null;
+        s.SheenLength = c.TryGetValue(s_sheenLength, out float sheenLength) ? sheenLength : 100f;
         s.ChevronRight = c.TryGetValue(s_chevronRight, out float chevronRight) ? chevronRight : 14f;
         s.Edges = HasEdges(element.resolvedStyle);
 
@@ -222,9 +252,78 @@ public static class KernVector
         }
 
         style.ShapeEnabled = true;
-        style.ShapeColor = decoration.Fill;
+        // Под курсором и при нажатии цвет задаёт USS (:hover/:active) — иначе
+        // они не пробивались бы сквозь заливку пакета; рамка всегда из Style.
+        bool pointerIdle = !style.PointerOver && !style.PointerDownNow;
+        if (pointerIdle)
+        {
+            style.ShapeColor = decoration.Fill;
+        }
+
         style.ShapeBorderColor = decoration.Border;
         style.ShapeBorderWidth = decoration.BorderWidth;
+    }
+
+    // Плавный тон формы (--dur-fast, ease-out): :hover/:active меняют
+    // --shape-color мгновенно, а кастомные свойства USS-переходами не
+    // анимируются, поэтому цель (ShapeColor) и отрисованный цвет
+    // (ShapeColorShown) связывает твин. Первый кадр существования формы —
+    // без твина, сразу целевым цветом.
+    private const float ShapeTweenSeconds = 0.08f;
+
+    private static void TweenShapeColor(VisualElement element, KernVectorStyle s)
+    {
+        if (!s.ShapeEnabled || s.ShapeColor is null)
+        {
+            return;
+        }
+
+        Color target = s.ShapeColor.Value;
+        if (!s.ShapeColorShownValid)
+        {
+            s.ShapeColorShown = target;
+            s.ShapeColorShownValid = true;
+            return;
+        }
+
+        if (s.ShapeColorShown == target)
+        {
+            s.ShapeTween?.Pause();
+            return;
+        }
+
+        s.ShapeTweenFrom = s.ShapeColorShown;
+        s.ShapeTweenStarted = Time.realtimeSinceStartupAsDouble;
+        // Один item на элемент: создаётся при первом твине, дальше Resume() —
+        // приостановленные items иначе копятся в планировщике элемента.
+        if (s.ShapeTween == null)
+        {
+            s.ShapeTween = element.schedule.Execute(() =>
+            {
+                float progress = (float)((Time.realtimeSinceStartupAsDouble - s.ShapeTweenStarted) / ShapeTweenSeconds);
+                if (progress >= 1f)
+                {
+                    s.ShapeColorShown = s.ShapeColor!.Value;
+                    s.ShapeTween!.Pause();
+                }
+                else
+                {
+                    float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress); // ease-out cubic
+                    s.ShapeColorShown = Color.Lerp(s.ShapeTweenFrom, s.ShapeColor!.Value, eased);
+                }
+
+                if (element is TextElement)
+                {
+                    RenderUnderlay(element, s);
+                }
+
+                element.MarkDirtyRepaint();
+            }).Every(16);
+        }
+        else
+        {
+            s.ShapeTween.Resume();
+        }
     }
 
     private static void OnGeometryChanged(GeometryChangedEvent evt)
@@ -242,7 +341,8 @@ public static class KernVector
     private static void RenderUnderlay(VisualElement element, KernVectorStyle s)
     {
         var r = new Rect(0, 0, element.layout.width, element.layout.height);
-        bool underlay = s.HatchColor.HasValue || s.DotsColor.HasValue || s.PanelFill.HasValue || s.ShapeEnabled;
+        bool underlay = s.HatchColor.HasValue || s.DotsColor.HasValue || s.PanelFill.HasValue ||
+            s.ShapeEnabled || s.SheenColor.HasValue;
         if (!underlay || float.IsNaN(r.width) || r.width <= 0 || r.height <= 0)
         {
             ReleaseUnderlay(element, s);
@@ -274,6 +374,11 @@ public static class KernVector
 
     private static void DrawUnderlay(Painter2D p, Rect r, KernVectorStyle s, KernPixelGrid g, VisualElement element)
     {
+        if (s.SheenColor is Color sheen)
+        {
+            DrawSheen(p, r, s.SheenLength, sheen, element);
+        }
+
         if (s.HatchColor is Color hatch)
         {
             KernShapes.Hatch(p, HatchArea(r, s, element), s.HatchStep, hatch);
@@ -291,13 +396,69 @@ public static class KernVector
 
         if (s.ShapeEnabled)
         {
-            Color shapeFill = s.ShapeColor ?? element.resolvedStyle.backgroundColor;
+            // Отрисованный цвет формы: между ним и целевым ShapeColor живёт
+            // твин плавного тона (TweenShapeColor).
+            Color? shapeTarget = s.ShapeColorShownValid ? s.ShapeColorShown : s.ShapeColor;
+            Color shapeFill = shapeTarget ?? element.resolvedStyle.backgroundColor;
             if (shapeFill.a > 0f || (s.ShapeBorderWidth > 0f && s.ShapeBorderColor.a > 0f))
             {
                 KernShapes.Notched(
                     p, r, s.ShapeNotch, shapeFill, s.ShapeBottomRight, s.ShapeBorderColor, s.ShapeBorderWidth);
             }
         }
+    }
+
+    // Подводка вкладок: печётся НЕ прозрачностью (линейный рендер полосит и
+    // меняет яркость макета), а запечёнными непрозрачными пикселями — каждый
+    // столбец заранее смешан в sRGB с фоном под элементом, ровно как браузер
+    // макета. Поэтому «два слоя» и недоход-до-края невозможны: спад цельный.
+    private static void DrawSheen(Painter2D p, Rect r, float lengthPercent, Color sheen, VisualElement element)
+    {
+        float alpha = Mathf.Clamp01(sheen.a);
+        if (alpha <= 0f || r.width <= 0f || r.height <= 0f)
+        {
+            return;
+        }
+
+        Color backdrop = BackdropOf(element);
+        Color tint = new(sheen.r, sheen.g, sheen.b, 1f);
+        int columns = Mathf.Max(1, Mathf.RoundToInt(r.width));
+        float lengthPixels = Mathf.Clamp(r.width * Mathf.Clamp01(lengthPercent / 100f), 1f, r.width);
+
+        for (int x = 0; x < columns; x++)
+        {
+            float fade = Mathf.Min(x / lengthPixels, 1f); // 0 у левого края → 1 на конце подводки
+            float columnAlpha = alpha * (1f - fade);
+            if (columnAlpha <= 0f)
+            {
+                continue;
+            }
+
+            p.fillColor = Color.Lerp(backdrop, tint, columnAlpha);
+            p.BeginPath();
+            p.MoveTo(new Vector2(x, 0f));
+            p.LineTo(new Vector2(x + 1f, 0f));
+            p.LineTo(new Vector2(x + 1f, r.height));
+            p.LineTo(new Vector2(x, r.height));
+            p.ClosePath();
+            p.Fill();
+        }
+    }
+
+    // Фон, с которым смешивается подводка: первый непрозрачный предок (у
+    // вкладки настроек это столбец на --well), иначе фон экранов.
+    private static Color BackdropOf(VisualElement element)
+    {
+        for (VisualElement? node = element.parent; node != null; node = node.parent)
+        {
+            Color background = node.resolvedStyle.backgroundColor;
+            if (background.a >= 1f)
+            {
+                return background;
+            }
+        }
+
+        return s_backdrop;
     }
 
     // Полоса у края поля внутри рамки (background-origin: padding-box), иначе весь элемент
