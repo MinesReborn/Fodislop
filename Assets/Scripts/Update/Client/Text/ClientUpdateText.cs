@@ -13,6 +13,10 @@ public static class ClientUpdateText
     public static string Mandatory(ILocalizationService localization, int version) =>
         localization.Get("client.update.mandatory", version);
 
+    /// <summary>Сборка запущена не из раскладки установки и обновить себя не может.</summary>
+    public static string Manual(ILocalizationService localization, int version) =>
+        localization.Get("client.update.manual", version);
+
     public static string Checking(ILocalizationService localization) => localization.Get("client.update.checking");
 
     public static string Downloading(ILocalizationService localization, int percent) =>

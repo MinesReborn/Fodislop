@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Kern.Update;
 using MinesServer.Data;
 using Newtonsoft.Json;
 
@@ -11,8 +13,9 @@ internal sealed class ReleaseException(string message) : Exception(message);
 
 /// <summary>
 /// Подписанный релиз клиента: keygen (пара ключей), pack (сборка → архив с
-/// манифестом и подписью), verify (проверка архива открытым ключом).
-/// Архив — это каталог релиза в том виде, в каком его читает клиент:
+/// манифестом и подписью), layout (сборка → самообновляемая установка),
+/// verify (проверка архива открытым ключом).
+/// Архив — это каталог версии в том виде, в каком его читает клиент:
 /// manifest.json, manifest.sig и files/…
 /// </summary>
 internal static class Program
@@ -21,6 +24,7 @@ internal static class Program
     private const string PrivateKeyFileName = "kern-release-private.json";
     private const string PublicKeyName = "kern-release-public.json";
     private const string FilesPrefix = ClientReleaseManifest.FilesDirectoryName + "/";
+    private const string LauncherConfigExtension = ".config";
 
     // Данные игрока и следы обновления живут рядом с исполняемым файлом
     // (PlayerDataRoot); в релиз они не попадают. Чистая сборка их не содержит —
@@ -56,6 +60,7 @@ internal static class Program
         ".log",
         ".old",
         ".tmp",
+        ".pdb",
     ];
 
     private static int Main(string[] args)
@@ -66,6 +71,7 @@ internal static class Program
             {
                 "keygen" => Keygen(Parse(args[1..])),
                 "pack" => Pack(Parse(args[1..])),
+                "layout" => Layout(Parse(args[1..])),
                 "verify" => Verify(Parse(args[1..])),
                 _ => Usage(),
             };
@@ -97,6 +103,14 @@ internal static class Program
                       Архив kern-client-<версия>-<платформа>.zip. Версия по умолчанию -
                       константа ClientVersion клиента; --expected-version сверяется с ней
                       (номер тега в CI), несовпадение падает.
+
+              layout  --build <каталог сборки> --root <каталог установки>
+                      [--platform win-x64] [--version N] [--expected-version N]
+                      [--out <файл.zip | каталог>] [--client-version <ClientProtocolVersion.cs>]
+                      Самообновляемая установка: versions/<версия>/ с файлами сборки,
+                      Kern.Launcher.exe в корне (из сборки) и «current» = <версия>.
+                      --out — ещё и архив установки kern-install-<версия>-<платформа>.zip.
+                      Каталог версии уже существует - ошибка: версии не меняются на месте.
 
               verify  --archive <файл.zip> --key <открытый ключ>
             """);
@@ -210,6 +224,123 @@ internal static class Program
         Console.WriteLine($"Файл: {Path.GetFullPath(output)} ({new FileInfo(output).Length} байт)");
         Console.WriteLine($"SHA-256 архива: {ClientReleaseManifestCodec.ComputeSha256Hex(output)}");
         return 0;
+    }
+
+    /// <summary>
+    /// Самообновляемая установка из свежей сборки. Клиент затем дополняет её
+    /// сам: versions/<номер>.downloading → versions/<номер>, переключение —
+    /// запись «current».
+    /// </summary>
+    private static int Layout(Dictionary<string, string> options)
+    {
+        string build = Require(options, "build");
+        string root = Path.GetFullPath(Require(options, "root"));
+        string platform = options.GetValueOrDefault("platform") ?? ClientReleasePlatform.WindowsX64;
+        if (!ClientReleasePlatform.IsPlatformId(platform))
+        {
+            throw new ReleaseException($"Неизвестный идентификатор платформы: {platform}");
+        }
+
+        if (!Directory.Exists(build))
+        {
+            throw new ReleaseException($"Каталога сборки нет: {build}");
+        }
+
+        int version = options.TryGetValue("version", out string? explicitVersion)
+            ? ParseVersion(explicitVersion, "--version")
+            : ReadClientVersion(options.GetValueOrDefault("client-version"));
+        if (options.TryGetValue("expected-version", out string? expected) && ParseVersion(expected, "--expected-version") != version)
+        {
+            throw new ReleaseException(
+                $"Версия тега {expected} не совпадает с версией клиента {version} ({VersionSourceRelativePath}).");
+        }
+
+        string launcher = Path.Combine(build, UpdateLayout.LauncherFileName);
+        if (!File.Exists(launcher))
+        {
+            throw new ReleaseException(
+                $"В сборке нет {UpdateLayout.LauncherFileName}: соберите его (tools/launcher/Kern.Launcher) и положите в {build}.");
+        }
+
+        string versionNumber = version.ToString(CultureInfo.InvariantCulture);
+        string versionDirectory = Path.Combine(root, UpdateLayout.VersionsDirectoryName, versionNumber);
+        if (Directory.Exists(versionDirectory))
+        {
+            throw new ReleaseException(
+                $"{versionDirectory} уже существует. Версии не меняются на месте: соберите другую версию или уберите каталог.");
+        }
+
+        Directory.CreateDirectory(versionDirectory);
+        int count;
+        try
+        {
+            count = CopyBuild(build, versionDirectory);
+            File.Copy(launcher, Path.Combine(root, UpdateLayout.LauncherFileName), overwrite: true);
+            string launcherConfig = launcher + LauncherConfigExtension;
+            if (File.Exists(launcherConfig))
+            {
+                File.Copy(launcherConfig, Path.Combine(root, UpdateLayout.LauncherFileName + LauncherConfigExtension), overwrite: true);
+            }
+
+            File.WriteAllText(Path.Combine(root, UpdateLayout.CurrentFileName), versionNumber + Environment.NewLine);
+        }
+        catch
+        {
+            try
+            {
+                Directory.Delete(versionDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Недоделанная версия останется: следующая попытка укажет на каталог.
+            }
+
+            throw;
+        }
+
+        Console.WriteLine($"Установка собрана: версия {version} в {versionDirectory} ({count} файлов)");
+        Console.WriteLine($"Запуск: {Path.Combine(root, UpdateLayout.LauncherFileName)}");
+
+        string? output = options.GetValueOrDefault("out");
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            return 0;
+        }
+
+        string archivePath = output.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+            ? output
+            : Path.Combine(output, $"kern-install-{versionNumber}-{platform}.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(archivePath))!);
+        File.Delete(archivePath);
+        var enumeration = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false };
+        using (ZipArchive zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            foreach (string path in Directory.EnumerateFiles(root, "*", enumeration))
+            {
+                ZipFileExtensions.CreateEntryFromFile(
+                    zip,
+                    path,
+                    Path.GetRelativePath(root, path).Replace('\\', '/'),
+                    CompressionLevel.Fastest);
+            }
+        }
+
+        Console.WriteLine($"Архив установки: {Path.GetFullPath(archivePath)} ({new FileInfo(archivePath).Length} байт)");
+        return 0;
+    }
+
+    private static int CopyBuild(string build, string destination)
+    {
+        int count = 0;
+        foreach (string relative in EnumerateBuildFiles(build))
+        {
+            string target = Path.Combine(destination, relative.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(build, relative), target);
+            count++;
+        }
+
+        return count;
     }
 
     private static int Verify(Dictionary<string, string> options)

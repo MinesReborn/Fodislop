@@ -8,28 +8,13 @@ using UnityEngine;
 
 namespace Kern.Update;
 
-// Как клиент закрывает себя, когда файлы игры должен переложить помощник.
+// Как клиент закрывается, когда установку переключило обновление: лаунчер
+// ждёт выхода процесса, поэтому затянувшийся выход обрывается.
 internal static class UpdateProcess
 {
     private const int GraceSeconds = 5;
 
     private static Timer? s_killer;
-
-    /// <summary>
-    /// Жёстко и сразу — в точке запуска, до первой сцены: клиент не должен
-    /// успеть открыть данные, которые тут же раскладывает помощник.
-    /// </summary>
-    public static void Kill()
-    {
-        try
-        {
-            Process.GetCurrentProcess().Kill();
-        }
-        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
-        {
-            Application.Quit();
-        }
-    }
 
     /// <summary>Обычный выход: клиент успевает сохранить данные; затянулся — жёстко.</summary>
     public static void Quit()
@@ -37,5 +22,17 @@ internal static class UpdateProcess
         Application.Quit();
         s_killer ??= new Timer(state => Kill(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         s_killer.Change(TimeSpan.FromSeconds(GraceSeconds), Timeout.InfiniteTimeSpan);
+    }
+
+    private static void Kill()
+    {
+        try
+        {
+            Process.GetCurrentProcess().Kill();
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        {
+            // Не вышло — остаётся обычный выход, уже запрошенный выше.
+        }
     }
 }

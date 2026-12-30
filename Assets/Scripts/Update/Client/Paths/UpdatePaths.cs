@@ -7,13 +7,15 @@ using UnityEngine;
 namespace Kern.Update;
 
 /// <summary>
-/// Каталоги самообновления. Папка игры — та же, что корень данных игрока
-/// (PlayerDataRoot): рядом с исполняемым файлом.
+/// Где игра установлена. Папка сборки — родитель каталога данных Unity
+/// (Kern_Data); по ней распознаётся раскладка самообновления.
 /// </summary>
 public static class UpdatePaths
 {
-    public static string GameDirectory => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+    /// <summary>Каталог исполняемого файла игры (рядом с Kern_Data).</summary>
+    public static string ExecutableDirectory =>
+        Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
 
-    /// <summary>Имя каталога данных сборки (например, «Kern_Data»).</summary>
-    public static string DataDirectoryName => Path.GetFileName(Application.dataPath);
+    /// <summary>null — игра запущена не из versions/<номер>/: самообновление выключено.</summary>
+    public static VersionedLayout? Layout { get; } = UpdateLayout.Resolve(ExecutableDirectory);
 }

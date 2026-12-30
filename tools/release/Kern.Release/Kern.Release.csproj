@@ -18,4 +18,9 @@
     <ProjectReference Include="../../../Packages/MinesServerNetworking/MinesServer.Data/MinesServer.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Имена раскладки установки (versions/, current, Kern.Launcher.exe) — те же, что в клиенте. -->
+    <Compile Include="../../../Assets/Scripts/Update/Client/Paths/UpdateLayout.cs" Link="Shared/UpdateLayout.cs" />
+  </ItemGroup>
+
 </Project>

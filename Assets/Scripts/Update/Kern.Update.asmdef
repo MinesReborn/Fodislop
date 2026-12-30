@@ -7,7 +7,6 @@
         "Kern.Core",
         "MinesServer.Data",
         "MinesServer.Networking",
-        "Newtonsoft.Json",
         "VContainer"
     ],
     "includePlatforms": [],

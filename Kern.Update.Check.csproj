@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Проверка Kern.Update без Unity: сборка сборки обновления (типы, nullable) и
-    прогон её файловых тестов — журнал, план, помощник — не требуют движка.
+    прогон её файловых тестов — раскладка, версии, указатели, лаунчер — не требуют движка.
     Аналогично Kern.UI.Check.csproj, но с тестами:
 
       dotnet test Kern.Update.Check.csproj -p:UnityManagedDir=<Managed каталог редактора из ProjectVersion.txt>

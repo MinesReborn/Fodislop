@@ -11,8 +11,9 @@ using MinesServer.Data;
 
 namespace Kern.Update;
 
-// Доставляет релиз в staging: манифест с подписью и файлы по плану — тремя
-// рабочими, с повторами; каждый скачанный файл сверяется с манифестом.
+// Доставляет релиз в versions/<номер>.downloading: манифест с подписью и
+// файлы по плану — тремя рабочими, с повторами; каждый скачанный файл
+// сверяется с манифестом.
 internal sealed class ReleaseFetcher
 {
     private const int DownloadWorkers = 3;
@@ -20,12 +21,12 @@ internal sealed class ReleaseFetcher
     private const int MaxSignatureBytes = 1024;
 
     private readonly ReleaseDownloader _downloader;
-    private readonly ReleaseInstaller _installer;
+    private readonly ReleaseStore _store;
 
-    public ReleaseFetcher(ReleaseDownloader downloader, ReleaseInstaller installer)
+    public ReleaseFetcher(ReleaseDownloader downloader, ReleaseStore store)
     {
         _downloader = downloader;
-        _installer = installer;
+        _store = store;
     }
 
     // Подпись проверяется до разбора JSON: манифест без подписи доверенного ключа не читается.
@@ -70,14 +71,14 @@ internal sealed class ReleaseFetcher
     public async UniTask DownloadAsync(
         string baseUrl,
         int target,
-        List<ReleaseStep> steps,
+        List<ClientReleaseFile> files,
         Action<int> onProgress,
         CancellationToken cancellationToken)
     {
-        ReleaseInstaller installer = _installer;
+        ReleaseStore store = _store;
         string platform = ClientReleasePlatformId.Current;
-        var queue = new Queue<ReleaseStep>(steps.Where(step => step.Kind != ReleaseStepKind.Remove));
-        long total = queue.Sum(step => step.Size);
+        var queue = new Queue<ClientReleaseFile>(files);
+        long total = queue.Sum(file => file.Size);
         long done = 0;
         int networkFailures = 0;
         bool stopped = false;
@@ -87,15 +88,15 @@ internal sealed class ReleaseFetcher
             while (!stopped && queue.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ReleaseStep step = queue.Dequeue();
+                ClientReleaseFile file = queue.Dequeue();
                 try
                 {
                     bool staged = await UniTask.RunOnThreadPool(
-                        () => installer.IsStagedCurrent(target, step),
+                        () => store.IsStagedCurrent(target, file),
                         cancellationToken: cancellationToken);
                     if (!staged)
                     {
-                        await DownloadFileAsync(step);
+                        await DownloadFileAsync(file);
                     }
                 }
                 catch (Exception)
@@ -105,33 +106,33 @@ internal sealed class ReleaseFetcher
                 }
 
                 networkFailures = 0;
-                done += step.Size;
+                done += file.Size;
                 onProgress(total > 0 ? (int)(done * 100 / total) : 100);
             }
         }
 
         // Скачанное сверяется с манифестом. Сбой сети в трёх файлах подряд — сервер
         // раздачи недоступен, дальше пробовать бессмысленно.
-        async UniTask DownloadFileAsync(ReleaseStep step)
+        async UniTask DownloadFileAsync(ClientReleaseFile file)
         {
-            string path = installer.StagedPath(target, step.Path);
+            string path = store.StagedPath(target, file.Path);
             for (int attempt = 1; ; attempt++)
             {
                 try
                 {
                     await _downloader.DownloadFileAsync(
-                        ReleaseDownloader.FileUrl(baseUrl, platform, step.Path),
+                        ReleaseDownloader.FileUrl(baseUrl, platform, file.Path),
                         path,
-                        step.Size,
+                        file.Size,
                         cancellationToken);
                     bool intact = await UniTask.RunOnThreadPool(
-                        () => installer.IsStagedCurrent(target, step),
+                        () => store.IsStagedCurrent(target, file),
                         cancellationToken: cancellationToken);
                     if (!intact)
                     {
                         throw new ReleaseUpdateException(
                             ClientUpdateFailure.FileCorrupted,
-                            $"Файл не совпал с манифестом: {step.Path}");
+                            $"Файл не совпал с манифестом: {file.Path}");
                     }
 
                     return;
@@ -143,7 +144,7 @@ internal sealed class ReleaseFetcher
                     {
                         throw new ReleaseUpdateException(
                             ClientUpdateFailure.ManifestUnavailable,
-                            $"Сервер не отдаёт файл релиза: {step.Path}",
+                            $"Сервер не отдаёт файл релиза: {file.Path}",
                             exception);
                     }
 

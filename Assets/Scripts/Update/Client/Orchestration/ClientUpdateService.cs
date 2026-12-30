@@ -17,12 +17,14 @@ namespace Kern.Update;
 
 // Самообновление клиента. Сервер называет актуальную и минимальную версии;
 // клиент скачивает релиз с сервера раздачи, проверяет подпись манифеста и
-// хеши файлов, затем заменяет файлы игры — не сам (они открыты, пока он
-// работает), а помощником после выхода.
+// хеши файлов и складывает новую версию рядом со старой
+// (versions/<номер>.downloading, затем — versions/<номер>). Переключение
+// установки — атомарная запись «current»; рабочие файлы не меняются, поэтому
+// клиенту не нужен помощник после выхода. Перезапускает установку лаунчер.
 //
 // Клиент ниже минимума обновляется обязательно: экран заблокирован, по готовности
 // клиент перезапускается. Клиент между минимумом и актуальной версией скачивает
-// релиз в фоне и предлагает перезапуск; без ответа релиз ставится при выходе.
+// релиз в фоне и предлагает перезапуск; без ответа установка переключится при выходе.
 public sealed class ClientUpdateService : IStartable, IDisposable
 {
     private const string BootOperation = "client_update_boot";
@@ -48,18 +50,20 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     private readonly ClientUpdateReporter _reporter;
     private readonly ReleaseDownloader _downloader = new();
 
-    private ReleaseInstaller? _installer;
+    // null — игра запущена не из versions/<номер>/: такая сборка себя не обновляет.
+    private ReleaseStore? _store;
     private ReleaseFetcher? _fetcher;
+    private int _version;
     private CancellationTokenSource? _run;
     private State _state;
     private int _targetVersion;
     private int _minimumVersion;
     private bool _mandatory;
     private string _baseUrl = string.Empty;
-    private List<ReleaseStep>? _steps;
+    private ClientReleaseManifest? _manifest;
 
-    // Журнал применённого релиза этой версии: резерв живёт, пока версия не доказала, что запускается.
-    private ReleaseJournal? _unconfirmed;
+    // Версия, на которую установка переключилась в прошлый раз, ещё не подтверждена: прежняя живёт.
+    private bool _unconfirmed;
 
     public ClientUpdateService(
         INetworkService network,
@@ -77,13 +81,14 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     public void Start()
     {
         Application.quitting += OnQuitting;
-        if (ClientReleasePlatformId.Current.Length == 0)
+        if (ClientReleasePlatformId.Current.Length == 0 || UpdatePaths.Layout is not { } layout)
         {
             return;
         }
 
-        _installer = new ReleaseInstaller(UpdatePaths.GameDirectory, UpdatePaths.DataDirectoryName);
-        _fetcher = new ReleaseFetcher(_downloader, _installer);
+        _store = new ReleaseStore(layout.Root);
+        _version = layout.Version;
+        _fetcher = new ReleaseFetcher(_downloader, _store);
         _operations.Run(BootOperation, BootAsync);
     }
 
@@ -96,11 +101,21 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     /// <summary>Сервер назвал версии; релиз новее работающего клиента — обновление начинается.</summary>
     public void RequestUpdate(int latestVersion, int minimumVersion, string baseUrl)
     {
-        ReleaseInstaller? installer = _installer;
         int current = ClientProtocolVersion.ClientVersion;
         int target = Math.Max(latestVersion, minimumVersion);
-        if (installer == null || target <= current)
+        if (target <= current)
         {
+            return;
+        }
+
+        if (_store == null)
+        {
+            // Сборка вне раскладки установки обновляется только вручную.
+            if (minimumVersion > current)
+            {
+                ShowManual(target);
+            }
+
             return;
         }
 
@@ -129,7 +144,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _minimumVersion = minimumVersion;
         _mandatory = mandatory;
         _baseUrl = baseUrl;
-        _steps = null;
+        _manifest = null;
         _state = State.Idle;
         _reporter.Reset();
         if (_mandatory)
@@ -158,25 +173,16 @@ public sealed class ClientUpdateService : IStartable, IDisposable
 
     private async UniTask BootAsync(CancellationToken cancellationToken)
     {
-        ReleaseInstaller installer = _installer!;
-        ReleaseJournal? journal = await UniTask.RunOnThreadPool(() => installer.LoadJournal(), cancellationToken: cancellationToken);
-        switch (journal?.Phase)
+        ReleaseStore store = _store!;
+        UpdateState? state = await UniTask.RunOnThreadPool(() => store.LoadState(), cancellationToken: cancellationToken);
+        _unconfirmed = state is { Unconfirmed: > 0 } && state.Unconfirmed == _version;
+        if (_unconfirmed)
         {
-            case ReleaseJournal.ApplyingPhase:
-            case ReleaseJournal.RollingBackPhase:
-                // Ранний разбор до журнала не дошёл. Он завершается перезапуском процесса.
-                await UniTask.RunOnThreadPool(() => UpdateBoot.Run(installer), cancellationToken: cancellationToken);
-                return;
-            case ReleaseJournal.AppliedPhase when journal!.Version == ClientProtocolVersion.ClientVersion:
-                _unconfirmed = journal;
-                _operations.Run(ConfirmOperation, ConfirmLaterAsync);
-                return;
-            case ReleaseJournal.AppliedPhase:
-                await UniTask.RunOnThreadPool(() => installer.Confirm(journal!), cancellationToken: cancellationToken);
-                return;
+            _operations.Run(ConfirmOperation, ConfirmLaterAsync);
+            return;
         }
 
-        await UniTask.RunOnThreadPool(() => installer.Sweep(ClientProtocolVersion.ClientVersion), cancellationToken: cancellationToken);
+        await UniTask.RunOnThreadPool(() => store.Sweep(_version), cancellationToken: cancellationToken);
     }
 
     private async UniTask ConfirmLaterAsync(CancellationToken cancellationToken)
@@ -185,41 +191,55 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         await ConfirmAsync(cancellationToken);
     }
 
-    // Версия работает тридцать секунд без сбоя — резервы прежней больше не нужны.
+    // Версия работает тридцать секунд без сбоя — прежняя больше не нужна.
     private async UniTask ConfirmAsync(CancellationToken cancellationToken)
     {
-        if (_unconfirmed is not { } journal)
+        if (!_unconfirmed)
         {
             return;
         }
 
-        ReleaseInstaller installer = _installer!;
-        if (await UniTask.RunOnThreadPool(() => installer.Confirm(journal), cancellationToken: cancellationToken))
+        // Скачанный, но не включённый релиз не трогаем: к нему вернутся по кнопке игрока.
+        int keep = _state == State.Ready ? _targetVersion : 0;
+        int version = _version;
+        bool confirmed = await UniTask.RunOnThreadPool(
+            () => Confirm(_store!, version, keep),
+            cancellationToken: cancellationToken);
+        _unconfirmed = !confirmed;
+    }
+
+    private static bool Confirm(ReleaseStore store, int version, int keepVersion)
+    {
+        UpdateState? state = store.LoadState();
+        if (state is null || state.Unconfirmed != version)
         {
-            _unconfirmed = null;
+            return false;
         }
+
+        store.Confirm(version, keepVersion);
+        return true;
     }
 
     private async UniTask RunAsync(int target, CancellationToken cancellationToken)
     {
-        ReleaseInstaller installer = _installer!;
+        ReleaseStore store = _store!;
         try
         {
-            if (ReleaseBlocklist.Contains(installer.BlocklistPath, target))
+            if (ReleaseBlocklist.Contains(store.BlocklistPath, target))
             {
                 throw new ReleaseUpdateException(
                     ClientUpdateFailure.ApplyFailed,
                     $"Релиз {target} возвращён после сбоев на старте и не ставится сам.");
             }
 
-            if (!installer.IsWritable())
+            if (!store.IsWritable())
             {
                 throw new ReleaseUpdateException(
                     ClientUpdateFailure.NotWritable,
-                    $"Папка игры не доступна для записи: {installer.GameDirectory}");
+                    $"Каталог версий не доступен для записи: {store.VersionsDirectory}");
             }
 
-            if (_unconfirmed != null)
+            if (_unconfirmed)
             {
                 await ConfirmAsync(cancellationToken);
             }
@@ -229,15 +249,15 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                 Show(ClientUpdateText.Checking(_localization));
             }
 
-            await UniTask.RunOnThreadPool(() => installer.Sweep(ClientProtocolVersion.ClientVersion), cancellationToken: cancellationToken);
-            await UniTask.RunOnThreadPool(() => installer.DeleteOtherStaging(target), cancellationToken: cancellationToken);
+            await UniTask.RunOnThreadPool(() => store.Sweep(_version), cancellationToken: cancellationToken);
+            await UniTask.RunOnThreadPool(() => store.DeleteOtherDownloading(target), cancellationToken: cancellationToken);
 
             _state = State.Downloading;
             _reporter.Report(target, ClientUpdatePhase.Downloading, 0, ClientUpdateFailure.None);
             ClientReleaseManifest manifest = await _fetcher!.FetchManifestAsync(_baseUrl, target, cancellationToken);
-            List<ReleaseStep> steps = await UniTask.RunOnThreadPool(() => installer.Plan(manifest), cancellationToken: cancellationToken);
-            long pending = await UniTask.RunOnThreadPool(() => installer.PendingBytes(target, steps), cancellationToken: cancellationToken);
-            long free = installer.FreeBytes();
+            List<ClientReleaseFile> files = await UniTask.RunOnThreadPool(() => store.Plan(manifest), cancellationToken: cancellationToken);
+            long pending = await UniTask.RunOnThreadPool(() => store.PendingBytes(target, files), cancellationToken: cancellationToken);
+            long free = store.FreeBytes();
             if (free >= 0 && free < pending + FreeSpaceMarginBytes)
             {
                 throw new ReleaseUpdateException(
@@ -245,8 +265,8 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                     $"Мало места: нужно {pending} байт, свободно {free}.");
             }
 
-            await _fetcher.DownloadAsync(_baseUrl, target, steps, percent => ReportDownload(target, percent), cancellationToken);
-            _steps = steps;
+            await _fetcher.DownloadAsync(_baseUrl, target, files, percent => ReportDownload(target, percent), cancellationToken);
+            _manifest = manifest;
             if (_mandatory)
             {
                 await ApplyAndExitAsync();
@@ -270,38 +290,63 @@ public sealed class ClientUpdateService : IStartable, IDisposable
 
     private async UniTask ApplyAndExitAsync()
     {
-        ReleaseInstaller installer = _installer!;
         int target = _targetVersion;
         _state = State.Applying;
         _reporter.Report(target, ClientUpdatePhase.Applying, 0, ClientUpdateFailure.None);
         Show(ClientUpdateText.Installing(_localization));
-        bool started = await UniTask.RunOnThreadPool(() => Install(relaunch: true));
-        if (!started)
+
+        // Начатое переключение не прерывается: указатель либо не тронут, либо переведён целиком.
+        bool switched = await UniTask.RunOnThreadPool(() => Switch(target), cancellationToken: CancellationToken.None);
+        if (!switched)
         {
-            // Файлы не тронуты: клиент продолжает работу.
             throw new ReleaseUpdateException(
-                ClientUpdateFailure.RelaunchFailed,
-                $"Помощник обновления не запустился: {installer.RootDirectory}");
+                ClientUpdateFailure.ApplyFailed,
+                $"Не удалось поставить релиз {target} на место и переключить установку.");
         }
 
         Show(ClientUpdateText.Restarting(_localization));
+        RestartThroughLauncher(target);
         UpdateProcess.Quit();
     }
 
-    // Журнал пишется до запуска помощника: по нему тот и раскладывает файлы после выхода.
-    private bool Install(bool relaunch)
+    // Версия встаёт на место сверкой с манифестом и одним переименованием; установка переключается записью «current».
+    private bool Switch(int target)
     {
-        ReleaseInstaller installer = _installer!;
-        ReleaseJournal journal = installer.Begin(_targetVersion, _steps!);
-        List<ReleaseMove> moves = installer.PendingApplyMoves(journal, verifyInstalled: false, out bool broken);
-        if (broken || !UpdateLaunch.TryStartHelper(installer, moves, relaunch))
+        try
         {
-            ReleaseJournalStore.Delete(installer.JournalPath);
+            _store!.Finalize(target, _manifest!);
+            _store.SwitchTo(target, _version);
+            return true;
+        }
+        catch (Exception exception) when (exception is ReleaseApplyException or IOException or UnauthorizedAccessException)
+        {
+            Debug.LogWarning($"[ClientUpdate] Релиз {target} не переключён: {exception}");
             return false;
         }
-
-        return true;
     }
+
+    // Новую версию после выхода этого процесса откроет лаунчер; нет лаунчера — открывается её исполняемый файл напрямую.
+    private void RestartThroughLauncher(int target)
+    {
+        ReleaseStore store = _store!;
+        IReadOnlyList<string> arguments = LauncherStart.GameArguments();
+        if (LauncherStart.TryStart(store.LauncherPath, System.Diagnostics.Process.GetCurrentProcess().Id, arguments)
+            || LauncherStart.TryStartExecutable(store.GameExecutable(target), arguments))
+        {
+            return;
+        }
+
+        Debug.LogWarning($"[ClientUpdate] Лаунчер не запустился: откройте {store.GameExecutable(target)} вручную.");
+    }
+
+    private void ShowManual(int target) =>
+        _presenter.ShowActions(
+            ClientUpdateText.Manual(_localization, target),
+            new[]
+            {
+                new ClientUpdateAction(ClientUpdateText.Exit(_localization), Application.Quit),
+            },
+            blocking: true);
 
     private void ShowReadyPrompt()
     {
@@ -335,7 +380,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _reporter.Report(_targetVersion, ClientUpdatePhase.Failed, 0, failure);
         if (!_mandatory)
         {
-            // Фоновое обновление не мешает игре: сбой виден серверу и в журнале.
+            // Фоновое обновление не мешает игре: сбой виден серверу и в Player.log.
             _presenter.Hide();
             return;
         }
@@ -352,7 +397,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
 
     private void Retry()
     {
-        ReleaseBlocklist.Remove(_installer!.BlocklistPath, _targetVersion);
+        ReleaseBlocklist.Remove(_store!.BlocklistPath, _targetVersion);
         RequestUpdate(_targetVersion, _minimumVersion, _baseUrl);
     }
 
@@ -379,16 +424,22 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     {
         try
         {
-            if (_unconfirmed is { } journal)
+            if (_unconfirmed && _store is { } store)
             {
-                journal.Running = false;
-                _installer!.SaveJournal(journal);
+                // Обычный выход: лаунчер не посчитает этот запуск сбоем.
+                UpdateState? state = store.LoadState();
+                if (state is { Running: true })
+                {
+                    state.Running = false;
+                    store.SaveState(state);
+                }
             }
 
-            // Фоновый релиз, который игрок не перезапустил, ставится сейчас: помощник разложит файлы после выхода.
-            if (_state == State.Ready && !Install(relaunch: false))
+            // Фоновый релиз, который игрок не перезапустил: установка переключится сейчас,
+            // новую версию откроет лаунчер при следующем запуске.
+            if (_state == State.Ready && !Switch(_targetVersion))
             {
-                Debug.LogWarning("[ClientUpdate] Помощник обновления не запустился: релиз останется в staging до следующего запуска.");
+                Debug.LogWarning("[ClientUpdate] Релиз останется скачанным до следующего запуска.");
             }
         }
         catch (Exception exception)

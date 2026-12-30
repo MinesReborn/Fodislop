@@ -2,18 +2,19 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
-using Newtonsoft.Json;
 
 namespace Kern.Update;
 
 /// <summary>
-/// Версии, которые приложение не ставит само: новая версия трижды падала
-/// на старте, и клиент вернулся к прежней. Повтор — только по кнопке игрока.
+/// Версии, которые установка не ставит сама: новая версия трижды не дожила
+/// до обычного выхода, и установка вернулась к прежней. Повтор — только по
+/// кнопке игрока. Файл — по номеру в строке: его ведёт лаунчер без библиотек.
 /// </summary>
 public static class ReleaseBlocklist
 {
-    public const string FileName = "failed.json";
+    public const string FileName = "blocked";
 
     public static bool Contains(string path, int version) => Read(path).Contains(version);
 
@@ -40,25 +41,38 @@ public static class ReleaseBlocklist
 
     private static List<int> Read(string path)
     {
+        var versions = new List<int>();
         if (!File.Exists(path))
         {
-            return new List<int>();
+            return versions;
         }
 
         try
         {
-            return JsonConvert.DeserializeObject<List<int>>(File.ReadAllText(path)) ?? new List<int>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                if (UpdateLayout.TryParseVersion(line.Trim(), out int version) && !versions.Contains(version))
+                {
+                    versions.Add(version);
+                }
+            }
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException or
-                                           ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new List<int>();
+            // Не читается — как будто пуст.
         }
+
+        return versions;
     }
 
     private static void Write(string path, List<int> versions)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonConvert.SerializeObject(versions));
+        var text = new System.Text.StringBuilder();
+        foreach (int version in versions)
+        {
+            text.Append(version.ToString(CultureInfo.InvariantCulture)).Append(Environment.NewLine);
+        }
+
+        AtomicFile.WriteText(path, text.ToString());
     }
 }

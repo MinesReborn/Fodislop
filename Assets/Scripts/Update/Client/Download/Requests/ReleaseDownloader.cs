@@ -12,7 +12,7 @@ using UnityEngine.Networking;
 namespace Kern.Update;
 
 // Адреса релиза на сервере и загрузка по ним: манифест с подписью целиком,
-// файлы — в staging с докачкой после обрыва.
+// файлы — в versions/<номер>.downloading с докачкой после обрыва.
 public sealed class ReleaseDownloader
 {
     public const int RequestTimeoutSeconds = 30;

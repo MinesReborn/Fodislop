@@ -1,11 +1,12 @@
 name: Client release
 
 # Тег v<версия клиента> (число — константа ClientVersion, иначе упаковка
-# падает): сборка Windows без -kernDev, подписанный архив
-# (tools/release/Kern.Release) и GitHub Release с ним. Сервер раздаёт архив
-# игрокам после импорта во вкладке «Клиент» админ-консоли. Закрытый ключ —
-# секрет KERN_RELEASE_PRIVATE_JSON (содержимое kern-release-private.json);
-# открытый лежит в Kern.Update.ReleaseSigningKey и в config.json сервера.
+# падает): сборка Windows без -kernDev, лаунчер, подписанный архив
+# (tools/release/Kern.Release) и полная установка — оба в GitHub Release.
+# Сервер раздаёт архив игрокам после импорта во вкладке «Клиент» админ-консоли.
+# Закрытый ключ — секрет KERN_RELEASE_PRIVATE_JSON (содержимое
+# kern-release-private.json); открытый лежит в Kern.Update.ReleaseSigningKey
+# и в config.json сервера.
 on:
   push:
     tags: ["v[0-9]*"]
@@ -52,6 +53,13 @@ jobs:
               -kernFmodSkipCompile \
               -logFile -
 
+      - name: Build launcher
+        # Тонкий net48-лаунчер, через который открывается установка; он же
+        # обновляется вместе с версией, поэтому лежит в корне сборки.
+        run: |
+          dotnet publish tools/launcher/Kern.Launcher/Kern.Launcher.csproj \
+            -c Release -f net48 -o Build/Windows
+
       - name: Pack and sign
         env:
           PRIVATE_KEY_JSON: ${{ secrets.KERN_RELEASE_PRIVATE_JSON }}
@@ -67,8 +75,19 @@ jobs:
             --out dist
           rm -f "$key"
 
+      # Полная установка для новой игры: versions/<версия>/, лаунчер, «current».
+      # Обновляться она будет уже архивом из предыдущего шага.
+      - name: Install archive
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dotnet run -c Release --project tools/release/Kern.Release/Kern.Release.csproj -- \
+            layout --build Build/Windows \
+            --root "$RUNNER_TEMP/kern-install" \
+            --expected-version "$version" \
+            --out dist
+
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/kern-client-*.zip
+          files: dist/*.zip
           generate_release_notes: true
