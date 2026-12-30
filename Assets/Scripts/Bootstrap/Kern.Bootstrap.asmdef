@@ -4,6 +4,7 @@
     "references": [
         "UniTask",
         "Kern.Contracts",
+        "Kern.Update",
         "Kern.Networking",
         "Kern.AssetPipeline",
         "Kern.World",

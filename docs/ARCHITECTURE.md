@@ -45,7 +45,9 @@ Build-порядок валидирует `BuildSceneOrder` (`Assets/Scripts/Edi
   `AudioBankManifestState`, `ShaderWarmupService`, `ItemRegistry` (как
   `IItemCatalog`), `LocalPlayerState`, `PlayerStatsModel`, процессоры
   `PlayerIdentityProcessor` + `LoadingTipProcessor`, `WorldLoadProgress`,
-  `WindowCommandStream`, `GameplayCameraService`, `HDROutputReconciler`.
+  `WindowCommandStream`, `GameplayCameraService`, `HDROutputReconciler`;
+  самообновление (§8): `ClientUpdateService`, `ClientUpdateProcessor`,
+  экран `ClientUpdatePresenter` на панели загрузки.
 - `GameLifetimeScope` — игровой scope: `MapStorage`, процессоры пакетов
   (`Registration/Networking/GamePacketProcessorRegistration.cs`),
   `ServerWindowPresenter`, `PacketHandler`, `GameManager`, менеджеры в группах
@@ -111,9 +113,9 @@ startup-ready → scenery → presentation-ready).
   (`InboundPacketDrain`). `HoldInboundPackets/ReleaseInboundPackets`
   удерживают игровые пакеты до готовности презентации; сессионные пакеты
   (`OpenWindow/CloseWindow/Modal/OpenURL/RuntimeAsset/AuthToken/Ping/
-  Disconnect/Reconnect/Outdated`) идут в обход удержания.
+  Disconnect/Reconnect/Outdated/ClientUpdateInfo`) идут в обход удержания.
 - **Handshake**: `ConnectionManager.SendClientHelloIfNeeded` —
-  `ClientHelloPacket(ClientVersion=7, OS, OSVersion, HardwareFingerprint =
+  `ClientHelloPacket(ClientVersion=8, OS, OSVersion, HardwareFingerprint =
   SystemInfo.deviceUniqueIdentifier, AuthToken из хранилища)`. Пакеты,
   созданные до hello, буферизуются и flush'атся после него.
 - **Токены**: `GameTokenStore` — PlayerPrefs, ключ `"AuthToken6"`;
@@ -125,10 +127,11 @@ startup-ready → scenery → presentation-ready).
   `ClientPacket((uint)DateTimeOffset.UtcNow.Ticks, packet)`;
   `SendAction(IActionClientPacket)` — подставляет позицию локального игрока в
   `ActionClientPacket(X, Y, action)`.
-- **Версия**: `ClientProtocolVersion.ClientVersion = 7`
-  (`Networking/Processing/Contracts/Version/`); сервер шлёт
-  `OutdatedClientPacket` при несоответствии — `StatusProcessor` показывает
-  причину и открывает `UpdateURL`.
+- **Версия**: `ClientProtocolVersion.ClientVersion = 8`
+  (`Networking/Processing/Contracts/Version/`). Устаревшему клиенту сервер
+  отвечает одним из двух пакетов: `ClientUpdateInfoPacket` — Windows-клиенту с
+  апдейтером, обновляется сам (§8); `OutdatedClientPacket` — остальным,
+  `StatusProcessor` показывает причину и открывает `UpdateURL`.
 
 ## 5. Обработка пакетов
 
@@ -147,6 +150,7 @@ startup-ready → scenery → presentation-ready).
 | `ClientConfigProcessor` | ClientConfig | громкости FMOD-шин, текстуры, конфиг-эффекты |
 | `StatusProcessor` | Online, Ping, Outdated, Add/ClearStatusLine(s) | `IPlayerStats` + `NetworkStatusModel` |
 | `LoadingTipProcessor` | LoadingTip | совет на экране входа (application-уровень) |
+| `ClientUpdateProcessor` | ClientUpdateInfo | `ClientUpdateService`: начать или уточнить обновление (application-уровень) |
 | `PlayerInfoProcessor` | PlayerInfo, MovementSpeed, Teleport, RobotInfo, RobotPosition, AutoMineState, FriendlyFireState | спавн локального игрока (BotId), метаданные/позиции роботов → `IRobotService` |
 | `PlayerStatsProcessor` | Level, Health, Currency, Geology, Basket, MaxDepth, SkillProgress | `IPlayerStats` (batch-aware) |
 | `InventoryProcessor` | Inventory, SelectItem, DeselectItem | `IInventoryState`, `IItemPlacementState`, `IItemCatalog` |
@@ -174,6 +178,7 @@ startup-ready → scenery → presentation-ready).
 | `Kern.Diagnostics` | `Diagnostics` | FrameBudget, телеметрия, лог |
 | `Kern.Application` | `Game` | геймплей и игрок |
 | `Kern.Networking` | `Networking` | транспорт, диспатч, сетевые модели |
+| `Kern.Update` | `Update` | самообновление Windows-клиента; контракт экрана — asmref в `Kern.Contracts` |
 | `Kern.Presentation` | `Rendering` | рендер и пост-обработка |
 | `Kern.UI` | `UI` | UI Toolkit презентация |
 | `Kern.World` | `World` | мир, террейн, свет, стриминг |
@@ -197,3 +202,52 @@ startup-ready → scenery → presentation-ready).
 - Одна камера на приложение: `GameplayCamera.BindPersistent` (Bootstrap);
   gameplay-компоненты получают `IGameplayCamera`, `Camera.main` запрещён.
   Меню-сцена рендерится в controller-owned RenderTexture на своём слое.
+
+## 8. Самообновление клиента
+
+Сборка `Kern.Update` (`Assets/Scripts/Update/`) обновляет Windows-клиент без
+ручной переустановки. Первая версия с апдейтером — 8: более старые обновляются
+по ссылке, как раньше (`OutdatedClientPacket`).
+
+- **Сигнал.** Сервер присылает `ClientUpdateInfoPacket` (актуальная и
+  минимальная версии, каталог релиза) после `ClientHelloPacket` и при
+  публикации релиза; `ClientUpdateProcessor` отдаёт его `ClientUpdateService`
+  (уровень приложения — пакет приходит и в меню, и в игре).
+- **Обязательно** (клиент ниже минимума): экран блокирован, по готовности
+  клиент перезапускается. **В фоне** (между минимумом и актуальной): релиз
+  качается без помех, по готовности показывается карточка «перезапустить /
+  позже»; без ответа релиз ставится при выходе.
+- **Загрузка** (`ReleaseFetcher` над `ReleaseDownloader`): `manifest.json` +
+  `manifest.sig` по адресу `BaseUrl` + платформа; подпись RSA проверяется до
+  разбора JSON ключом `ReleaseSigningKey` (тот же, что `ClientReleasePublicKey`
+  сервера). Файлы качаются в `_update/<версия>/files/` тремя рабочими с докачкой
+  (`Range`) и сверяются с SHA-256 манифеста; только отсутствующие и изменившиеся —
+  план считает `ReleaseInstaller.Plan` по хешам файлов игры. Лишние файлы сборки
+  (каталоги `Kern_Data` и `MonoBleedingEdge`) убираются; данные игрока
+  манифест не описывает — не трогаются.
+- **Применение.** Работающий клиент держит файлы игры открытыми, поэтому их
+  переносит не он, а помощник — сценарий `_update/apply.cmd`: ждёт, пока
+  клиент отпустит `_update/running.lock`, перемещает файлы по `_update/moves.txt`
+  (прежний → `<путь>.old`, скачанный → на место) и запускает клиент с той же
+  командной строкой (`CommandLineText`). Журнал
+  `_update/journal.json` пишется до запуска помощника; состояние каждого шага
+  вычисляется по диску, поэтому оборванное применение продолжается со
+  следующего запуска (`UpdateBoot`,
+  `RuntimeInitializeLoadType.SubsystemRegistration`).
+- **Предохранители.** Три старта процесса новой версии подряд без подтверждения
+  (30 с работы или обычный выход) — резерв возвращается на место тем же
+  помощником, версия попадает в `_update/failed.json` и не ставится сама до
+  кнопки «Повторить». Неудачные запуски помощника повторяются не больше трёх.
+- **Отчёты.** `ClientUpdateStatePacket` (стадия, прогресс, код неудачи) уходят
+  серверу только после полученного `ClientUpdateInfoPacket`.
+- **Экран.** `ClientUpdatePresenter` (`Kern.Bootstrap`) живёт на постоянной
+  панели загрузочного экрана (`BootstrapLoadingScreen.OverlayHost`) и повторяет
+  его облик; тексты — ключи `client.update.*` в словарях локализации.
+- **Пределы.** Только Windows x64: на остальных платформах
+  `ClientReleasePlatformId.Current` пуст и служба не запускается. После
+  перезапуска игрок оказывается в главном меню, а не в мире.
+
+Релиз собирает и подписывает `tools/release/Kern.Release` (ключ — секрет CI,
+`.github/workflows/release.yml`), на сервер его импортирует вкладка «Клиент»
+админ-консоли. Проверки без Unity: `dotnet test Kern.Update.Check.csproj
+-p:UnityManagedDir=…` — журнал, план, сценарий помощника.
