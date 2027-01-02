@@ -29,6 +29,9 @@ internal sealed class FileDownloadHandler : DownloadHandlerScript
     /// <summary>Докачка: серверу отправлен Range с уже имеющимся объёмом.</summary>
     public bool RangeRequested { get; }
 
+    /// <summary>Принятые байты файла, включая доставшиеся от прошлой попытки; для живого прогресса.</summary>
+    public long Received => Interlocked.Read(ref _received);
+
     /// <summary>Ответ длиннее файла из манифеста.</summary>
     public bool LimitExceeded { get; private set; }
 

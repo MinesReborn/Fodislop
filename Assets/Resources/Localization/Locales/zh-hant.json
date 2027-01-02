@@ -713,7 +713,7 @@
   "client.update.downloading": "下載中… {0}%",
   "client.update.installing": "正在安裝更新…",
   "client.update.restarting": "重新啟動…",
-  "client.update.ready": "版本 {0} 已下載。{1}，或繼續遊戲——退出遊戲時安裝更新。",
+  "client.update.ready": "版本 {0} 已下載並校驗。現在重新啟動，或繼續遊戲——退出遊戲時安裝更新。",
   "client.update.failed": "版本 {0} 未能安裝：{1}",
   "client.update.failure.manifest_unavailable": "更新伺服器沒有回應",
   "client.update.failure.manifest_rejected": "發行版未經信任的金鑰簽署",
@@ -724,5 +724,12 @@
   "client.update.restart_now": "立即重新啟動",
   "client.update.later": "稍後",
   "client.update.retry": "重試",
-  "client.update.exit": "退出"
+  "client.update.exit": "退出",
+  "client.update.cancel": "取消",
+  "client.update.close": "關閉",
+  "client.update.action_fmt": "更新至 {0}",
+  "client.update.tooltip": "有可用更新——不更新也可以繼續遊戲。",
+  "client.update.downloading_version": "正在下載版本 {0}",
+  "client.update.size_fmt": "{0} MB",
+  "client.update.speed_fmt": "{0} MB/s"
 }

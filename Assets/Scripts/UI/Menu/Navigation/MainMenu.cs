@@ -69,6 +69,9 @@ namespace Kern.UI.Menu
         private Kern.UI.Sound.UISoundPlayer _uiSound = null!;
         [Inject]
         private Kern.Rendering.Display.DisplayManager _display = null!;
+        // Самообновление: кнопка «Обновить до N» в строке версии меню
+        [Inject]
+        private Kern.Update.IClientUpdateController _updates = null!;
 
         // Окно настроек — общее с игрой; в меню живых систем графики нет, выбор сохраняется в конфиг
         private Kern.UI.Settings.SettingsWindow? _settings;
@@ -249,7 +252,8 @@ namespace Kern.UI.Menu
                 _worldEntry.OnPlayButtonClicked,
                 _worldEntry.CancelDescent,
                 _worldEntry.RetryDescent,
-                _loc);
+                _loc,
+                _updates);
 
             _loaderPanel.Reset();
         }
@@ -332,6 +336,7 @@ namespace Kern.UI.Menu
 
             _identityPresenter?.Dispose();
             _loaderPanel.Dispose();
+            _navigationPresenter.Dispose();
 
             if (_loc != null)
             {

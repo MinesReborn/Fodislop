@@ -90,3 +90,54 @@
 .boot-meter.is-idle {
     visibility: hidden;
 }
+
+/* ── Окно необязательного обновления (ClientUpdatePresenter): та же колонка карточкой на затемнении экрана ── */
+.boot-screen.upd-card-screen {
+    background-color: rgba(6, 5, 10, 0.78);
+}
+
+.boot.upd-card {
+    width: 460px;
+    padding: 30px 36px;
+    border-width: 1px;
+    border-color: var(--seam-strong);
+    background-color: rgba(12, 11, 20, 0.97);
+}
+
+.boot.upd-card .boot-logo {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 14px;
+}
+
+.boot.upd-card .boot-title {
+    font-size: var(--t-15);
+}
+
+.boot.upd-card .boot-meter {
+    margin-top: 14px;
+}
+
+/* Процент закачки — крупно, моно */
+.upd-percent {
+    margin: 16px 0 0 0;
+    padding: 0;
+    -unity-font-definition: var(--face-mono);
+    font-size: var(--t-16);
+    -unity-font-style: bold;
+    letter-spacing: 2px; /* 0.02em: интервал UI Toolkit — в сотых кегля */
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
+/* Байты и скорость под шкалой */
+.upd-detail {
+    margin: 10px 0 0 0;
+    padding: 0;
+    -unity-font-definition: var(--face-mono);
+    font-size: var(--t-5);
+    letter-spacing: 2px; /* 0.02em: интервал UI Toolkit — в сотых кегля */
+    color: var(--ash);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}

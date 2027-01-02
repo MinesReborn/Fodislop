@@ -361,3 +361,12 @@
     margin-right: var(--sp-5);
     background-color: var(--live);
 }
+
+/* «Обновить до N» рядом с версией: главная кнопка в полстроки, пока сервер не предложил релиз — скрыта */
+.menu-update {
+    height: 30px;
+    margin-left: var(--sp-6);
+    padding: 0 32px 0 var(--sp-6);
+    font-size: var(--t-5);
+    letter-spacing: 1px; /* 0.01em: интервал UI Toolkit — в сотых кегля */
+}

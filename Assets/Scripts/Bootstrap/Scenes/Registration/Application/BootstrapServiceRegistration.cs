@@ -85,11 +85,13 @@ internal static class BootstrapServiceRegistration
 
             // Самообновление клиента: экран живёт на постоянной панели загрузки,
             // служба и процессор приходящих версий — на уровне приложения
-            // (пакет приходит и в меню, и в игре).
+            // (пакет приходит и в меню, и в игре); меню получает её как кнопку «Обновить до N».
             builder.Register<ClientUpdatePresenter>(Lifetime.Singleton)
                 .As<Kern.Update.IClientUpdatePresenter>()
                 .AsSelf();
-            builder.RegisterEntryPoint<Kern.Update.ClientUpdateService>().AsSelf();
+            builder.RegisterEntryPoint<Kern.Update.ClientUpdateService>()
+                .AsSelf()
+                .As<Kern.Update.IClientUpdateController>();
             builder.RegisterEntryPoint<Kern.Update.ClientUpdateProcessor>().AsSelf();
 
             // World-load phases and server-window visibility are published by

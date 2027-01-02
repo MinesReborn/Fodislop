@@ -64,7 +64,7 @@
             </ui:Button>
         </ui:VisualElement>
 
-        <!-- Строка сборки: в сети, версия, сборка -->
+        <!-- Строка сборки: в сети, версия, сборка. «Обновить до N» рядом с версией появляется, когда сервер предложил релиз (MenuNavigationPresenter) -->
         <ui:VisualElement class="menu-foot">
             <ui:VisualElement class="menu-meta menu-online">
                 <ui:VisualElement class="menu-online__dot" />
@@ -74,6 +74,7 @@
             <ui:VisualElement class="menu-meta">
                 <ui:Label class="menu-meta__key caps" text="mainmenu.version_key" />
                 <ui:Button name="FooterVersionButton" class="menu-meta__value menu-meta__link" text="" />
+                <ui:Button name="FooterUpdateButton" class="btn btn--primary menu-update is-hidden"><ui:VisualElement class="ico ico--arrows btn__arrows" picking-mode="Ignore" /></ui:Button>
             </ui:VisualElement>
             <ui:VisualElement name="FooterBuild" class="menu-meta">
                 <ui:Label class="menu-meta__key caps" text="mainmenu.build_key" />

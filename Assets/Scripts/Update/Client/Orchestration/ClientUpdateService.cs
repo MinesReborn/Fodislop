@@ -23,15 +23,18 @@ namespace Kern.Update;
 // клиенту не нужен помощник после выхода. Перезапускает установку лаунчер.
 //
 // Клиент ниже минимума обновляется обязательно: экран заблокирован, по готовности
-// клиент перезапускается. Клиент между минимумом и актуальной версией скачивает
-// релиз в фоне и предлагает перезапуск; без ответа установка переключится при выходе.
-public sealed class ClientUpdateService : IStartable, IDisposable
+// клиент перезапускается. Необязательное обновление не качает само — меню
+// предлагает кнопку, по ней открывается окно с прогрессом; скачанный релиз
+// ставится по «Перезапустить» или при выходе.
+public sealed class ClientUpdateService : IStartable, IDisposable, IClientUpdateController
 {
     private const string BootOperation = "client_update_boot";
     private const string RunOperation = "client_update";
     private const string ConfirmOperation = "client_update_confirm";
     private const long FreeSpaceMarginBytes = 64L * 1024 * 1024;
+    private const int ProgressTickMilliseconds = 100;
 
+    private static readonly ClientUpdateAction[] s_noActions = Array.Empty<ClientUpdateAction>();
     private static readonly TimeSpan s_confirmDelay = TimeSpan.FromSeconds(30);
 
     private enum State
@@ -49,6 +52,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     private readonly IClientUpdatePresenter _presenter;
     private readonly ClientUpdateReporter _reporter;
     private readonly ReleaseDownloader _downloader = new();
+    private readonly TransferSpeed _speed = new();
 
     // null — игра запущена не из versions/<номер>/: такая сборка себя не обновляет.
     private ReleaseStore? _store;
@@ -78,6 +82,19 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _reporter = new ClientUpdateReporter(network);
     }
 
+    public event Action? Changed;
+
+    public ClientUpdateStatus Status => _state switch
+    {
+        State.Downloading => ClientUpdateStatus.Downloading,
+        State.Ready => ClientUpdateStatus.Ready,
+        State.Applying => ClientUpdateStatus.Applying,
+        State.Failed => ClientUpdateStatus.Failed,
+        _ => _targetVersion > 0 ? ClientUpdateStatus.Available : ClientUpdateStatus.UpToDate,
+    };
+
+    public int TargetVersion => _targetVersion;
+
     public void Start()
     {
         Application.quitting += OnQuitting;
@@ -98,7 +115,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _run?.Cancel();
     }
 
-    /// <summary>Сервер назвал версии; релиз новее работающего клиента — обновление начинается.</summary>
+    /// <summary>Сервер назвал версии; релиз новее работающего клиента — обновление предлагается.</summary>
     public void RequestUpdate(int latestVersion, int minimumVersion, string baseUrl)
     {
         int current = ClientProtocolVersion.ClientVersion;
@@ -139,6 +156,11 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                 return;
             }
         }
+        else
+        {
+            // Другой релиз: прошлая закачка не нужна, её уберёт Sweep следующего запуска.
+            _run?.Cancel();
+        }
 
         _targetVersion = target;
         _minimumVersion = minimumVersion;
@@ -149,9 +171,52 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _reporter.Reset();
         if (_mandatory)
         {
-            Show(ClientUpdateText.Mandatory(_localization, target));
+            Show(ClientUpdateText.Mandatory(_localization, target), -1f, string.Empty, s_noActions);
+            StartDownload();
+        }
+        else
+        {
+            // Обновление ждёт кнопки игрока в меню.
+            _presenter.Hide();
+            NotifyChanged();
+        }
+    }
+
+    public void Open()
+    {
+        switch (_state)
+        {
+            case State.Ready:
+                ShowReadyPrompt();
+                return;
+            case State.Idle:
+            case State.Failed:
+                if (!_mandatory && _store != null && _targetVersion > 0)
+                {
+                    _reporter.Reset();
+                    StartDownload();
+                }
+
+                break;
+        }
+    }
+
+    public void Cancel()
+    {
+        if (_mandatory || _state != State.Downloading)
+        {
+            return;
         }
 
+        _run?.Cancel();
+        _state = State.Idle;
+        _reporter.Report(_targetVersion, ClientUpdatePhase.Idle, 0, ClientUpdateFailure.None);
+        _presenter.Hide();
+        NotifyChanged();
+    }
+
+    private void StartDownload()
+    {
         CancellationTokenSource run = new();
         _run?.Cancel();
         _run?.Dispose();
@@ -161,7 +226,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
             _operations.Run(RunOperation, async supervisorToken =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(supervisorToken, run.Token);
-                await RunAsync(target, linked.Token);
+                await RunAsync(_targetVersion, linked.Token);
             });
         }
         catch (ObjectDisposedException)
@@ -244,16 +309,15 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                 await ConfirmAsync(cancellationToken);
             }
 
-            if (_mandatory)
-            {
-                Show(ClientUpdateText.Checking(_localization));
-            }
+            _state = State.Downloading;
+            _speed.Reset();
+            _reporter.Report(target, ClientUpdatePhase.Downloading, 0, ClientUpdateFailure.None);
+            NotifyChanged();
+            Show(ClientUpdateText.Checking(_localization), 0f, string.Empty, CancelActions());
 
             await UniTask.RunOnThreadPool(() => store.Sweep(_version), cancellationToken: cancellationToken);
             await UniTask.RunOnThreadPool(() => store.DeleteOtherDownloading(target), cancellationToken: cancellationToken);
 
-            _state = State.Downloading;
-            _reporter.Report(target, ClientUpdatePhase.Downloading, 0, ClientUpdateFailure.None);
             ClientReleaseManifest manifest = await _fetcher!.FetchManifestAsync(_baseUrl, target, cancellationToken);
             List<ClientReleaseFile> files = await UniTask.RunOnThreadPool(() => store.Plan(manifest), cancellationToken: cancellationToken);
             long pending = await UniTask.RunOnThreadPool(() => store.PendingBytes(target, files), cancellationToken: cancellationToken);
@@ -265,7 +329,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                     $"Мало места: нужно {pending} байт, свободно {free}.");
             }
 
-            await _fetcher.DownloadAsync(_baseUrl, target, files, percent => ReportDownload(target, percent), cancellationToken);
+            await DownloadAsync(target, files, cancellationToken);
             _manifest = manifest;
             if (_mandatory)
             {
@@ -275,11 +339,12 @@ public sealed class ClientUpdateService : IStartable, IDisposable
 
             _state = State.Ready;
             _reporter.Report(target, ClientUpdatePhase.Ready, 100, ClientUpdateFailure.None);
+            NotifyChanged();
             ShowReadyPrompt();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Другой релиз или выход.
+            // Отмена, другой релиз или выход.
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -288,12 +353,50 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         }
     }
 
+    // Прогресс читается тиками по живым байтам закачки: шкала идёт и внутри
+    // большого файла, скорость — скользящая по тем же точкам.
+    private async UniTask DownloadAsync(int target, List<ClientReleaseFile> files, CancellationToken cancellationToken)
+    {
+        using var ticker = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Tick(target, ticker.Token).Forget();
+        try
+        {
+            await _fetcher!.DownloadAsync(_baseUrl, target, files, cancellationToken);
+        }
+        finally
+        {
+            ticker.Cancel();
+        }
+    }
+
+    private async UniTaskVoid Tick(int target, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                // Тик, успевший сработать после отмены, не должен вернуть закрытое окно.
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    ReportDownload(target);
+                }
+
+                await UniTask.Delay(ProgressTickMilliseconds, cancellationToken: cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Закачка кончилась или отменена.
+        }
+    }
+
     private async UniTask ApplyAndExitAsync()
     {
         int target = _targetVersion;
         _state = State.Applying;
         _reporter.Report(target, ClientUpdatePhase.Applying, 0, ClientUpdateFailure.None);
-        Show(ClientUpdateText.Installing(_localization));
+        NotifyChanged();
+        Show(ClientUpdateText.Installing(_localization), 1f, string.Empty, s_noActions);
 
         // Начатое переключение не прерывается: указатель либо не тронут, либо переведён целиком.
         bool switched = await UniTask.RunOnThreadPool(() => Switch(target), cancellationToken: CancellationToken.None);
@@ -304,7 +407,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                 $"Не удалось поставить релиз {target} на место и переключить установку.");
         }
 
-        Show(ClientUpdateText.Restarting(_localization));
+        Show(ClientUpdateText.Restarting(_localization), 1f, string.Empty, s_noActions);
         RestartThroughLauncher(target);
         UpdateProcess.Quit();
     }
@@ -340,36 +443,37 @@ public sealed class ClientUpdateService : IStartable, IDisposable
     }
 
     private void ShowManual(int target) =>
-        _presenter.ShowActions(
+        _presenter.Show(
             ClientUpdateText.Manual(_localization, target),
-            new[]
-            {
-                new ClientUpdateAction(ClientUpdateText.Exit(_localization), Application.Quit),
-            },
-            blocking: true);
+            -1f,
+            string.Empty,
+            new[] { new ClientUpdateAction(ClientUpdateText.Exit(_localization), Application.Quit) },
+            fullscreen: true);
 
-    private void ShowReadyPrompt()
-    {
-        int target = _targetVersion;
-        _presenter.ShowActions(
-            ClientUpdateText.Ready(_localization, target),
+    private void ShowReadyPrompt() =>
+        _presenter.Show(
+            ClientUpdateText.Ready(_localization, _targetVersion),
+            -1f,
+            string.Empty,
             new[]
             {
                 new ClientUpdateAction(ClientUpdateText.RestartNow(_localization), RestartNow),
                 new ClientUpdateAction(ClientUpdateText.Later(_localization), _presenter.Hide),
             },
-            blocking: false);
-    }
+            fullscreen: false);
+
+    private ClientUpdateAction[] CancelActions() =>
+        new[] { new ClientUpdateAction(ClientUpdateText.Cancel(_localization), Cancel) };
 
     private void RestartNow() => _operations.Run(RunOperation, _ => ApplyAndExitAsync());
 
-    // Фон становится обязательным, пока релиз качается: экран блокируется, по готовности клиент перезапустится.
+    // Фон становится обязательным, пока релиз качается: экран закрывается, по готовности клиент перезапустится.
     private void MakeMandatory(bool mandatory)
     {
         if (mandatory && !_mandatory)
         {
             _mandatory = true;
-            Show(ClientUpdateText.Mandatory(_localization, _targetVersion));
+            Show(ClientUpdateText.Mandatory(_localization, _targetVersion), -1f, string.Empty, s_noActions);
         }
     }
 
@@ -378,27 +482,35 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         ClientUpdateFailure failure = Classify(exception);
         _state = State.Failed;
         _reporter.Report(_targetVersion, ClientUpdatePhase.Failed, 0, failure);
-        if (!_mandatory)
-        {
-            // Фоновое обновление не мешает игре: сбой виден серверу и в Player.log.
-            _presenter.Hide();
-            return;
-        }
-
-        _presenter.ShowActions(
+        NotifyChanged();
+        Show(
             ClientUpdateText.Failed(_localization, _targetVersion, failure),
-            new[]
-            {
-                new ClientUpdateAction(ClientUpdateText.Retry(_localization), Retry),
-                new ClientUpdateAction(ClientUpdateText.Exit(_localization), Application.Quit),
-            },
-            blocking: true);
+            -1f,
+            string.Empty,
+            _mandatory
+                ? new[]
+                {
+                    new ClientUpdateAction(ClientUpdateText.Retry(_localization), Retry),
+                    new ClientUpdateAction(ClientUpdateText.Exit(_localization), Application.Quit),
+                }
+                : new[]
+                {
+                    new ClientUpdateAction(ClientUpdateText.Retry(_localization), Retry),
+                    new ClientUpdateAction(ClientUpdateText.Close(_localization), _presenter.Hide),
+                });
     }
 
     private void Retry()
     {
         ReleaseBlocklist.Remove(_store!.BlocklistPath, _targetVersion);
-        RequestUpdate(_targetVersion, _minimumVersion, _baseUrl);
+        if (_mandatory)
+        {
+            RequestUpdate(_targetVersion, _minimumVersion, _baseUrl);
+        }
+        else
+        {
+            Open();
+        }
     }
 
     private static ClientUpdateFailure Classify(Exception exception) => exception switch
@@ -409,15 +521,36 @@ public sealed class ClientUpdateService : IStartable, IDisposable
         _ => ClientUpdateFailure.ApplyFailed,
     };
 
-    private void Show(string message) => _presenter.ShowProgress(message, -1f);
+    private void Show(string message, float progress, string detail, IReadOnlyList<ClientUpdateAction> actions) =>
+        _presenter.Show(message, progress, detail, actions, _mandatory);
 
-    private void ReportDownload(int target, int percent)
+    private void NotifyChanged() => Changed?.Invoke();
+
+    private void ReportDownload(int target)
     {
+        if (_state != State.Downloading)
+        {
+            return;
+        }
+
+        ReleaseFetcher fetcher = _fetcher!;
+        long total = fetcher.TotalBytes;
+        long done = Math.Min(fetcher.ReceivedBytes, total);
+        int percent = total > 0 ? (int)(done * 100 / total) : 0;
+        _speed.Sample(done, TransferSpeed.NowSeconds);
         _reporter.Report(target, ClientUpdatePhase.Downloading, percent, ClientUpdateFailure.None);
+
         if (_mandatory)
         {
-            _presenter.ShowProgress(ClientUpdateText.Downloading(_localization, percent), percent / 100f);
+            Show(ClientUpdateText.Downloading(_localization, percent), percent / 100f, string.Empty, s_noActions);
+            return;
         }
+
+        Show(
+            ClientUpdateText.DownloadingVersion(_localization, target),
+            percent / 100f,
+            ClientUpdateText.Transfer(_localization, done, total, _speed.BytesPerSecond),
+            CancelActions());
     }
 
     private void OnQuitting()
@@ -435,7 +568,7 @@ public sealed class ClientUpdateService : IStartable, IDisposable
                 }
             }
 
-            // Фоновый релиз, который игрок не перезапустил: установка переключится сейчас,
+            // Скачанный релиз, который игрок не перезапустил: установка переключится сейчас,
             // новую версию откроет лаунчер при следующем запуске.
             if (_state == State.Ready && !Switch(_targetVersion))
             {

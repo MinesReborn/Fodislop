@@ -192,7 +192,7 @@ namespace Kern.UI.Diagnostics
             _widestLabel = 0f;
             if (_versionLabel != null)
             {
-                _versionLabel.text = $"v{Application.version}".ToUpperInvariant();
+                _versionLabel.text = $"v{Kern.Core.ClientProtocolVersion.ClientVersion}".ToUpperInvariant();
             }
         }
 

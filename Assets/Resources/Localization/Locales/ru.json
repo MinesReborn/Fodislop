@@ -713,7 +713,7 @@
   "client.update.downloading": "Загрузка… {0}%",
   "client.update.installing": "Установка обновления…",
   "client.update.restarting": "Перезапуск…",
-  "client.update.ready": "Версия {0} скачана. {1} или продолжайте игру — обновление поставится при выходе.",
+  "client.update.ready": "Версия {0} скачана и проверена. Перезапустите клиент сейчас или продолжайте игру — обновление поставится при выходе.",
   "client.update.failed": "Версия {0} не установилась: {1}",
   "client.update.failure.manifest_unavailable": "сервер обновлений не отвечает",
   "client.update.failure.manifest_rejected": "релиз не подписан доверенным ключом",
@@ -724,5 +724,12 @@
   "client.update.restart_now": "Перезапустить",
   "client.update.later": "Позже",
   "client.update.retry": "Повторить",
-  "client.update.exit": "Выйти"
+  "client.update.exit": "Выйти",
+  "client.update.cancel": "Отмена",
+  "client.update.close": "Закрыть",
+  "client.update.action_fmt": "Обновить до {0}",
+  "client.update.tooltip": "Доступно обновление — игра работает и без него.",
+  "client.update.downloading_version": "Скачивается версия {0}",
+  "client.update.size_fmt": "{0} МБ",
+  "client.update.speed_fmt": "{0} МБ/с"
 }

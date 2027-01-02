@@ -713,7 +713,7 @@
   "client.update.downloading": "下载中… {0}%",
   "client.update.installing": "正在安装更新…",
   "client.update.restarting": "重新启动…",
-  "client.update.ready": "版本 {0} 已下载。{1}，或继续游戏——退出游戏时安装更新。",
+  "client.update.ready": "版本 {0} 已下载并校验。现在重新启动，或继续游戏——退出游戏时安装更新。",
   "client.update.failed": "版本 {0} 未能安装：{1}",
   "client.update.failure.manifest_unavailable": "更新服务器没有回应",
   "client.update.failure.manifest_rejected": "发行版未经信任的密钥签署",
@@ -724,5 +724,12 @@
   "client.update.restart_now": "立即重新启动",
   "client.update.later": "稍后",
   "client.update.retry": "重试",
-  "client.update.exit": "退出"
+  "client.update.exit": "退出",
+  "client.update.cancel": "取消",
+  "client.update.close": "关闭",
+  "client.update.action_fmt": "更新到 {0}",
+  "client.update.tooltip": "有可用更新——不更新也可以继续游戏。",
+  "client.update.downloading_version": "正在下载版本 {0}",
+  "client.update.size_fmt": "{0} MB",
+  "client.update.speed_fmt": "{0} MB/s"
 }

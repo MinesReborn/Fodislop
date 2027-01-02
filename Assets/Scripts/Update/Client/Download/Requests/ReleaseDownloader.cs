@@ -13,7 +13,7 @@ namespace Kern.Update;
 
 // Адреса релиза на сервере и загрузка по ним: манифест с подписью целиком,
 // файлы — в versions/<номер>.downloading с докачкой после обрыва.
-public sealed class ReleaseDownloader
+internal sealed class ReleaseDownloader
 {
     public const int RequestTimeoutSeconds = 30;
 
@@ -34,8 +34,15 @@ public sealed class ReleaseDownloader
     /// <summary>
     /// Дописывает файл до размера из манифеста, начиная с того места, где
     /// оборвалась прошлая попытка. Несовпадение манифесту — исключение.
+    /// <paramref name="onStarted"/> получает обработчик запроса — по нему читают
+    /// принятые байты, пока файл качается.
     /// </summary>
-    public async UniTask DownloadFileAsync(string url, string path, long size, CancellationToken cancellationToken)
+    public async UniTask DownloadFileAsync(
+        string url,
+        string path,
+        long size,
+        CancellationToken cancellationToken,
+        Action<FileDownloadHandler>? onStarted = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         long existing = File.Exists(path) ? new FileInfo(path).Length : 0;
@@ -46,6 +53,7 @@ public sealed class ReleaseDownloader
         }
 
         using var handler = new FileDownloadHandler(path, existing, size);
+        onStarted?.Invoke(handler);
         using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET, handler, null);
         request.timeout = RequestTimeoutSeconds;
         if (handler.RangeRequested)

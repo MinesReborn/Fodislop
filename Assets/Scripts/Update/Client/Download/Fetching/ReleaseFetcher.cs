@@ -22,12 +22,32 @@ internal sealed class ReleaseFetcher
 
     private readonly ReleaseDownloader _downloader;
     private readonly ReleaseStore _store;
+    private readonly List<FileDownloadHandler> _live = new();
+    private long _done;
 
     public ReleaseFetcher(ReleaseDownloader downloader, ReleaseStore store)
     {
         _downloader = downloader;
         _store = store;
     }
+
+    /// <summary>Принятые байты закачки: завершённые файлы целиком плюс пришедшее по открытым запросам.</summary>
+    public long ReceivedBytes
+    {
+        get
+        {
+            long live = 0;
+            foreach (FileDownloadHandler handler in _live)
+            {
+                live += handler.Received;
+            }
+
+            return _done + live;
+        }
+    }
+
+    /// <summary>Объём закачки по плану; известен с начала <see cref="DownloadAsync"/>.</summary>
+    public long TotalBytes { get; private set; }
 
     // Подпись проверяется до разбора JSON: манифест без подписи доверенного ключа не читается.
     public async UniTask<ClientReleaseManifest> FetchManifestAsync(string baseUrl, int target, CancellationToken cancellationToken)
@@ -67,19 +87,19 @@ internal sealed class ReleaseFetcher
         return manifest;
     }
 
-    /// <summary>Докачивает недостающее; onProgress — процент (0–100) после каждого файла.</summary>
+    /// <summary>Докачивает недостающее; прогресс — <see cref="ReceivedBytes"/> от <see cref="TotalBytes"/>.</summary>
     public async UniTask DownloadAsync(
         string baseUrl,
         int target,
         List<ClientReleaseFile> files,
-        Action<int> onProgress,
         CancellationToken cancellationToken)
     {
         ReleaseStore store = _store;
         string platform = ClientReleasePlatformId.Current;
         var queue = new Queue<ClientReleaseFile>(files);
-        long total = queue.Sum(file => file.Size);
-        long done = 0;
+        TotalBytes = queue.Sum(file => file.Size);
+        _done = 0;
+        _live.Clear();
         int networkFailures = 0;
         bool stopped = false;
 
@@ -89,6 +109,7 @@ internal sealed class ReleaseFetcher
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ClientReleaseFile file = queue.Dequeue();
+                FileDownloadHandler? handler = null;
                 try
                 {
                     bool staged = await UniTask.RunOnThreadPool(
@@ -96,7 +117,7 @@ internal sealed class ReleaseFetcher
                         cancellationToken: cancellationToken);
                     if (!staged)
                     {
-                        await DownloadFileAsync(file);
+                        await DownloadFileAsync(file, live => handler = live);
                     }
                 }
                 catch (Exception)
@@ -106,14 +127,17 @@ internal sealed class ReleaseFetcher
                 }
 
                 networkFailures = 0;
-                done += file.Size;
-                onProgress(total > 0 ? (int)(done * 100 / total) : 100);
+                _done += file.Size;
+                if (handler != null)
+                {
+                    _live.Remove(handler);
+                }
             }
         }
 
         // Скачанное сверяется с манифестом. Сбой сети в трёх файлах подряд — сервер
         // раздачи недоступен, дальше пробовать бессмысленно.
-        async UniTask DownloadFileAsync(ClientReleaseFile file)
+        async UniTask DownloadFileAsync(ClientReleaseFile file, Action<FileDownloadHandler> onStarted)
         {
             string path = store.StagedPath(target, file.Path);
             for (int attempt = 1; ; attempt++)
@@ -124,7 +148,8 @@ internal sealed class ReleaseFetcher
                         ReleaseDownloader.FileUrl(baseUrl, platform, file.Path),
                         path,
                         file.Size,
-                        cancellationToken);
+                        cancellationToken,
+                        onStarted);
                     bool intact = await UniTask.RunOnThreadPool(
                         () => store.IsStagedCurrent(target, file),
                         cancellationToken: cancellationToken);

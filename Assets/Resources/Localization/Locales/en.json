@@ -713,7 +713,7 @@
   "client.update.downloading": "Downloading… {0}%",
   "client.update.installing": "Installing the update…",
   "client.update.restarting": "Restarting…",
-  "client.update.ready": "Version {0} is downloaded. {1} or keep playing — the update installs when you exit the game.",
+  "client.update.ready": "Version {0} is downloaded and verified. Restart the client now or keep playing — the update installs when you exit the game.",
   "client.update.failed": "Version {0} was not installed: {1}",
   "client.update.failure.manifest_unavailable": "the update server is not responding",
   "client.update.failure.manifest_rejected": "the release is not signed with a trusted key",
@@ -724,5 +724,12 @@
   "client.update.restart_now": "Restart now",
   "client.update.later": "Later",
   "client.update.retry": "Retry",
-  "client.update.exit": "Exit"
+  "client.update.exit": "Exit",
+  "client.update.cancel": "Cancel",
+  "client.update.close": "Close",
+  "client.update.action_fmt": "Update to {0}",
+  "client.update.tooltip": "An update is available — the game keeps working without it.",
+  "client.update.downloading_version": "Downloading version {0}",
+  "client.update.size_fmt": "{0} MB",
+  "client.update.speed_fmt": "{0} MB/s"
 }

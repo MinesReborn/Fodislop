@@ -13,13 +13,15 @@ using UnityEngine.UIElements;
 namespace Kern.Bootstrap.Scenes;
 
 // Экран самообновления поверх любой сцены: та же постоянная панель, что и у
-// загрузочного экрана, и его же облик — знак, заголовок, строка моно, шкала.
-// Обязательное обновление закрывает экран целиком; фоновый вопрос — карточка
-// по центру, игра под ней работает.
+// загрузочного экрана. Обязательное обновление закрывает экран его обликом —
+// знак, заголовок, строка моно, шкала. Необязательное — окно-карточка на
+// затемнении: процент крупно, шкала, байты и скорость, кнопки; ввод под ней закрыт.
+// Стили карточки — .upd-card и .upd-* в BootstrapLoadingScreen.uss.
 public sealed class ClientUpdatePresenter : IClientUpdatePresenter, ILocalizableUI
 {
-    // Фон карточки и сетки экрана — как у загрузочной камеры (BootstrapLifetimeScope.BindApplicationCamera).
-    private static readonly Color s_backdrop = new(0.012f, 0.018f, 0.032f, 0.92f);
+    private const string CardClass = "upd-card";
+    private const string CardScreenClass = "upd-card-screen";
+
     private readonly BootstrapLoadingScreen _loadingScreen;
     private readonly ILocalizationService _localization;
 
@@ -27,9 +29,11 @@ public sealed class ClientUpdatePresenter : IClientUpdatePresenter, ILocalizable
     private VisualElement? _dots;
     private VisualElement? _column;
     private Label? _title;
+    private Label? _percent;
     private Label? _message;
     private VisualElement? _meter;
     private VisualElement? _fill;
+    private Label? _detail;
     private VisualElement? _actions;
 
     public ClientUpdatePresenter(BootstrapLoadingScreen loadingScreen, ILocalizationService localization)
@@ -39,22 +43,26 @@ public sealed class ClientUpdatePresenter : IClientUpdatePresenter, ILocalizable
         _localization.RegisterLocalizable(this);
     }
 
-    public void ShowProgress(string message, float progress)
+    public void Show(string message, float progress, string detail, IReadOnlyList<ClientUpdateAction> actions, bool fullscreen)
     {
-        BuildActions(Array.Empty<ClientUpdateAction>());
-        SetMessage(ClientUpdateText.Title(_localization), message);
-        _meter!.EnableInClassList("is-idle", progress < 0f);
-        _fill!.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
-        Show(blocking: true);
-    }
-
-    public void ShowActions(string message, IReadOnlyList<ClientUpdateAction> actions, bool blocking)
-    {
+        EnsureTree();
         BuildActions(actions);
-        SetMessage(ClientUpdateText.Title(_localization), message);
-        _meter!.EnableInClassList("is-idle", true);
-        _fill!.style.width = Length.Percent(0f);
-        Show(blocking);
+        _title!.text = ClientUpdateText.Title(_localization);
+        _message!.text = message;
+
+        bool scaled = progress >= 0f;
+        _percent!.text = Mathf.RoundToInt(Mathf.Clamp01(progress) * 100f) + "%";
+        _percent.style.display = scaled && !fullscreen ? DisplayStyle.Flex : DisplayStyle.None;
+        _meter!.EnableInClassList("is-idle", !scaled);
+        _fill!.style.width = Length.Percent(Mathf.Clamp01(progress) * 100f);
+        _detail!.text = detail;
+        _detail.style.display = scaled && !fullscreen && detail.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+
+        UIState.Show(_overlay);
+        UIState.SetHidden(_dots, !fullscreen);
+        _overlay!.pickingMode = PickingMode.Position;
+        _overlay.EnableInClassList(CardScreenClass, !fullscreen);
+        _column!.EnableInClassList(CardClass, !fullscreen);
     }
 
     public void Hide()
@@ -101,14 +109,22 @@ public sealed class ClientUpdatePresenter : IClientUpdatePresenter, ILocalizable
 
         // Исходная строка фазы загрузочного экрана узкая и однострочная: сообщения обновления переносятся.
         tree.Q<Label>(name: "BootstrapLoadingPhase")?.RemoveFromHierarchy();
+        _percent = new Label();
+        _percent.AddToClassList("upd-percent");
         _message = new Label();
         _message.AddToClassList("boot-phase");
         _message.style.whiteSpace = WhiteSpace.Normal;
-        _message.style.marginTop = 14;
+        _message.style.marginTop = 10;
+        _detail = new Label();
+        _detail.AddToClassList("upd-detail");
         _actions = new VisualElement();
         _actions.AddToClassList("ui-actions-row");
         _actions.style.marginTop = 22;
-        _column.Add(_message);
+
+        // Знак, заголовок, процент, сообщение, шкала, детали, кнопки.
+        _column.Insert(2, _percent);
+        _column.Insert(3, _message);
+        _column.Add(_detail);
         _column.Add(_actions);
     }
 
@@ -128,23 +144,5 @@ public sealed class ClientUpdatePresenter : IClientUpdatePresenter, ILocalizable
         {
             _actions[0].AddToClassList("btn--primary");
         }
-    }
-
-    private void SetMessage(string title, string message)
-    {
-        EnsureTree();
-        _title!.text = title;
-        _message!.text = message;
-        UIState.Show(_overlay);
-    }
-
-    private void Show(bool blocking)
-    {
-        UIState.Show(_overlay);
-        UIState.SetHidden(_dots, !blocking);
-        _overlay!.pickingMode = blocking ? PickingMode.Position : PickingMode.Ignore;
-        _column!.style.backgroundColor = blocking ? StyleKeyword.Undefined : s_backdrop;
-        _column.style.paddingLeft = _column.style.paddingRight = blocking ? StyleKeyword.Undefined : 24;
-        _column.style.paddingTop = _column.style.paddingBottom = blocking ? StyleKeyword.Undefined : 20;
     }
 }

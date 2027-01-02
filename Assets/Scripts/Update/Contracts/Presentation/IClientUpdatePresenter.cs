@@ -12,17 +12,13 @@ namespace Kern.Update;
 public interface IClientUpdatePresenter
 {
     /// <summary>
-    /// Блокирующий экран с шкалой. Доля &lt; 0 — шкала скрыта, читается только
-    /// сообщение.
+    /// Показывает экран обновления. Блокирующий закрывает всё поле зрения
+    /// (обязательное обновление); карточка — окно по центру, затемняющее игру и
+    /// закрывающее ввод. Доля &lt; 0 — шкала и процент скрыты, читается только
+    /// сообщение; строка деталей (байты и скорость) пустая — скрыта. Кнопки —
+    /// слева направо.
     /// </summary>
-    void ShowProgress(string message, float progress);
-
-    /// <summary>
-    /// Сообщение с кнопками, действия в порядке слева направо. Блокирующее
-    /// окно закрывает экран; неблокирующее — карточка поверх игры, ввод под
-    /// ней работает.
-    /// </summary>
-    void ShowActions(string message, IReadOnlyList<ClientUpdateAction> actions, bool blocking);
+    void Show(string message, float progress, string detail, IReadOnlyList<ClientUpdateAction> actions, bool fullscreen);
 
     void Hide();
 }
