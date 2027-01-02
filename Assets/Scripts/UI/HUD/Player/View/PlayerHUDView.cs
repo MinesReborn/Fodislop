@@ -397,7 +397,7 @@ namespace Kern.UI.HUD
             // просмотр без действий здания UP. Список всех кланов («КЛАНЫ»,
             // .sys-btn в верхнем ряду) — в PlayerHUDPopups.
             Button clanButton = tree.Query<Button>("ClanButton")
-                .Where(button => button.classList.Contains("clan-btn"))
+                .Where(button => button.ClassListContains("clan-btn"))
                 .First() ?? throw new InvalidOperationException("[PlayerHUD] Clan .clan-btn is missing from PlayerHUD.uxml.");
             clanButton.clicked += () => _networkService?.Send(
                 new ElementClickPacket(UpScreenRootTag, 0, Array.Empty<StringPairPacket>()));

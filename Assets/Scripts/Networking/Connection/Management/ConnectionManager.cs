@@ -570,7 +570,8 @@ namespace Kern.Networking.Connection
             or MinesServer.Networking.Server.Packets.Connection.PingPacket
             or MinesServer.Networking.Server.Packets.Connection.DisconnectPacket
             or MinesServer.Networking.Server.Packets.Connection.ReconnectPacket
-            or MinesServer.Networking.Server.Packets.Connection.OutdatedClientPacket;
+            or MinesServer.Networking.Server.Packets.Connection.OutdatedClientPacket
+            or MinesServer.Networking.Server.Packets.Connection.ClientUpdateInfoPacket;
 
     }
 }

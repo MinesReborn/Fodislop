@@ -58,7 +58,7 @@ public sealed class PlayerHUDPopups
         // здоровья (.clan-btn) привязана в PlayerHUDView и открывает окно
         // собственного клана — сюда её ловить нельзя.
         Button clansButton = root.Query<Button>("ClanButton")
-            .Where(button => button.classList.Contains("sys-btn"))
+            .Where(button => button.ClassListContains("sys-btn"))
             .First() ?? throw new InvalidOperationException("[PlayerHUD] Clans .sys-btn is missing from PlayerHUD.uxml.");
         clansButton.clicked += () => _sendClanRequest(new OpenClanClickPacket());
 

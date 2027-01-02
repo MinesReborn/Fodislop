@@ -17,6 +17,7 @@
         "Kern.Networking",
         "Kern.AssetPipeline",
         "Kern.Tests.Shared",
+        "Kern.Update",
         "Kern.World",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",

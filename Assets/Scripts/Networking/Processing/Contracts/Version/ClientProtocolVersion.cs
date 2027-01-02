@@ -10,5 +10,5 @@ public static class ClientProtocolVersion
     // Эту же версию сервер сверяет с MinimumClientVersion: устаревшему
     // клиенту приходит OutdatedClientPacket со ссылкой на скачивание.
     // Metadata-only handshake; trust belongs to AuthToken only.
-    public const int ClientVersion = 7;
+    public const int ClientVersion = 8;
 }

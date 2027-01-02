@@ -386,7 +386,7 @@ internal sealed class SettingsWindow : ILocalizableUI, IDisposable
         // Цель копит шаги от фактического положения: после скроллбара, тача
         // или клавиатуры offset уезжает от цели — иначе первое же движение
         // колеса дёргало бы страницу к устаревшей цели.
-        if (_scrollTween == null || _scrollTween.isPaused)
+        if (_scrollTween == null || !_scrollTween.isActive)
         {
             _scrollTarget = _body.scrollOffset;
         }

@@ -61,6 +61,19 @@ namespace Kern.Bootstrap.Scenes
             Hide();
         }
 
+        /// <summary>
+        /// Корень постоянной панели приложения — она выше всех сцен. Сюда клиент
+        /// складывает свои оверлеи: экран самообновления.
+        /// </summary>
+        public VisualElement OverlayHost
+        {
+            get
+            {
+                EnsureVisualElements();
+                return GetComponent<UIDocument>().rootVisualElement;
+            }
+        }
+
         private void EnsureVisualElements()
         {
             UIDocument document = GetComponent<UIDocument>();

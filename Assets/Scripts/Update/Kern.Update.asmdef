@@ -1,0 +1,21 @@
+{
+    "name": "Kern.Update",
+    "rootNamespace": "Kern.Update",
+    "references": [
+        "UniTask",
+        "Kern.Contracts",
+        "Kern.Core",
+        "MinesServer.Data",
+        "MinesServer.Networking",
+        "VContainer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

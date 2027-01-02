@@ -2,13 +2,14 @@
 
 using System;
 using Kern.Core.Localization;
+using Kern.Update;
 using Kern.UI.Screens;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Kern.UI.Menu;
 
-public sealed class MenuNavigationPresenter
+public sealed class MenuNavigationPresenter : IDisposable
 {
     private Button? _playButton;
     private Button? _cancelDescentButton;
@@ -21,6 +22,9 @@ public sealed class MenuNavigationPresenter
     private Button? _sideExitButton;
 
     private Button? _footerVersionButton;
+    private Button? _footerUpdateButton;
+    private IClientUpdateController? _updates;
+    private ILocalizationService? _localization;
 
     public void Bind(
         VisualElement tree,
@@ -28,7 +32,8 @@ public sealed class MenuNavigationPresenter
         Action onPlayClicked,
         Action onCancelDescent,
         Action onRetryDescent,
-        ILocalizationService? loc)
+        ILocalizationService? loc,
+        IClientUpdateController? updates)
     {
         _playButton = tree.Q<Button>("PlayButton");
         _cancelDescentButton = tree.Q<Button>("CancelDescentButton");
@@ -41,7 +46,30 @@ public sealed class MenuNavigationPresenter
         _sideExitButton = tree.Q<Button>("SideExitButton");
 
         _footerVersionButton = tree.Q<Button>("FooterVersionButton");
+        _footerUpdateButton = tree.Q<Button>("FooterUpdateButton");
         ApplyBuildStamp(tree);
+
+        // Строка версии и «Обновить до N» открывают окно обновления; кнопка видна, пока сервер предлагает релиз.
+        if (_footerVersionButton != null)
+        {
+            _footerVersionButton.clicked += OpenUpdate;
+        }
+
+        if (_footerUpdateButton != null)
+        {
+            _footerUpdateButton.clicked += OpenUpdate;
+        }
+
+        if (_updates != null)
+        {
+            _updates.Changed -= ApplyUpdateState;
+        }
+
+        _updates = updates;
+        if (_updates != null)
+        {
+            _updates.Changed += ApplyUpdateState;
+        }
 
         if (_playButton != null)
         {
@@ -90,6 +118,7 @@ public sealed class MenuNavigationPresenter
 
     public void ApplyLocalization(ILocalizationService? loc)
     {
+        _localization = loc;
         if (loc == null)
         {
             return;
@@ -116,7 +145,41 @@ public sealed class MenuNavigationPresenter
         }
 
         ApplyVersionLabel(loc);
+        ApplyUpdateState();
     }
+
+    public void Dispose()
+    {
+        if (_updates != null)
+        {
+            _updates.Changed -= ApplyUpdateState;
+        }
+    }
+
+    // «Обновить до N» — пока сервер предлагает релиз; скачанный релиз ждёт перезапуска, сорвавшийся — новой попытки.
+    private void ApplyUpdateState()
+    {
+        if (_footerUpdateButton == null || _updates == null)
+        {
+            return;
+        }
+
+        ClientUpdateStatus status = _updates.Status;
+        bool offered = _updates.TargetVersion > 0
+            && status is ClientUpdateStatus.Available or ClientUpdateStatus.Downloading or ClientUpdateStatus.Ready or ClientUpdateStatus.Failed;
+        UIState.SetHidden(_footerUpdateButton, !offered);
+        if (!offered || _localization == null)
+        {
+            return;
+        }
+
+        _footerUpdateButton.text = status == ClientUpdateStatus.Ready
+            ? _localization.Get("client.update.restart_now")
+            : _localization.Get("client.update.action_fmt", _updates.TargetVersion);
+        _footerUpdateButton.tooltip = _localization.Get("client.update.tooltip");
+    }
+
+    private void OpenUpdate() => _updates?.Open();
 
     public void ApplyVersionLabel(ILocalizationService? loc)
     {
@@ -125,11 +188,13 @@ public sealed class MenuNavigationPresenter
             return;
         }
 
+        // Номер сборки — тот же, которым её называют сервер и самообновление (1.0 из PlayerSettings у всех сборок один).
+        int version = Kern.Core.ClientProtocolVersion.ClientVersion;
         _footerVersionButton.text = Application.isEditor
-            ? loc.Get("mainmenu.version_editor", Application.version)
+            ? loc.Get("mainmenu.version_editor", version)
             : Debug.isDebugBuild
-                ? loc.Get("mainmenu.version_dev", Application.version)
-                : loc.Get("mainmenu.version", Application.version);
+                ? loc.Get("mainmenu.version_dev", version)
+                : loc.Get("mainmenu.version", version);
     }
 
     // «Сборка» подвала: первые 8 знаков GUID сборки и его штрихкод. В редакторе GUID нулевой — сборки нет, пункт скрыт

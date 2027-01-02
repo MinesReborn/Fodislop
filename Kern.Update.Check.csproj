@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Проверка Kern.Update без Unity: сборка сборки обновления (типы, nullable) и
+    прогон её файловых тестов — раскладка, версии, указатели, лаунчер — не требуют движка.
+    Аналогично Kern.UI.Check.csproj, но с тестами:
+
+      dotnet test Kern.Update.Check.csproj -p:UnityManagedDir=<Managed каталог редактора из ProjectVersion.txt>
+
+    Прочие сборки клиента берутся из Library/ScriptAssemblies (как их собрал Unity),
+    протокол — из исходников сабмодуля. Тесты компилируются вместе с Kern.Update:
+    иначе не видны её internal-члены. Ожидаемые предупреждения сборки: MSB3277
+    (модули редактора собраны под .NET 10) и CS0436 (контракт из Update/Contracts
+    уже есть в Kern.Contracts.dll после сборки редактором).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Проект лежит в корне репозитория: без этого все его файлы попадают в кандидаты
+         разрешения ссылок, и UnityEngine берётся из Build/Windows (обрезанный билд). -->
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <AssemblySearchPaths>{HintPathFromItem};{CandidateListFiles};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>Kern.Update</AssemblyName>
+    <RootNamespace>Kern.Update</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Как в сборке Unity (netstandard2.1): анализаторы SDK не включаются; стиль проверяет ArchitectureLinter. -->
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <OutputPath>Temp/bin/Kern.Update.Check/</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <DefineConstants>UNITY_6000_5_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_2022_3_OR_NEWER;NET_7_0_OR_GREATER;NETSTANDARD2_1_OR_GREATER;NET_STANDARD_2_1;NETSTANDARD2_1;ENABLE_PROFILER;DEBUG;TRACE;UNITY_ASSERTIONS;UNITY_EDITOR;ENABLE_INPUT_SYSTEM;UNITY_INCLUDE_TESTS</DefineConstants>
+  </PropertyGroup>
+  <Target Name="RequireUnityManagedDir" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(UnityManagedDir)' == '' Or !Exists('$(UnityManagedDir)/UnityEngine/UnityEngine.CoreModule.dll')"
+           Text="Pass -p:UnityManagedDir=&lt;Unity editor Managed directory&gt; from the editor version in ProjectSettings/ProjectVersion.txt." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="Assets/Scripts/Update/**/*.cs" />
+    <Compile Include="Assets/Scripts/Tests/Editor/Update/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <!-- NUnit 3.x — как в Unity: четвёртая версия есть только на NuGet, и её
+         Assert.Multiple в редакторе не компилируется. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Packages/MinesServerNetworking/MinesServer.Data/MinesServer.Data.csproj" />
+    <ProjectReference Include="Packages/MinesServerNetworking/MinesServer.Networking/MinesServer.Networking.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManagedDir)/UnityEngine/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.ScriptingModule"><HintPath>$(UnityManagedDir)/UnityEngine/UnityEngine.ScriptingModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(UnityManagedDir)/UnityEngine/UnityEngine.AssetBundleModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAssetBundleModule"><HintPath>$(UnityManagedDir)/UnityEngine/UnityEngine.UnityWebRequestAssetBundleModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(UnityManagedDir)/UnityEngine/UnityEngine.UnityWebRequestModule.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Kern.Contracts"><HintPath>Library/ScriptAssemblies/Kern.Contracts.dll</HintPath></Reference>
+    <Reference Include="Kern.Core"><HintPath>Library/ScriptAssemblies/Kern.Core.dll</HintPath></Reference>
+    <Reference Include="UniTask"><HintPath>Library/ScriptAssemblies/UniTask.dll</HintPath></Reference>
+    <Reference Include="VContainer"><HintPath>Library/ScriptAssemblies/VContainer.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

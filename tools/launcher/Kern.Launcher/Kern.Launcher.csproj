@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Тонкий лаунчер самообновляемой установки (docs/ARCHITECTURE.md, §8): читает
+    «current», по необходимости ждёт выхода старого клиента и запускает его
+    версию. net48 встроен в Windows 10 и 11, поэтому лаунчер весит килобайты и
+    не требует рантайма. Общую с клиентом половину Kern.Update он берёт
+    исходниками: раскладку, состояние и указатели читает тот же код.
+
+      dotnet publish tools/launcher/Kern.Launcher/Kern.Launcher.csproj -c Release -f net48
+
+    Полученный Kern.Launcher.exe кладётся в корень сборки до упаковки релиза.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Kern.Launcher</AssemblyName>
+    <RootNamespace>Kern.Launcher</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Deterministic>true</Deterministic>
+    <!-- Без pdb: в установку едет один файл. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ссылочные сборки .NET Framework 4.8: на машине без targeting pack (CI) сборка идёт через пакет. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="IsExternalInit.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Paths\UpdateLayout.cs" Link="Shared\UpdateLayout.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Installation\Errors\ReleaseApplyException.cs" Link="Shared\ReleaseApplyException.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Installation\Files\ReleaseFiles.cs" Link="Shared\ReleaseFiles.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Installation\ReleaseStore.cs" Link="Shared\ReleaseStore.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Journal\State\UpdateState.cs" Link="Shared\UpdateState.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Journal\Storage\AtomicFile.cs" Link="Shared\AtomicFile.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Journal\Storage\ReleaseBlocklist.cs" Link="Shared\ReleaseBlocklist.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Journal\Storage\UpdateStateStore.cs" Link="Shared\UpdateStateStore.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Relaunch\CommandLineText.cs" Link="Shared\CommandLineText.cs" />
+    <Compile Include="..\..\..\Assets\Scripts\Update\Client\Relaunch\LauncherLogic.cs" Link="Shared\LauncherLogic.cs" />
+  </ItemGroup>
+
+</Project>

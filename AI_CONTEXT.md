@@ -9,7 +9,7 @@ Standalone-инструменты — .NET 10. Версии сверять с `P
 
 | Документ | Содержимое |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | сцены, DI, жизненный цикл, менеджеры, сеть, asmdef |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | сцены, DI, жизненный цикл, менеджеры, сеть, asmdef, самообновление клиента |
 | [docs/UI_SYSTEM.md](docs/UI_SYSTEM.md) | UI Toolkit, USS-токены, адаптивность, серверные окна из пакетов |
 | [docs/ASSETS_AND_CACHE.md](docs/ASSETS_AND_CACHE.md) | манифест мира, кэш, загрузка иконок/банков, фабрика текстур |
 | [docs/WORLD_AND_RENDERING.md](docs/WORLD_AND_RENDERING.md) | чанки, туман, террейн, свет, камера, сущности, карта/миникарта |
